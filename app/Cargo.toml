@@ -1,18 +1,22 @@
 [package]
-name = "destoa"
+name = "lince"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [build-dependencies]
-tauri-build = { version = "2", features = [] }
+winresource = "0.1"
 
 [dependencies]
-destoa-central = { path = "../crates/central" }
-serde = { version = "1", features = ["derive"] }
-tauri = { version = "2", features = ["tray-icon", "image-png"] }
-tauri-plugin-autostart = "2"
-tauri-plugin-single-instance = "2"
+lince-agente = { path = "../crates/agente" }
+lince-central = { path = "../crates/central" }
+futures = "0.3"
+gpui-kit = "1"
 time = { version = "0.3", features = ["local-offset"] }
+tray-icon = { version = "0.27", default-features = false }
 windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"] }
 windows-registry = "0.6"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Security", "Win32_Storage_FileSystem",
+    "Win32_System_IO", "Win32_System_Pipes", "Win32_UI_WindowsAndMessaging",
+] }

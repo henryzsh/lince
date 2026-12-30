@@ -1,6 +1,6 @@
 //! Resume o histórico de um PC em sinais com nome, para as regras compararem.
 use crate::regras::{Alvo, Explicacao, Nomes, Regras, Sinais, Valor};
-use destoa_comum::*;
+use lince_comum::*;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
@@ -16,7 +16,7 @@ const IGNORAR: [&str; 5] = ["memory compression", "svchost.exe", "system", "regi
 #[derive(Default)]
 pub struct Historico {
     pub usos: Vec<Uso>,
-    pub programas: Vec<(i64, Vec<destoa_comum::Programa>)>,
+    pub programas: Vec<(i64, Vec<lince_comum::Programa>)>,
     pub eventos: Vec<Evento>,
     pub saude: Option<Saude>,
 }
@@ -42,11 +42,11 @@ fn mais_comum<T: Ord>(v: impl Iterator<Item = T>) -> Option<T> {
     m.into_iter().max_by_key(|x| x.1).map(|x| x.0)
 }
 
-fn lider(lista: &[destoa_comum::Programa], peso: fn(&destoa_comum::Programa) -> u32) -> Option<&str> {
+fn lider(lista: &[lince_comum::Programa], peso: fn(&lince_comum::Programa) -> u32) -> Option<&str> {
     lista.iter().filter(|p| peso(p) > 0 && !IGNORAR.contains(&p.nome.to_lowercase().as_str())).max_by_key(|p| peso(p)).map(|p| p.nome.as_str())
 }
-fn por_memoria(p: &destoa_comum::Programa) -> u32 { p.mem_mb }
-fn por_cpu(p: &destoa_comum::Programa) -> u32 { p.cpu.unwrap_or(0).into() }
+fn por_memoria(p: &lince_comum::Programa) -> u32 { p.mem_mb }
+fn por_cpu(p: &lince_comum::Programa) -> u32 { p.cpu.unwrap_or(0).into() }
 
 /// Itens com horário em `de..=ate`, de uma lista em ordem.
 fn entre<T>(v: &[T], hora: fn(&T) -> i64, de: i64, ate: i64) -> &[T] {
@@ -95,7 +95,7 @@ impl Historico {
 }
 
 /// Recurso acima de 90%: parte do tempo, hora do dia em que mais acontece e quem estava na frente.
-fn aperto(h: &Historico, desde: i64, fuso: i64, campo: fn(&Uso) -> Option<u8>, peso: fn(&destoa_comum::Programa) -> u32) -> Option<(i64, Option<String>, Option<String>)> {
+fn aperto(h: &Historico, desde: i64, fuso: i64, campo: fn(&Uso) -> Option<u8>, peso: fn(&lince_comum::Programa) -> u32) -> Option<(i64, Option<String>, Option<String>)> {
     let medidos: Vec<_> = h.usos.iter().filter(|u| u.t >= desde).filter_map(|u| Some((u.t, campo(u)?))).collect();
     if medidos.len() < MINIMO {
         return None;
@@ -118,7 +118,7 @@ pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo
     let mut saida = vec![];
 
     type Campo = fn(&Uso) -> Option<u8>;
-    type Peso = fn(&destoa_comum::Programa) -> u32;
+    type Peso = fn(&lince_comum::Programa) -> u32;
     let recursos: [(Campo, Peso, [&'static str; 3]); 3] = [
         (|u| u.mem, por_memoria, ["memoria_cheia_pct", "memoria_hora", "memoria_programa"]),
         (|u| u.disco, por_cpu, ["disco_ocupado_pct", "disco_hora", ""]), // o agente não mede disco por programa

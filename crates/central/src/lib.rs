@@ -3,8 +3,8 @@ pub mod exemplo;
 pub mod regras;
 pub mod sinais;
 
-use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, VERSAO};
-pub use destoa_comum::Uso;
+use lince_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, VERSAO};
+pub use lince_comum::{Disco, Programa, Situacao, Uso, Volume};
 use regras::{Problema, Regras};
 use sinais::{Historico, Ocorrencia};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -97,6 +97,20 @@ pub fn agora() -> i64 {
 /// "AAAA-MM-DD"
 fn dia_valido(d: &str) -> bool {
     d.len() == 10 && d.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
+}
+
+/// O mesmo diagnóstico, de um PC da rede ou deste aqui.
+pub fn diagnosticar_historico(regras: &Regras, mut h: Historico, agora: i64, fuso: i64) -> Diagnostico {
+    let mut alvos = sinais::resumir(&h, agora, fuso, &regras.nomes);
+    Diagnostico {
+        problemas: regras.problemas(&alvos),
+        linha_do_tempo: sinais::ocorrencias(&h, regras),
+        minutos_medidos: h.usos.len(),
+        sinais: alvos.swap_remove(0).2, // o primeiro alvo é sempre o PC
+        faixa: sinais::faixa(&h, agora, fuso),
+        ultimo: h.usos.pop(),
+        saude: h.saude,
+    }
 }
 
 impl Central {
@@ -194,17 +208,7 @@ impl Central {
 
     /// `fuso` em segundos: as horas do dia nos textos são as do técnico.
     pub fn diagnosticar(&self, pc: i64, agora: i64, fuso: i64) -> rusqlite::Result<Diagnostico> {
-        let mut h = self.historico(pc, agora)?;
-        let mut alvos = sinais::resumir(&h, agora, fuso, &self.regras.nomes);
-        Ok(Diagnostico {
-            problemas: self.regras.problemas(&alvos),
-            linha_do_tempo: sinais::ocorrencias(&h, &self.regras),
-            minutos_medidos: h.usos.len(),
-            sinais: alvos.swap_remove(0).2, // o primeiro alvo é sempre o PC
-            faixa: sinais::faixa(&h, agora, fuso),
-            ultimo: h.usos.pop(),
-            saude: h.saude,
-        })
+        Ok(diagnosticar_historico(&self.regras, self.historico(pc, agora)?, agora, fuso))
     }
 
     /// O que há de novo desde a última chamada. O mesmo problema só volta depois de 7 dias ou se a gravidade dobrar.
@@ -381,7 +385,7 @@ mod testes {
     use super::*;
 
     fn central(n: &str) -> (Central, std::path::PathBuf) {
-        let p = std::env::temp_dir().join(format!("destoa-central-{n}-{}.db", std::process::id()));
+        let p = std::env::temp_dir().join(format!("lince-central-{n}-{}.db", std::process::id()));
         for s in ["", "-wal", "-shm"] {
             let _ = std::fs::remove_file(format!("{}{s}", p.display()));
         }

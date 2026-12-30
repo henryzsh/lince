@@ -1,0 +1,175 @@
+//! O que o app pede ao Windows: papel deste PC, instância única, notificação e início automático.
+use lince_central::Aviso;
+use std::{error::Error, fs::OpenOptions, io::Write, path::Path, ptr::{null, null_mut}, thread, time::Duration};
+use windows::{core::h, UI::Notifications::{ToastNotification, ToastNotificationManager, ToastTemplateType}};
+use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
+use windows_sys::Win32::{Foundation::*, Storage::FileSystem::*, System::Pipes::*, UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY}};
+
+/// É o nome pelo qual o Windows conhece as notificações do app.
+const IDENTIDADE: &str = "io.github.lince";
+const ENDERECO: &str = "lince:";
+pub const ESCONDIDO: &str = "--escondido";
+const INICIO: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+
+/// Quem escolhe é o instalador, que precisa de administrador: ninguém vira técnico pelo app.
+/// `LINCE_TECNICO` serve para testar sem instalar.
+pub fn tecnico() -> bool {
+    std::env::var_os("LINCE_TECNICO").is_some() || LOCAL_MACHINE.open(r"Software\Lince").and_then(|k| k.get_u32("Tecnico")).is_ok_and(|v| v == 1)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Rota {
+    /// Deixa a pessoa na tela em que estava.
+    Mesma,
+    Pcs,
+    Pc(i64),
+    Ajustes,
+}
+
+/// A tela pedida em `lince:pc/3`. Qualquer programa pode chamar esse endereço: só passa o que está aqui.
+pub fn rota<S: AsRef<str>>(args: &[S]) -> Rota {
+    let Some(d) = args.iter().find_map(|a| a.as_ref().strip_prefix(ENDERECO)) else { return Rota::Mesma };
+    match d.strip_prefix("pc/").and_then(|n| n.parse::<u32>().ok()) {
+        Some(n) => Rota::Pc(n.into()),
+        None if d == "ajustes" => Rota::Ajustes,
+        None => Rota::Pcs,
+    }
+}
+
+/// `false` se o Lince deste usuário já está aberto: ele recebe os argumentos e mostra a janela.
+pub fn unico(args: &[String], avisa: impl Fn(Rota) + Send + 'static) -> bool {
+    let nome = format!(r"\\.\pipe\lince-{}", std::env::var("USERNAME").unwrap_or_default());
+    let nome_w = lince_agente::sistema::texto_w(&nome);
+    // FIRST_PIPE_INSTANCE: só um consegue criar.
+    let canal = unsafe {
+        CreateNamedPipeW(nome_w.as_ptr(), PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 0, 512, 0, null())
+    };
+    if canal == INVALID_HANDLE_VALUE {
+        // Sem isto o Windows não deixa o outro processo trazer a janela para a frente.
+        unsafe { AllowSetForegroundWindow(ASFW_ANY) };
+        let pedido = args.iter().find(|a| a.starts_with(ENDERECO)).map_or("abrir", String::as_str);
+        for _ in 0..20 {
+            // Falha enquanto o outro ainda atende um pedido anterior.
+            if OpenOptions::new().write(true).open(&nome).and_then(|mut f| f.write_all(pedido.as_bytes())).is_ok() {
+                break;
+            }
+            thread::sleep(Duration::from_millis(100));
+        }
+        return false;
+    }
+    let canal = canal as usize;
+    thread::spawn(move || loop {
+        let canal = canal as HANDLE;
+        let mut b = [0u8; 256];
+        let mut n = 0;
+        unsafe {
+            if ConnectNamedPipe(canal, null_mut()) == 0 && GetLastError() != ERROR_PIPE_CONNECTED {
+                thread::sleep(Duration::from_secs(1));
+                continue;
+            }
+            let leu = ReadFile(canal, b.as_mut_ptr(), b.len() as u32, &mut n, null_mut()) != 0;
+            DisconnectNamedPipe(canal);
+            if !leu {
+                continue;
+            }
+        }
+        avisa(rota(&[String::from_utf8_lossy(&b[..n as usize])]));
+    });
+    true
+}
+
+/// O Windows só mostra notificação de quem está registrado, e só entrega o clique a quem é dono do endereço.
+pub fn registrar(pasta: &Path) -> Result<(), Box<dyn Error>> {
+    let icone = pasta.join("icone.png");
+    std::fs::write(&icone, include_bytes!("../icons/lince.png"))?;
+    let k = CURRENT_USER.create(format!(r"Software\Classes\AppUserModelId\{IDENTIDADE}"))?;
+    k.set_string("DisplayName", "Lince")?;
+    k.set_string("IconUri", icone.to_string_lossy())?;
+    let k = CURRENT_USER.create(r"Software\Classes\lince")?;
+    k.set_string("", "URL:Lince")?;
+    k.set_string("URL Protocol", "")?;
+    k.create(r"shell\open\command")?.set_string("", format!("\"{}\" \"%1\"", std::env::current_exe()?.display()))?;
+    Ok(())
+}
+
+/// O clique abre um endereço `lince:`: funciona com o app aberto, escondido ou fechado.
+pub fn notificar(titulo: &str, corpo: &str, destino: &str) -> windows::core::Result<()> {
+    let xml = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)?;
+    let raiz = xml.DocumentElement()?;
+    raiz.SetAttribute(h!("activationType"), h!("protocol"))?;
+    raiz.SetAttribute(h!("launch"), &format!("{ENDERECO}{destino}").into())?;
+    let linhas = xml.GetElementsByTagName(h!("text"))?;
+    for (i, t) in [titulo, corpo].into_iter().enumerate() {
+        // Nó de texto: nada do que vem de um PC é lido como marcação.
+        linhas.Item(i as u32)?.AppendChild(&xml.CreateTextNode(&t.into())?)?;
+    }
+    ToastNotificationManager::CreateToastNotifierWithId(&IDENTIDADE.into())?.Show(&ToastNotification::CreateToastNotification(&xml)?)
+}
+
+/// Até 3 avisos, um por um. Mais que isso, um só com o resumo.
+pub fn textos(mut novos: Vec<Aviso>) -> Vec<(String, String, String)> {
+    if novos.len() <= 3 {
+        return novos.into_iter().map(|a| (format!("{}: {}", a.nome, a.titulo), a.texto, format!("pc/{}", a.pc))).collect();
+    }
+    let total = novos.len();
+    novos.dedup_by_key(|a| a.pc); // chegam agrupados por PC
+    let nomes: Vec<_> = novos.iter().take(4).map(|a| a.nome.as_str()).collect();
+    let resto = match novos.len() - nomes.len() { 0 => String::new(), n => format!(" e mais {n}") };
+    vec![(format!("{total} problemas novos"), format!("{}{resto}", nomes.join(", ")), String::new())]
+}
+
+pub fn abre_com_windows() -> bool {
+    CURRENT_USER.open(INICIO).and_then(|k| k.get_string("Lince")).is_ok()
+}
+
+pub fn mudar_abertura(ligar: bool) -> Result<(), String> {
+    let mudar = || -> Result<(), Box<dyn Error>> {
+        let k = CURRENT_USER.create(INICIO)?;
+        if ligar {
+            k.set_string("Lince", format!("\"{}\" {ESCONDIDO}", std::env::current_exe()?.display()))?;
+        } else {
+            k.remove_value("Lince")?;
+        }
+        Ok(())
+    };
+    mudar().map_err(|e| e.to_string())
+}
+
+/// Bytes que passaram pelas placas de rede de verdade, somando entrada e saída.
+pub fn bytes_rede() -> u64 {
+    use windows_sys::Win32::NetworkManagement::IpHelper::*;
+    unsafe {
+        let mut t = null_mut();
+        if GetIfTable2(&mut t) != 0 {
+            return 0;
+        }
+        let linhas = std::slice::from_raw_parts((*t).Table.as_ptr(), (*t).NumEntries as usize);
+        // O primeiro bit marca placa física: VPN e rede virtual contariam o mesmo tráfego duas vezes.
+        let soma = linhas.iter().filter(|l| l.InterfaceAndOperStatusFlags._bitfield & 1 == 1).map(|l| l.InOctets + l.OutOctets).sum();
+        FreeMibTable(t as _);
+        soma
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn endereco_de_fora_so_abre_tela_conhecida() {
+        let r = |a: &str| rota(&["lince.exe", a]);
+        assert_eq!([r("lince:pc/12"), r("lince:ajustes"), r("lince:"), r("--escondido")], [Rota::Pc(12), Rota::Ajustes, Rota::Pcs, Rota::Mesma]);
+        for ruim in ["lince:pc/1';alert(1)//", "lince:pc/-1", "lince://pc/1", "lince:pc/99999999999"] {
+            assert_eq!(r(ruim), Rota::Pcs, "{ruim}");
+        }
+    }
+
+    #[test]
+    fn muitos_avisos_viram_um_resumo() {
+        let a = |pc: i64| Aviso { pc, nome: format!("PC-{pc}"), titulo: "Tela azul".into(), texto: "x".into() };
+        assert!(textos(vec![]).is_empty());
+        assert_eq!(textos(vec![a(1), a(1), a(2)])[2], ("PC-2: Tela azul".into(), "x".into(), "pc/2".into()));
+        assert_eq!(textos(vec![a(1), a(1), a(2), a(3)]), [("4 problemas novos".into(), "PC-1, PC-2, PC-3".into(), String::new())]);
+        assert_eq!(textos((1..=6).map(a).collect())[0].1, "PC-1, PC-2, PC-3, PC-4 e mais 2");
+    }
+}

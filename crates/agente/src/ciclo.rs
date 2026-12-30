@@ -1,6 +1,6 @@
 //! Decide o que ler a cada minuto.
 use crate::{eventos::{self, Posicao}, fila::Fila, saude, sistema::Medidor};
-use destoa_comum::Registro;
+use lince_comum::Registro;
 use std::{fs, io, path::{Path, PathBuf}, sync::mpsc::{Receiver, RecvTimeoutError}, time::Duration};
 use time::OffsetDateTime;
 
@@ -83,7 +83,7 @@ mod testes {
 
     #[test]
     fn grava_e_nao_repete_eventos_ao_reiniciar() {
-        let p = std::env::temp_dir().join(format!("destoa-ciclo-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("lince-ciclo-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         Agente::novo(&p).unwrap().passo().unwrap();
         let conta = || {

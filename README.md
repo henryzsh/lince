@@ -1,36 +1,41 @@
-# Destoa
+<img src="docs/marca/lince.svg" width="96" alt="">
+
+# Lince
 
 Monitor de PCs Windows para quem cuida da TI. Mostra a saúde de cada máquina, explica por que ela trava e avisa quando aparece um problema.
 
 ![Lista de PCs agrupada por gravidade, com medidores no topo e o plano de ação ao lado](docs/imagens/inicio.png)
 
-![PC escolhido no tema escuro, com a causa em linguagem simples e os detalhes técnicos abertos](docs/imagens/pc-escuro.png)
+![PC escolhido no tema claro, com a causa em linguagem simples e os detalhes técnicos abertos](docs/imagens/pc-claro.png)
 
-As imagens usam dados inventados. Para ver o app assim: `destoa.exe --exemplo`.
+![Tela Este PC, com o uso ao vivo, o problema encontrado, os programas e a saúde das peças](docs/imagens/este-pc.png)
+
+As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
 
 ## O que ele faz
+- **Cada um vê o que é seu.** Quem usa o PC abre o Lince e vê só a própria máquina, ao vivo. O técnico vê todas.
 - **Explica em duas camadas.** O problema e o que fazer, em português simples. A causa, os números e os passos do conserto ficam em "Detalhes técnicos".
 - **Diz o que não sabe.** Cada causa vem marcada como confirmada, provável ou sem causa clara. O que não foi medido aparece como "não medido".
 - **Avisa pelo Windows.** Disco com defeito, tela azul, pouco espaço, programa que trava sempre, memória no limite. O mesmo problema não repete por 7 dias.
-- **Pesa pouco.** O agente usou cerca de 2 MB de memória própria nos testes. Ele mede uma vez por minuto.
+- **Pesa pouco.** Nos testes, o agente usou cerca de 2 MB de memória própria, e a janela, cerca de 45 MB. O agente mede uma vez por minuto.
 - **Fica na sua rede.** Não há nuvem, conta nem telemetria.
 
 ## Como funciona
 Um agente roda como serviço em cada PC e envia as medições, cifradas, para o app no PC do técnico. O app só aceita os PCs que o técnico aprovou. Se o app estiver fechado, cada PC guarda até 14 dias de medições e envia depois.
 
 ## Instalar
-1. No PC do técnico, rode o `Destoa_x.y.z_x64-setup.exe`. Ele libera a porta 4780 só em redes privadas e de domínio.
-2. No Destoa, abra **Adicionar PC** e siga os três passos em cada máquina.
+É o mesmo `Lince_x.y.z_x64-setup.exe` em todos os PCs. Ele pede administrador.
 
-O instalador não tem assinatura digital, então o Windows pode mostrar um aviso na primeira vez.
+1. **No PC do técnico:** marque "Este é o PC do técnico". Ele libera a porta 4780 só em redes privadas e de domínio.
+2. **Nos outros PCs:** cole o convite que aparece em **Adicionar PC**, no Lince do técnico. Confira o código e aprove.
 
-Para tirar o agente de um PC, use o mesmo arquivo `destoa-agente.exe` que você copiou. Na pasta dele, no Terminal como administrador:
+Sem convite, o Lince só mostra os dados do próprio PC e não envia nada.
 
-```
-.\destoa-agente.exe remover
-```
+Para instalar sem janelas: `/S /TECNICO=1` ou `/S /CONVITE="NOME CHAVE"`. O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.
 
-Isso apaga o serviço e as medições guardadas naquele PC.
+O instalador não tem assinatura digital. O Windows pode mostrar um aviso, e um PC com o Controle Inteligente de Aplicativos ligado pode bloquear o Lince.
+
+Para remover, use Aplicativos instalados, nas Configurações do Windows. Isso apaga também o agente e as medições guardadas naquele PC.
 
 Funciona em Windows 11 de 64 bits. No Windows 10 deve funcionar, mas ainda não foi testado.
 
@@ -45,11 +50,11 @@ Instale só com a autorização da empresa, e avise quem usa o PC.
 Os diagnósticos ficam em arquivos de texto na pasta [`regras`](regras/LEIA-ME.md). Dá para criar ou corrigir uma regra sem saber Rust. Cada uma traz exemplos de quando deve e não deve disparar, e os testes conferem.
 
 ## Compilar
-Precisa de [Rust](https://rustup.rs), das Build Tools da Microsoft com C++ e, só para o instalador, de Node.
+Precisa de [Rust](https://rustup.rs), das Build Tools da Microsoft com C++ e, só para o instalador, do [NSIS 3](https://nsis.sourceforge.io).
 
 ```
 cargo test --workspace
-cargo run -p destoa -- --exemplo
+cargo run -p lince -- --exemplo
 .\instalador.cmd
 ```
 
@@ -58,7 +63,7 @@ cargo run -p destoa -- --exemplo
 | `crates/agente` | Serviço que mede e envia |
 | `crates/central` | Recebe, guarda, diagnostica e decide os avisos |
 | `crates/comum` | Formato dos dados e conexão cifrada |
-| `app` | Aplicativo do técnico (Tauri) |
+| `app` | Aplicativo e instalador. As telas são em Rust, com [GPUI Kit](https://crates.io/crates/gpui-kit) |
 | `regras` | Diagnósticos |
 
 ## Situação

@@ -1,6 +1,6 @@
 //! Registros de falha do Windows, só os novos desde a última leitura.
 use crate::sistema::texto_w;
-use destoa_comum::{Evento, Falha};
+use lince_comum::{Evento, Falha};
 use serde::{Deserialize, Serialize};
 use std::io;
 use time::{format_description::well_known::Rfc3339, Duration, OffsetDateTime};

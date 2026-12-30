@@ -1,6 +1,6 @@
 # Regras de diagnóstico
 
-Cada `[[regra]]` diz: **se** o PC mostra estes sinais, o problema é este. Dá para corrigir ou criar uma sem saber Rust. Depois de mudar, rode `cargo test -p destoa-central`: o teste usa os exemplos da própria regra e diz o nome da que estiver errada.
+Cada `[[regra]]` diz: **se** o PC mostra estes sinais, o problema é este. Dá para corrigir ou criar uma sem saber Rust. Depois de mudar, rode `cargo test -p lince-central`: o teste usa os exemplos da própria regra e diz o nome da que estiver errada.
 
 ```toml
 [[regra]]

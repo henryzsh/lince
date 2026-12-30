@@ -1,5 +1,5 @@
-//! Central sem telas, para testar: `cargo run -p destoa-central --example central -- BANCO escutar 0.0.0.0:4780`
-use destoa_central::Central;
+//! Central sem telas, para testar: `cargo run -p lince-central --example central -- BANCO escutar 0.0.0.0:4780`
+use lince_central::Central;
 use std::{error::Error, net::TcpListener, path::Path, sync::Arc};
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -9,7 +9,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         [b, "escutar", endereco] => {
             let c = Arc::new(abrir(b)?);
             println!("chave {}", c.chave_publica());
-            c.limpar(destoa_central::agora())?;
+            c.limpar(lince_central::agora())?;
             c.escutar(TcpListener::bind(endereco)?);
         }
         [b, "pcs"] => {
@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         [b, "aprovar", id] => println!("{}", abrir(b)?.aprovar(id.parse()?)?),
         [b, "diagnostico", id] => {
             let fuso = time::UtcOffset::current_local_offset()?.whole_seconds().into();
-            let d = abrir(b)?.diagnosticar(id.parse()?, destoa_central::agora(), fuso)?;
+            let d = abrir(b)?.diagnosticar(id.parse()?, lince_central::agora(), fuso)?;
             println!("{} minutos medidos", d.minutos_medidos);
             for p in &d.problemas {
                 println!("\n[{:?}, {:?}] {}\n  {}\n  O que fazer: {}\n  Técnico: {}", p.nivel, p.confianca, p.titulo, p.simples, p.faca.as_deref().unwrap_or("-"), p.porque);

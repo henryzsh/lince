@@ -1,5 +1,5 @@
 [package]
-name = "destoa-comum"
+name = "lince-comum"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

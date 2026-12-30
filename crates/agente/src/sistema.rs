@@ -1,5 +1,5 @@
 //! Uso de memória, processador, disco e programas, direto do Windows, sem WMI.
-use destoa_comum::{Programa, Uso};
+use lince_comum::{Programa, Uso};
 use std::{collections::{HashMap, HashSet}, mem::{size_of, zeroed}, ptr::{null, null_mut}, time::Instant};
 use windows_sys::Win32::{
     Foundation::*,

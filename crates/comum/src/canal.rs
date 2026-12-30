@@ -4,7 +4,7 @@ use snow::{Builder, HandshakeState, TransportState};
 use std::{io::{self, Read, Write}, net::TcpStream, time::{Duration, Instant}};
 
 const PADRAO: &str = "Noise_IK_25519_ChaChaPoly_BLAKE2s";
-const PROLOGO: &[u8] = b"destoa";
+const PROLOGO: &[u8] = b"lince";
 const QUADRO: usize = 65535;
 /// Maior mensagem que cabe em um quadro, descontada a assinatura de 16 bytes.
 pub const MAXIMO: usize = QUADRO - 16;

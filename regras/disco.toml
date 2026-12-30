@@ -199,7 +199,7 @@ acao = "Investigar uso do disco"
 titulo = "Disco sempre ocupado"
 simples = "Algum programa usa o disco sem parar e o resto fica esperando[, principalmente {disco_hora}]."
 faca = "Anote o que estava aberto quando o PC ficou lento e conte ao técnico."
-porque = "O disco passou de 90% em {disco_ocupado_pct}% do tempo[, pior {disco_hora}]. O Destoa não mede qual programa usa o disco."
+porque = "O disco passou de 90% em {disco_ocupado_pct}% do tempo[, pior {disco_hora}]. O Lince não mede qual programa usa o disco."
 passos = ["No Gerenciador de Tarefas, ordene por Disco nesse horário.", "Os suspeitos comuns são antivírus, OneDrive e Windows Update.", "Agende a verificação do antivírus para fora do expediente."]
 dispara = [{ disco_ocupado_pct = 21 }]
 nao_dispara = [{ disco_ocupado_pct = 20 }, {}]

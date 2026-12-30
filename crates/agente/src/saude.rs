@@ -1,6 +1,6 @@
 //! Saúde dos componentes. Usa WMI, que é pesado: poucas vezes por dia.
 use crate::sistema::{agora, memoria, texto_w};
-use destoa_comum::*;
+use lince_comum::*;
 use serde::{de::DeserializeOwned, Deserialize};
 use std::{collections::BTreeSet, ptr::null_mut};
 use windows_sys::Win32::{Storage::FileSystem::*, System::{SystemInformation::GetTickCount64, WindowsProgramming::DRIVE_FIXED}};

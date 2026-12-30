@@ -1,5 +1,5 @@
 //! Medições em disco: um arquivo por dia, uma linha JSON por registro.
-use destoa_comum::Registro;
+use lince_comum::Registro;
 use std::{fs, io::{self, Read, Seek, SeekFrom, Write}, path::PathBuf};
 use time::{Date, Duration, OffsetDateTime};
 
@@ -91,11 +91,11 @@ pub fn ler_dia(arquivo: &std::path::Path) -> io::Result<Vec<Registro>> {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use destoa_comum::Uso;
+    use lince_comum::Uso;
     use time::Month;
 
     fn fila(n: &str) -> Fila {
-        let p = std::env::temp_dir().join(format!("destoa-fila-{n}-{}", std::process::id()));
+        let p = std::env::temp_dir().join(format!("lince-fila-{n}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&p);
         Fila::nova(p).unwrap()
     }

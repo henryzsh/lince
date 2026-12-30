@@ -1,6 +1,6 @@
 //! Um escritório inventado, com 13 PCs, para testar as telas e tirar imagens. Nenhuma dessas máquinas existe.
 use crate::{agora, Central};
-use destoa_comum::*;
+use lince_comum::*;
 use std::io;
 
 #[derive(Default, Clone, Copy)]

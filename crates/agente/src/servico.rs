@@ -9,13 +9,13 @@ use windows_service::{
     service_manager::{ServiceManager, ServiceManagerAccess},
 };
 
-const NOME: &str = "DestoaAgente";
+const NOME: &str = "LinceAgente";
 type Res<T> = Result<T, Box<dyn Error>>;
 
-/// Em Arquivos de Programas, onde só administrador escreve. Nunca a pasta "Destoa", que é a do app:
+/// Em Arquivos de Programas, onde só administrador escreve. Nunca a pasta "Lince", que é a do app:
 /// `remover` apaga esta pasta inteira.
 fn pasta() -> PathBuf {
-    PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into())).join("Destoa Agente")
+    PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into())).join("Lince Agente")
 }
 
 /// Sem `app`, mantém o destino de uma instalação anterior.
@@ -25,7 +25,7 @@ pub fn instalar(app: Option<(&str, &str)>) -> Res<()> {
         .map_err(|e| format!("abra o terminal como administrador ({e})"))?;
     // Reinstalar por cima atualiza o executável e mantém as medições.
     parar_e_apagar(&gerente)?;
-    let (dir, exe) = (pasta(), pasta().join("destoa-agente.exe"));
+    let (dir, exe) = (pasta(), pasta().join("lince-agente.exe"));
     let dados = dir.join("dados");
     fs::create_dir_all(&dados)?;
     let atual = std::env::current_exe()?;
@@ -43,7 +43,7 @@ pub fn instalar(app: Option<(&str, &str)>) -> Res<()> {
     }
     let s = gerente.create_service(&ServiceInfo {
         name: NOME.into(),
-        display_name: "Destoa (agente)".into(),
+        display_name: "Lince (agente)".into(),
         service_type: ServiceType::OWN_PROCESS,
         start_type: ServiceStartType::AutoStart,
         error_control: ServiceErrorControl::Normal,
@@ -62,7 +62,7 @@ pub fn instalar(app: Option<(&str, &str)>) -> Res<()> {
         actions: Some(vec![ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(60) }; 3]),
     })?;
     s.start::<&str>(&[])?;
-    println!("Agente instalado e rodando. Para remover: destoa-agente remover");
+    println!("Agente instalado e rodando. Para remover: lince-agente remover");
     match envio::Destino::ler(&dados)? {
         None => println!("Sem app configurado: as medições ficam só neste PC."),
         Some(d) => {

@@ -1,19 +1,17 @@
 mod ciclo;
 mod envio;
-mod eventos;
 mod fila;
-mod saude;
 mod servico;
-mod sistema;
 
+use lince_agente::{eventos, saude, sistema};
 use std::{error::Error, path::PathBuf, process::ExitCode, sync::mpsc, time::Duration};
 
-const AJUDA: &str = "Destoa: agente que mede a saúde deste PC.
+const AJUDA: &str = "Lince: agente que mede a saúde deste PC.
 
-  destoa-agente testar PASTA [SEGUNDOS]  mede e grava em PASTA, sem instalar (Ctrl+C para parar)
-  destoa-agente testar PASTA SEGUNDOS ENDERECO CHAVE  mede e envia ao app, sem instalar
-  destoa-agente instalar [ENDERECO CHAVE]  instala ou atualiza o serviço (administrador)
-  destoa-agente remover                  remove o serviço e as medições (administrador)";
+  lince-agente testar PASTA [SEGUNDOS]  mede e grava em PASTA, sem instalar (Ctrl+C para parar)
+  lince-agente testar PASTA SEGUNDOS ENDERECO CHAVE  mede e envia ao app, sem instalar
+  lince-agente instalar [ENDERECO CHAVE]  instala ou atualiza o serviço (administrador)
+  lince-agente remover                  remove o serviço e as medições (administrador)";
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();

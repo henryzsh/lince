@@ -1,6 +1,6 @@
 //! Entrega ao app o que está na fila. Só conexões de saída; a única coisa que o app responde é o que já recebeu.
 use crate::fila::Fila;
-use destoa_comum::{canal::{self, Canal}, Lote, Ola, Resposta, PORTA, VERSAO};
+use lince_comum::{canal::{self, Canal}, Lote, Ola, Resposta, PORTA, VERSAO};
 use serde::{Deserialize, Serialize};
 use std::{fs, io, net::{TcpStream, ToSocketAddrs}, path::{Path, PathBuf}, thread, time::Duration};
 
@@ -134,8 +134,8 @@ fn conectar(endereco: &str) -> io::Result<TcpStream> {
 #[cfg(test)]
 mod testes {
     use super::*;
-    use destoa_central::Central;
-    use destoa_comum::{Registro, Uso};
+    use lince_central::Central;
+    use lince_comum::{Registro, Uso};
     use std::{io::{Read, Write}, net::{Shutdown, TcpListener}, sync::Arc};
 
     struct Cena {
@@ -146,7 +146,7 @@ mod testes {
     }
 
     fn cena(n: &str) -> Cena {
-        let pasta = std::env::temp_dir().join(format!("destoa-envio-{n}-{}", std::process::id()));
+        let pasta = std::env::temp_dir().join(format!("lince-envio-{n}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&pasta);
         fs::create_dir_all(pasta.join("medicoes")).unwrap();
         let central = Arc::new(Central::abrir(&pasta.join("central.db")).unwrap());
