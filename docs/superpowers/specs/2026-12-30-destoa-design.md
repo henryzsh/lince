@@ -1,6 +1,6 @@
 # Destoa: desenho da primeira versão
 
-Status: aguardando aprovação do dono. "(minha escolha)" marca o que o Claude decidiu e o dono ainda pode mudar.
+Status: aprovado pelo dono em 2026-12-30. "(minha escolha)" marca o que o Claude decidiu e o dono ainda pode mudar.
 
 ## Para que serve
 Quem cuida da TI descobre que um PC está ruim quando alguém reclama, e aí não sabe o motivo. O Destoa acompanha os PCs escolhidos, avisa quando um deles sai do normal e diz a causa provável, com as evidências.
