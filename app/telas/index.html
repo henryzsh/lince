@@ -9,19 +9,26 @@
   <script type="module" src="app.js"></script>
 </head>
 <body>
-  <header class="topo">
-    <a class="marca" href="#/" aria-label="Destoa, início">
+  <header class="titulo" data-tauri-drag-region>
+    <span class="marca">
       <svg viewBox="0 0 256 256" aria-hidden="true"><path d="M24 20h56v56H24zM100 20h56v56h-56zM24 96h56v56H24zM100 96h56v56h-56zM24 172h56v56H24zM100 172h56v56h-56zM176 172h56v56h-56z"/><path class="fora" d="M204 24l40 40-40 40-40-40z"/></svg>
       Destoa
-    </a>
-    <nav aria-label="Telas">
-      <a href="#/">Início</a>
-      <a href="#/adicionar">Adicionar PC<span id="espera" class="conta" hidden></span></a>
-      <a href="#/ajustes">Ajustes</a>
-    </nav>
+    </span>
+    <label class="busca"><span class="icone" aria-hidden="true">&#xE721;</span>
+      <input id="busca" type="search" aria-label="Buscar PC ou problema" placeholder="Buscar PC ou problema" autocomplete="off" spellcheck="false"><kbd>Ctrl+F</kbd></label>
+    <div class="controles">
+      <button class="icone" data-janela="minimizar" aria-label="Minimizar">&#xE921;</button>
+      <button class="icone" data-janela="maximizar" aria-label="Maximizar ou restaurar">&#xE922;</button>
+      <button class="icone fechar" data-janela="fechar" aria-label="Fechar">&#xE8BB;</button>
+    </div>
   </header>
-  <div id="faixas"></div>
-  <main id="tela"><p class="calmo">Carregando os PCs…</p></main>
+  <nav aria-label="Telas">
+    <a href="#/">PCs</a>
+    <a href="#/adicionar">Adicionar PC<span id="espera" class="conta" hidden></span></a>
+    <a href="#/ajustes">Ajustes</a>
+  </nav>
+  <main id="tela"><p class="folha calmo">Carregando os PCs…</p></main>
+  <footer id="rodape"></footer>
   <p id="aviso" class="so-leitor" role="status"></p>
 
   <dialog id="confirmar" aria-labelledby="confirmar-titulo">

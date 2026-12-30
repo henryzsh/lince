@@ -3,7 +3,8 @@ pub mod exemplo;
 pub mod regras;
 pub mod sinais;
 
-use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, Uso, VERSAO};
+use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, VERSAO};
+pub use destoa_comum::Uso;
 use regras::{Problema, Regras};
 use sinais::{Historico, Ocorrencia};
 use rusqlite::{params, Connection, OptionalExtension};

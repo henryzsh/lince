@@ -1,6 +1,6 @@
 {
   "identifier": "janela",
-  "description": "A janela só chama os comandos do próprio app.",
+  "description": "A janela chama os comandos do próprio app e se deixa arrastar pela barra de título.",
   "windows": ["principal"],
-  "permissions": []
+  "permissions": ["core:window:allow-start-dragging", "core:window:allow-internal-toggle-maximize"]
 }

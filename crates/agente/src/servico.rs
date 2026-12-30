@@ -12,9 +12,10 @@ use windows_service::{
 const NOME: &str = "DestoaAgente";
 type Res<T> = Result<T, Box<dyn Error>>;
 
-/// Em Arquivos de Programas, onde só administrador escreve.
+/// Em Arquivos de Programas, onde só administrador escreve. Nunca a pasta "Destoa", que é a do app:
+/// `remover` apaga esta pasta inteira.
 fn pasta() -> PathBuf {
-    PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into())).join("Destoa")
+    PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into())).join("Destoa Agente")
 }
 
 /// Sem `app`, mantém o destino de uma instalação anterior.

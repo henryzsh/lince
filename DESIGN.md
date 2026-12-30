@@ -12,17 +12,21 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 ## Marca
 - Logo "Fora da fila": oito peças alinhadas e uma que saiu do lugar. Até 24 px, a versão de 4 peças. Ícones: `app/icons/gerar.ps1`.
 - Cores e fontes: variáveis no `:root` de `app/telas/estilo.css`, claras e escuras. Títulos em Bahnschrift, texto em Segoe UI.
-- O vermelho só marca problema.
+- O vermelho e o amarelo só marcam problema. Memória, disco e processador têm cor própria: `--mem`, `--disco`, `--cpu`.
+- Ícones: a fonte de ícones do próprio Windows.
+- A janela nunca rola inteira: rolam a lista, o painel e as folhas de Adicionar e Ajustes.
 - Estado sempre com forma e texto além da cor: losango = problema, quadrado = atenção, círculo = tudo certo, círculo vazado = juntando dados.
 
 ## Referências
 - Plugged: janela própria, como um app.
-- Argus: ideias de design. Não copiar código (AGPL-3.0).
+- Argus: a estrutura da janela. Barra de título com busca, medidores com curva, tabela densa em grupos com células coloridas, painel à direita, barra de estado. Evitar: as cores e a marca dele, e qualquer código (AGPL-3.0).
 
 ## Decisões
 - 2026-12-30: logo "Fora da fila" e duas camadas na mesma tela, escolhidos pelo dono.
-- 2026-12-30: a lista mostra só os títulos dos problemas; as duas camadas ficam na tela do PC (escolha do Claude).
+- 2026-12-30: a lista mostra só os títulos dos problemas; as duas camadas ficam no painel do PC (escolha do Claude).
 - 2026-12-30: tema escuro, conforme o Windows (escolha do Claude).
+- 2026-12-30: estrutura de janela inspirada no Argus, no lugar de páginas com menu no topo. O dono achou que parecia página web.
+- 2026-12-30: sem PC escolhido, o painel mostra o plano de ação (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?
