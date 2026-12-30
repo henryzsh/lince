@@ -31,6 +31,8 @@ CREATE TABLE IF NOT EXISTS usos(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELETE
     mem INTEGER, cpu INTEGER, disco INTEGER, PRIMARY KEY(pc, t)) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS registros(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELETE CASCADE, t INTEGER NOT NULL,
     tipo TEXT NOT NULL, json TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS avisos(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELETE CASCADE, tipo TEXT NOT NULL, alvo TEXT NOT NULL,
+    t INTEGER NOT NULL, gravidade INTEGER NOT NULL, PRIMARY KEY(pc, tipo, alvo)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS registros_pc ON registros(pc, tipo, t);
 ";
 
@@ -43,6 +45,22 @@ pub struct Pc {
     pub aprovado: bool,
     /// Último contato, em segundos desde 1970.
     pub visto: i64,
+}
+
+/// Um problema novo, para virar notificação.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Aviso {
+    pub pc: i64,
+    pub nome: String,
+    pub titulo: String,
+    pub texto: String,
+}
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct TipoDeAviso {
+    pub tipo: &'static str,
+    pub nome: &'static str,
+    pub ligado: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -87,6 +105,10 @@ impl Central {
         b.busy_timeout(Duration::from_secs(5)).map_err(erro)?;
         b.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;").map_err(erro)?;
         b.execute_batch(TABELAS).map_err(erro)?;
+        // Banco de antes dos avisos não tem a data do primeiro contato: conta a partir de agora.
+        if b.prepare("SELECT desde FROM pcs").is_err() {
+            b.execute_batch(&format!("ALTER TABLE pcs ADD COLUMN desde INTEGER NOT NULL DEFAULT {}", agora())).map_err(erro)?;
+        }
         let nova = canal::gerar()?;
         for (n, v) in [("privada", nova.privada), ("publica", nova.publica)] {
             b.execute("INSERT OR IGNORE INTO ajustes VALUES(?, ?)", params![n, v]).map_err(erro)?;
@@ -184,6 +206,60 @@ impl Central {
         })
     }
 
+    /// O que há de novo desde a última chamada. O mesmo problema só volta depois de 7 dias ou se a gravidade dobrar.
+    pub fn avisos(&self, agora: i64, fuso: i64) -> rusqlite::Result<Vec<Aviso>> {
+        let desligados = self.desligados()?;
+        // PC sem contato há mais de 1 hora não tem nada de novo para contar.
+        let pcs: Vec<(Pc, i64)> = {
+            let b = self.banco();
+            let mut q = b.prepare_cached("SELECT id, desde FROM pcs WHERE aprovado AND visto >= ?")?;
+            let desde = q.query_map([agora - 3600], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<std::collections::HashMap<i64, i64>, _>>()?;
+            drop(q);
+            drop(b);
+            self.pcs()?.into_iter().filter_map(|p| { let d = *desde.get(&p.id)?; Some((p, d)) }).collect()
+        };
+        let mut novos = vec![];
+        for (pc, desde) in pcs {
+            let mut h = self.historico(pc.id, agora)?;
+            // Falhas de antes do agente aparecem na tela, mas não são novidade.
+            h.eventos.retain(|e| e.t >= desde);
+            let mut b = self.banco();
+            let x = b.transaction()?;
+            for p in self.regras.problemas(&sinais::resumir(&h, agora, fuso, &self.regras.nomes)) {
+                let Some((tipo, gravidade)) = p.aviso.filter(|a| !desligados.iter().any(|d| d == a.0)) else { continue };
+                // O SELECT falha para PC removido agora mesmo: nada é gravado nem avisado.
+                let novo = x.execute(
+                    "INSERT INTO avisos SELECT ?1, ?2, ?3, ?4, ?5 WHERE EXISTS(SELECT 1 FROM pcs WHERE id = ?1)
+                     ON CONFLICT DO UPDATE SET t = ?4, gravidade = ?5 WHERE t <= ?4 - ?6 OR ?5 >= 2 * gravidade",
+                    params![pc.id, tipo, p.alvo, agora, gravidade, sinais::DIAS * 86400],
+                )?;
+                if novo > 0 {
+                    novos.push(Aviso { pc: pc.id, nome: pc.nome.clone(), titulo: p.titulo, texto: p.simples });
+                }
+            }
+            x.commit()?;
+        }
+        Ok(novos)
+    }
+
+    fn desligados(&self) -> rusqlite::Result<Vec<String>> {
+        let b = self.banco();
+        let mut q = b.prepare_cached("SELECT substr(nome, 12) FROM ajustes WHERE nome LIKE 'sem_aviso: %'")?;
+        let v = q.query_map([], |r| r.get(0))?.collect();
+        v
+    }
+
+    pub fn tipos_de_aviso(&self) -> rusqlite::Result<Vec<TipoDeAviso>> {
+        let desligados = self.desligados()?;
+        Ok(regras::AVISOS.iter().map(|&(tipo, nome)| TipoDeAviso { tipo, nome, ligado: !desligados.iter().any(|d| d == tipo) }).collect())
+    }
+
+    /// Desligar não marca nada como avisado: ao ligar de novo, o que ainda vale avisa.
+    pub fn ligar_aviso(&self, tipo: &str, ligar: bool) -> rusqlite::Result<()> {
+        let sql = if ligar { "DELETE FROM ajustes WHERE nome = 'sem_aviso: ' || ?" } else { "INSERT OR IGNORE INTO ajustes VALUES('sem_aviso: ' || ?, 1)" };
+        self.banco().execute(sql, [tipo]).map(|_| ())
+    }
+
     /// Atende os agentes até o programa fechar.
     pub fn escutar(self: Arc<Self>, porta: TcpListener) {
         let vagas = Arc::new(());
@@ -238,7 +314,7 @@ impl Central {
     fn contato(&self, chave: &[u8], nome: &str) -> rusqlite::Result<Option<(i64, bool)>> {
         let b = self.banco();
         b.execute(
-            "INSERT INTO pcs(chave, nome, visto) SELECT ?1, ?2, ?3
+            "INSERT INTO pcs(chave, nome, visto, desde) SELECT ?1, ?2, ?3, ?3
              WHERE EXISTS(SELECT 1 FROM pcs WHERE chave = ?1) OR (SELECT count(*) FROM pcs WHERE NOT aprovado) < ?4
              ON CONFLICT(chave) DO UPDATE SET nome = ?2, visto = ?3",
             params![chave, nome, agora(), AGUARDANDO],
@@ -363,6 +439,111 @@ mod testes {
         assert_eq!(d.linha_do_tempo[0].explicacao.titulo, "Excel parou de responder");
         let d = c.diagnosticar(b, agora, 0).unwrap();
         assert!(d.problemas.is_empty() && d.linha_do_tempo.is_empty());
+    }
+
+    /// Um PC aprovado no horário dado, com um lote por chamada.
+    struct Cena { c: Central, pc: i64, de: u64 }
+    impl Cena {
+        fn nova(n: &str, desde: i64) -> Self {
+            let (c, _) = central(n);
+            let pc = c.contato(&[1; 32], "PC-1").unwrap().unwrap().0;
+            c.aprovar(pc).unwrap();
+            c.banco().execute("UPDATE pcs SET desde = ?", [desde]).unwrap();
+            let mut x = Self { c, pc, de: 0 };
+            x.discos(desde, &["saudavel"], 50); // sem ficha de saúde o motor não conta falhas
+            x
+        }
+        fn chega(&mut self, linhas: &str) {
+            self.c.guardar(self.pc, &lote("2026-12-30", self.de), linhas.as_bytes()).unwrap();
+            self.de += linhas.len() as u64;
+        }
+        fn falha(&mut self, t: i64, falha: &str, programa: &str) {
+            self.chega(&format!("{{\"tipo\":\"evento\",\"t\":{t},\"falha\":\"{falha}\",\"programas\":[\"{programa}\"],\"codigo\":null,\"modulo\":null,\"botao\":null}}\n"));
+        }
+        fn discos(&mut self, t: i64, situacoes: &[&str], livre: u32) {
+            let d: Vec<_> = situacoes.iter().map(|s| format!("{{\"nome\":\"X\",\"ssd\":true,\"situacao\":\"{s}\",\"desgaste\":null,\"temperatura\":null,\"windows\":null}}")).collect();
+            self.chega(&format!("{{\"tipo\":\"saude\",\"t\":{t},\"ligado_ha_s\":60,\"mem_mb\":16000,\"pentes\":[],\"encaixes\":null,\"discos\":[{}],\"volumes\":[{{\"letra\":\"C\",\"total_gb\":100,\"livre_gb\":{livre}}}],\"baterias\":[],\"inicia\":null}}\n", d.join(",")));
+        }
+        fn avisos(&self, t: i64) -> Vec<String> {
+            self.c.banco().execute("UPDATE pcs SET visto = ?", [t]).unwrap();
+            self.c.avisos(t, 0).unwrap().into_iter().map(|a| a.titulo).collect()
+        }
+    }
+    const HOJE: i64 = 1_798_632_000;
+    const DIA: i64 = 86400;
+    const NADA: [&str; 0] = [];
+
+    #[test]
+    fn falhas_antigas_nao_avisam_e_as_novas_so_quando_viram_padrao() {
+        let mut x = Cena::nova("av-antigas", HOJE);
+        for i in 1..20 {
+            x.falha(HOJE - i * 3600, "parou_de_responder", "EXCEL.EXE");
+            x.falha(HOJE - i * 3700, "queda", "");
+            x.falha(HOJE - i * 5000, "tela_azul", "");
+        }
+        assert_eq!(x.avisos(HOJE + 60), NADA);
+        for i in 1..=2 { x.falha(HOJE + i * 100, "parou_de_responder", "EXCEL.EXE"); }
+        assert_eq!(x.avisos(HOJE + 1000), NADA);
+        x.falha(HOJE + 300, "fechou_com_erro", "excel.exe");
+        assert_eq!(x.avisos(HOJE + 1000), ["Excel trava muito"]);
+        assert_eq!(x.avisos(HOJE + 2000), NADA);
+        x.falha(HOJE + 3000, "queda", "");
+        assert_eq!(x.avisos(HOJE + 4000), NADA);
+        x.falha(HOJE + 5000, "queda", "");
+        assert_eq!(x.avisos(HOJE + 6000), ["Apagou sem desligar"]);
+    }
+
+    #[test]
+    fn repete_depois_de_7_dias_ou_se_dobrar() {
+        let mut x = Cena::nova("av-repete", HOJE - DIA);
+        x.falha(HOJE, "tela_azul", "");
+        assert_eq!(x.avisos(HOJE + 60), ["Tela azul"]);
+        assert_eq!(x.avisos(HOJE + DIA), NADA);
+        x.falha(HOJE + DIA, "tela_azul", "");
+        assert_eq!(x.avisos(HOJE + DIA + 60), ["Tela azul"], "dobrou");
+        x.falha(HOJE + 2 * DIA, "tela_azul", "");
+        assert_eq!(x.avisos(HOJE + 2 * DIA + 60), NADA, "de 2 para 3 não dobra");
+        x.falha(HOJE + 8 * DIA, "tela_azul", "");
+        assert_eq!(x.avisos(HOJE + 8 * DIA + 60), ["Tela azul"], "passaram 7 dias");
+    }
+
+    #[test]
+    fn disco_piora_dois_iguais_e_pc_sumido() {
+        let mut x = Cena::nova("av-disco", HOJE);
+        x.discos(HOJE, &["alerta", "saudavel"], 8);
+        assert_eq!(x.avisos(HOJE + 60), ["Disco com defeito", "Pouco espaço em C:"]);
+        x.discos(HOJE + 100, &["alerta", "alerta"], 7);
+        assert_eq!(x.avisos(HOJE + 200), ["Disco com defeito"], "o segundo disco é outro alvo");
+        x.discos(HOJE + 300, &["falha", "alerta"], 2);
+        assert_eq!(x.avisos(HOJE + 400), ["Disco com defeito", "Quase sem espaço em C:"]);
+        // Desligado há semanas: o disco continua ruim na tela, mas não vira aviso semanal.
+        assert!(x.c.avisos(HOJE + 30 * DIA, 0).unwrap().is_empty());
+    }
+
+    #[test]
+    fn memoria_espera_8_horas_e_tipo_desligado_avisa_ao_ligar() {
+        let mut x = Cena::nova("av-memoria", HOJE);
+        x.discos(HOJE, &["saudavel"], 50);
+        let usos = |a: i64, b: i64| (a..b).map(|m| format!("{{\"tipo\":\"uso\",\"t\":{},\"mem\":97,\"cpu\":1,\"disco\":1}}\n", HOJE + m * 60)).collect::<String>();
+        x.chega(&usos(0, 479));
+        assert_eq!(x.avisos(HOJE + 479 * 60), NADA);
+        x.chega(&usos(479, 481));
+        x.c.ligar_aviso("memoria", false).unwrap();
+        assert_eq!(x.avisos(HOJE + 481 * 60), NADA);
+        assert_eq!(x.c.tipos_de_aviso().unwrap().iter().filter(|t| !t.ligado).map(|t| t.tipo).collect::<Vec<_>>(), ["memoria"]);
+        x.c.ligar_aviso("memoria", true).unwrap();
+        assert_eq!(x.avisos(HOJE + 481 * 60), ["Memória no limite"]);
+    }
+
+    #[test]
+    fn banco_antigo_ganha_a_coluna_nova() {
+        let (c, p) = central("migra");
+        c.contato(&[1; 32], "PC-1").unwrap();
+        c.banco().execute_batch("ALTER TABLE pcs DROP COLUMN desde").unwrap();
+        drop(c);
+        let c = Central::abrir(&p).unwrap();
+        c.contato(&[2; 32], "PC-2").unwrap();
+        assert_eq!(c.pcs().unwrap().len(), 2);
     }
 
     #[test]

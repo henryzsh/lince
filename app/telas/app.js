@@ -255,20 +255,40 @@ async function copiar(botao, texto) {
 }
 
 // ---------- Ajustes ----------
-async function ajustes(e) {
-  const caixa = el('input', { type: 'checkbox', id: 'abertura', checked: await chamar('abre_com_windows'), disabled: e.exemplo });
+function opcao({ id, nome, nota, ligada, travada = false, mudar }) {
+  const caixa = el('input', { type: 'checkbox', id, checked: ligada, disabled: travada });
+  const falhou = el('p', { role: 'alert' });
   caixa.addEventListener('change', async () => {
-    try { await chamar('mudar_abertura', { ligar: caixa.checked }); avisar(caixa.checked ? 'O Destoa vai abrir com o Windows.' : 'O Destoa não abre mais com o Windows.'); }
+    falhou.textContent = '';
+    try { avisar(await mudar(caixa.checked)); }
     catch (erro) { caixa.checked = !caixa.checked; falhou.textContent = `Não consegui mudar: ${erro}`; }
   });
-  const falhou = el('p', { role: 'alert' });
+  return el('div.ajuste', {}, caixa, el('div', {}, el('label', { htmlFor: id }, nome), nota && el('p.calmo', {}, nota), falhou));
+}
+
+let respostaDoTeste = ''; // fora da tela: a atualização a cada 30 s não a apaga
+async function ajustes(e) {
+  const tipos = await chamar('avisos');
+  const resultado = el('p.calmo', { role: 'status' }, respostaDoTeste);
+  const responder = texto => { resultado.textContent = respostaDoTeste = texto; };
+  const teste = el('button', { id: 'testar-aviso', disabled: e.exemplo, onclick: async () => {
+    try { await chamar('testar_aviso'); responder('Enviado. Se não apareceu, veja em Configurações do Windows > Sistema > Notificações se o Destoa está ligado e se o Não incomodar está desligado.'); }
+    catch (erro) { responder(`Não consegui enviar: ${erro}`); }
+  } }, 'Enviar um teste');
   return [
     el('h1', {}, 'Ajustes'),
+    el('h2', {}, 'Avisar quando aparecer'),
+    el('div.papel', {}, ...tipos.map(t => opcao({ id: `aviso-${t.tipo}`, nome: t.nome, ligada: t.ligado, mudar: async ligar => {
+      await chamar('ligar_aviso', { tipo: t.tipo, ligar });
+      return `${t.nome}: aviso ${ligar ? 'ligado' : 'desligado'}.`;
+    } })), el('div.ajuste', {}, teste, resultado)),
+    el('p.calmo.nota', {}, e.exemplo ? 'Os dados de exemplo não enviam avisos.' : 'O mesmo problema no mesmo PC só avisa de novo depois de 7 dias, ou antes se piorar muito.'),
     el('h2', {}, 'Funcionamento'),
     el('div.papel', {},
-      el('div.ajuste', {}, caixa, el('div', {}, el('label', { htmlFor: 'abertura' }, 'Abrir com o Windows'),
-        el('p.calmo', {}, e.exemplo ? 'Indisponível nos dados de exemplo.' : 'Abre sem janela, perto do relógio. Com o app fechado, os PCs guardam as medições por até 14 dias.'), falhou)),
-      el('div.ajuste', {}, el('p.calmo', {}, 'Fechar a janela não encerra o Destoa: ele continua recebendo. Para encerrar, use o ícone perto do relógio.'))),
+      opcao({ id: 'abertura', nome: 'Abrir com o Windows', ligada: await chamar('abre_com_windows'), travada: e.exemplo,
+        nota: e.exemplo ? 'Indisponível nos dados de exemplo.' : 'Abre sem janela, perto do relógio. Com o app fechado, os PCs guardam as medições por até 14 dias, mas nenhum aviso chega.',
+        mudar: async ligar => { await chamar('mudar_abertura', { ligar }); return ligar ? 'O Destoa vai abrir com o Windows.' : 'O Destoa não abre mais com o Windows.'; } }),
+      el('div.ajuste', {}, el('p.calmo', {}, 'Fechar a janela não encerra o Destoa: ele continua recebendo e avisando. Para encerrar, use o ícone perto do relógio.'))),
   ];
 }
 
@@ -325,7 +345,7 @@ function casca(e, atual) {
   ].filter(Boolean));
 }
 
-addEventListener('hashchange', () => { todasAsFalhas = false; desenhar(true); });
+addEventListener('hashchange', () => { todasAsFalhas = false; respostaDoTeste = ''; desenhar(true); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden) desenhar(); });
 setInterval(() => { if (!document.hidden && !document.querySelector('dialog[open]')) desenhar(); }, ATUALIZAR);
 desenhar(true);

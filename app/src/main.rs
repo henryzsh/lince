@@ -1,7 +1,7 @@
 //! O app do técnico: recebe os agentes, fica perto do relógio e mostra as telas de `telas/`.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use destoa_central::{agora, exemplo, regras::Problema, Central, Diagnostico, Pc};
+use destoa_central::{agora, exemplo, regras::Problema, Aviso, Central, Diagnostico, Pc, TipoDeAviso};
 use serde::Serialize;
 use std::{error::Error, net::TcpListener, path::Path, sync::Arc, thread, time::Duration};
 use tauri::{
@@ -11,8 +11,12 @@ use tauri::{
     AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_autostart::ManagerExt;
+use windows::{core::h, UI::Notifications::{ToastNotification, ToastNotificationManager, ToastTemplateType}};
 
 const PORTA: &str = "0.0.0.0:4780";
+/// O mesmo do tauri.conf.json: é o nome pelo qual o Windows conhece as notificações do app.
+const IDENTIDADE: &str = "io.github.destoa";
+const ENDERECO: &str = "destoa:";
 const ESCONDIDO: &str = "--escondido";
 
 struct App {
@@ -112,10 +116,96 @@ fn mudar_abertura(app: AppHandle, ligar: bool) -> Res<()> {
     if ligar { a.enable() } else { a.disable() }.map_err(texto)
 }
 
+#[tauri::command(async)]
+fn avisos(app: State<App>) -> Res<Vec<TipoDeAviso>> {
+    app.central.tipos_de_aviso().map_err(texto)
+}
+
+#[tauri::command(async)]
+fn ligar_aviso(app: State<App>, tipo: String, ligar: bool) -> Res<()> {
+    app.central.ligar_aviso(&tipo, ligar).map_err(texto)
+}
+
+#[tauri::command(async)]
+fn testar_aviso() -> Res<()> {
+    notificar("Teste do Destoa", "Os avisos vão chegar assim. Clique para abrir o app.", "ajustes").map_err(texto)
+}
+
+/// O Windows só mostra notificação de quem está registrado, e só entrega o clique a quem é dono do endereço.
+fn registrar(pasta: &Path) -> Result<(), Box<dyn Error>> {
+    let icone = pasta.join("icone.png");
+    std::fs::write(&icone, include_bytes!("../icons/icon.png"))?;
+    let k = windows_registry::CURRENT_USER.create(format!("Software\\Classes\\AppUserModelId\\{IDENTIDADE}"))?;
+    k.set_string("DisplayName", "Destoa")?;
+    k.set_string("IconUri", icone.to_string_lossy())?;
+    let k = windows_registry::CURRENT_USER.create("Software\\Classes\\destoa")?;
+    k.set_string("", "URL:Destoa")?;
+    k.set_string("URL Protocol", "")?;
+    k.create("shell\\open\\command")?.set_string("", format!("\"{}\" \"%1\"", std::env::current_exe()?.display()))?;
+    Ok(())
+}
+
+/// O clique abre um endereço `destoa:`: funciona com o app aberto, escondido ou fechado.
+fn notificar(titulo: &str, corpo: &str, destino: &str) -> windows::core::Result<()> {
+    let xml = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)?;
+    let raiz = xml.DocumentElement()?;
+    raiz.SetAttribute(h!("activationType"), h!("protocol"))?;
+    raiz.SetAttribute(h!("launch"), &format!("{ENDERECO}{destino}").into())?;
+    let linhas = xml.GetElementsByTagName(h!("text"))?;
+    for (i, t) in [titulo, corpo].into_iter().enumerate() {
+        // Nó de texto: nada do que vem de um PC é lido como marcação.
+        linhas.Item(i as u32)?.AppendChild(&xml.CreateTextNode(&t.into())?)?;
+    }
+    ToastNotificationManager::CreateToastNotifierWithId(&IDENTIDADE.into())?.Show(&ToastNotification::CreateToastNotification(&xml)?)
+}
+
+/// A tela pedida em `destoa:pc/3`. Qualquer programa pode chamar esse endereço: só passa o que está aqui.
+fn rota(args: &[String]) -> String {
+    let Some(d) = args.iter().find_map(|a| a.strip_prefix(ENDERECO)) else { return String::new() };
+    match d.strip_prefix("pc/").and_then(|n| n.parse::<u32>().ok()) {
+        Some(n) => format!("#/pc/{n}"),
+        None if d == "ajustes" => "#/ajustes".into(),
+        None => "#/".into(),
+    }
+}
+
+/// Até 3 avisos, um por um. Mais que isso, um só com o resumo.
+fn textos(mut novos: Vec<Aviso>) -> Vec<(String, String, String)> {
+    if novos.len() <= 3 {
+        return novos.into_iter().map(|a| (format!("{}: {}", a.nome, a.titulo), a.texto, format!("pc/{}", a.pc))).collect();
+    }
+    let total = novos.len();
+    novos.dedup_by_key(|a| a.pc); // chegam agrupados por PC
+    let nomes: Vec<_> = novos.iter().take(4).map(|a| a.nome.as_str()).collect();
+    let resto = match novos.len() - nomes.len() { 0 => String::new(), n => format!(" e mais {n}") };
+    vec![(format!("{total} problemas novos"), format!("{}{resto}", nomes.join(", ")), String::new())]
+}
+
+fn vigiar(c: Arc<Central>) {
+    loop {
+        thread::sleep(Duration::from_secs(60));
+        match c.avisos(agora(), fuso()) {
+            Ok(novos) => {
+                for (titulo, corpo, destino) in textos(novos) {
+                    if let Err(e) = notificar(&titulo, &corpo, &destino) {
+                        eprintln!("não mostrei o aviso: {e}");
+                    }
+                }
+            }
+            Err(e) => eprintln!("não procurei avisos: {e}"),
+        }
+    }
+}
+
 /// A janela é criada na primeira vez que alguém a abre: quem inicia com o Windows não paga por ela.
-fn mostrar(app: &AppHandle) {
-    let janela = app.get_webview_window("principal").map_or_else(
-        || WebviewWindowBuilder::new(app, "principal", WebviewUrl::default()).title("Destoa").inner_size(1160.0, 800.0).min_inner_size(480.0, 480.0).build(),
+/// `rota` vazia deixa a pessoa na tela em que estava.
+fn mostrar(app: &AppHandle, rota: &str) {
+    let aberta = app.get_webview_window("principal");
+    if let (Some(j), false) = (&aberta, rota.is_empty()) {
+        let _ = j.eval(format!("location.hash = '{rota}'")); // só rotas montadas aqui, nunca texto de um PC
+    }
+    let janela = aberta.map_or_else(
+        || WebviewWindowBuilder::new(app, "principal", WebviewUrl::App(format!("index.html{rota}").into())).title("Destoa").inner_size(1160.0, 800.0).min_inner_size(480.0, 480.0).build(),
         Ok,
     );
     match janela {
@@ -145,6 +235,12 @@ fn abrir(app: &AppHandle, exemplo: bool) -> Result<App, Box<dyn Error>> {
         }
         Err(e) => Some(format!("Não consegui usar a porta {}: {e}", endereco.rsplit(':').next().unwrap_or_default())),
     };
+    // Sem registro o app funciona igual, só não notifica.
+    if let Err(e) = registrar(&pasta) {
+        eprintln!("não registrei as notificações: {e}");
+    }
+    let c = central.clone();
+    thread::spawn(move || vigiar(c));
     let c = central.clone();
     thread::spawn(move || loop {
         if let Err(e) = c.limpar(agora()) {
@@ -164,12 +260,12 @@ fn bandeja(app: &AppHandle) -> tauri::Result<()> {
         .menu(&Menu::with_items(app, &[&ver, &sair])?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id.as_ref() {
-            "abrir" => mostrar(app),
+            "abrir" => mostrar(app, ""),
             _ => app.exit(0),
         })
         .on_tray_icon_event(|i, e| {
             if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
-                mostrar(i.app_handle());
+                mostrar(i.app_handle(), "");
             }
         })
         .build(app)?;
@@ -182,11 +278,11 @@ fn main() {
     let mut b = tauri::Builder::default();
     if !exemplo {
         // Precisa ser o primeiro: abrir de novo só mostra a janela que já existe.
-        b = b.plugin(tauri_plugin_single_instance::init(|app, _, _| mostrar(app)));
+        b = b.plugin(tauri_plugin_single_instance::init(|app, args, _| mostrar(app, &rota(&args))));
     }
     let r = b
         .plugin(tauri_plugin_autostart::Builder::new().arg(ESCONDIDO).build())
-        .invoke_handler(tauri::generate_handler![estado, pc, aprovar, remover, convite, abre_com_windows, mudar_abertura])
+        .invoke_handler(tauri::generate_handler![estado, pc, aprovar, remover, convite, abre_com_windows, mudar_abertura, avisos, ligar_aviso, testar_aviso])
         .on_window_event(move |j, e| {
             // Fechar só esconde: o app continua recebendo. O exemplo não recebe nada, então fecha de verdade.
             if let (WindowEvent::CloseRequested { api, .. }, false) = (e, exemplo) {
@@ -202,7 +298,7 @@ fn main() {
                 bandeja(h)?;
             }
             if !escondido {
-                mostrar(h);
+                mostrar(h, &rota(&std::env::args().collect::<Vec<_>>()));
             }
             Ok(())
         })
@@ -217,5 +313,28 @@ fn main() {
             eprintln!("O Destoa não abriu: {e}");
             std::process::exit(1);
         }
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    #[test]
+    fn endereco_de_fora_so_abre_tela_conhecida() {
+        let r = |a: &str| rota(&["destoa.exe".into(), a.into()]);
+        assert_eq!([r("destoa:pc/12"), r("destoa:ajustes"), r("destoa:"), r("--escondido")], ["#/pc/12", "#/ajustes", "#/", ""]);
+        for ruim in ["destoa:pc/1';alert(1)//", "destoa:pc/-1", "destoa:';alert(1)//", "destoa://pc/1"] {
+            assert_eq!(r(ruim), "#/", "{ruim}");
+        }
+    }
+
+    #[test]
+    fn muitos_avisos_viram_um_resumo() {
+        let a = |pc: i64| Aviso { pc, nome: format!("PC-{pc}"), titulo: "Tela azul".into(), texto: "x".into() };
+        assert!(textos(vec![]).is_empty());
+        assert_eq!(textos(vec![a(1), a(1), a(2)])[2], ("PC-2: Tela azul".into(), "x".into(), "pc/2".into()));
+        assert_eq!(textos(vec![a(1), a(1), a(2), a(3)]), [("4 problemas novos".into(), "PC-1, PC-2, PC-3".into(), String::new())]);
+        assert_eq!(textos((1..=6).map(a).collect())[0].1, "PC-1, PC-2, PC-3, PC-4 e mais 2");
     }
 }

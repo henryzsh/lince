@@ -135,6 +135,7 @@ pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo
     let eventos: Vec<_> = h.eventos.iter().filter(|e| e.t >= desde).collect();
     let conta = |f: &dyn Fn(&Evento) -> bool| num(eventos.iter().filter(|e| f(e)).count());
     let codigo = |f: &dyn Fn(&Evento) -> bool| eventos.iter().rev().filter(|e| f(e)).find_map(|e| e.codigo.clone());
+    pc.insert("minutos_medidos", num(h.usos.iter().filter(|u| u.t >= desde).count()));
     // Sem contato nenhum, zero falhas seria mentira.
     if h.saude.is_some() || !h.usos.is_empty() {
         let grave = |e: &Evento| e.falha == Falha::Hardware && !corrigido(e);
@@ -145,6 +146,7 @@ pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo
         pc.insert("erros_hardware", conta(&grave));
         pc.insert("erros_hardware_corrigidos", conta(&corrigido));
         pc.insert("video_reiniciou", conta(&|e| e.falha == Falha::VideoReiniciou));
+        pc.insert("quedas", conta(&|e| e.falha == Falha::Queda));
         pc.insert("quedas_com_botao", conta(&botao));
         pc.insert("quedas_sem_botao", conta(&|e| e.falha == Falha::Queda && !botao(e)));
         pc.extend(codigo(&|e| e.falha == Falha::ErroDeDisco).map(|c| ("erros_disco_codigo", Valor::Texto(c))));
@@ -199,13 +201,16 @@ pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo
             pc.insert("tem_bateria", Valor::SimNao(true));
         }
         pc.extend(x.baterias.iter().filter_map(|b| Some(100 * u64::from(b.atual?) / u64::from(b.de_fabrica.filter(|f| *f > 0)?))).min().map(|p| ("bateria_pct", num(p))));
-        for d in &x.discos {
-            let mut s = Sinais::from([("disco_nome", Valor::Texto(d.nome.clone()))]);
+        for (i, d) in x.discos.iter().enumerate() {
+            // Dois discos do mesmo modelo são dois alvos.
+            let nome = match x.discos[..i].iter().filter(|o| o.nome == d.nome).count() { 0 => d.nome.clone(), n => format!("{} ({})", d.nome, n + 1) };
+            let mut s = Sinais::from([("disco_nome", Valor::Texto(nome.clone()))]);
+            s.extend(d.situacao.map(|x| ("disco_gravidade", num(match x { Situacao::Saudavel => 0, Situacao::Alerta => 1, Situacao::Falha => 2 }))));
             s.extend(d.situacao.map(|x| ("disco_situacao", Valor::Texto(match x { Situacao::Saudavel => "saudavel", Situacao::Alerta => "alerta", Situacao::Falha => "falha" }.into()))));
             s.extend(d.desgaste.map(|x| ("disco_desgaste", num(x))));
             s.extend(d.temperatura.map(|x| ("disco_temperatura", num(x))));
             s.extend(d.ssd.map(|x| ("disco_ssd", Valor::SimNao(x))));
-            saida.push((Alvo::Disco, d.nome.clone(), s));
+            saida.push((Alvo::Disco, nome, s));
         }
         for v in x.volumes.iter().filter(|v| v.total_gb > 0) {
             let letra = v.letra.to_string();

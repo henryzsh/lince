@@ -14,3 +14,5 @@ tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
 time = { version = "0.3", features = ["local-offset"] }
+windows = { version = "0.62", features = ["Data_Xml_Dom", "UI_Notifications"] }
+windows-registry = "0.6"

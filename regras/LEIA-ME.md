@@ -13,6 +13,9 @@ se = ["memoria_cheia_pct > 20", "memoria_gb <= 8"]   # todas precisam valer
 piora = ["memoria_cheia_pct > 60"]                   # opcional: vira "problema"
 cede_para = ["outra-regra"]       # opcional: cala-se se a outra disparou no mesmo alvo
 acao = "Pôr mais memória"         # opcional: entra no plano de ação
+aviso = "memoria"                 # opcional: manda notificação. Tipos: disco, espaco, tela_azul, hardware, programas, memoria, quedas
+avisa_se = ["minutos_medidos >= 480"]                # opcional: só avisa se isto também valer
+gravidade = "memoria_cheia_pct"   # opcional: sinal ou número. Se dobrar, avisa de novo antes dos 7 dias
 titulo = "Falta memória"
 simples = "Para quem usa o PC, sem jargão nem números técnicos."
 faca = "O que a pessoa pode fazer."                  # opcional
@@ -44,7 +47,8 @@ Contagens e porcentagens são dos últimos 7 dias. "% do tempo" só existe com p
 | `telas_azuis`, `tela_azul_codigo`, `tela_azul_nome`, `tela_azul_suspeito` | Quantidade e dados da mais recente |
 | `erros_hardware`, `erros_hardware_codigo`, `erros_hardware_corrigidos` | Erros WHEA graves e os que o hardware corrigiu |
 | `video_reiniciou` | Vezes que o driver de vídeo reiniciou |
-| `quedas_com_botao`, `quedas_sem_botao` | Quedas sem desligamento normal e sem tela azul |
+| `quedas`, `quedas_com_botao`, `quedas_sem_botao` | Quedas sem desligamento normal e sem tela azul |
+| `minutos_medidos` | Minutos com medição |
 | `inicia_com_windows`, `inicia_lista` | Programas que abrem com o Windows |
 | `ligado_dias` | Dias desde a última inicialização completa |
 | `tem_bateria`, `bateria_pct` | sim, se for notebook; carga atual comparada com a de fábrica |
@@ -52,7 +56,7 @@ Contagens e porcentagens são dos últimos 7 dias. "% do tempo" só existe com p
 | disco | |
 |---|---|
 | `disco_nome`, `disco_ssd` | Modelo; sim ou nao |
-| `disco_situacao` | saudavel, alerta ou falha |
+| `disco_situacao`, `disco_gravidade` | saudavel, alerta ou falha; o mesmo em número: 0, 1 ou 2 |
 | `disco_desgaste`, `disco_temperatura` | % da vida gasta; °C |
 
 | volume | |

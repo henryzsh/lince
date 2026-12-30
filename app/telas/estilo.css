@@ -134,6 +134,7 @@ summary:hover { color: var(--tinta); text-decoration: underline; text-underline-
 .espera .nome { font: 17px var(--titulo); overflow-wrap: anywhere; }
 .codigo { font-family: "Cascadia Mono", Consolas, monospace; }
 
+button:disabled { opacity: .5; }
 .ajuste { display: flex; gap: 12px; align-items: flex-start; padding: 16px 20px; }
 .ajuste + .ajuste { border-top: 1px solid var(--linha); }
 .ajuste input { width: 18px; height: 18px; margin: 2px 0 0; }

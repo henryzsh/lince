@@ -6,6 +6,9 @@ quando = "comprar"
 confianca = "provavel"
 se = ["memoria_cheia_pct > 20", "memoria_gb <= 8"]
 acao = "Pôr mais memória"
+aviso = "memoria"
+avisa_se = ["minutos_medidos >= 480"]
+gravidade = "memoria_cheia_pct"
 titulo = "Falta memória"
 simples = "O PC tem pouca memória para tudo o que fica aberto e por isso fica lento[, principalmente {memoria_hora}]."
 faca = "Feche as abas e janelas que não usa[, começando por: {memoria_programa}]. Para resolver de vez, o técnico precisa pôr mais memória."
@@ -25,6 +28,9 @@ quando = "sem_gastar"
 confianca = "provavel"
 se = ["memoria_cheia_pct > 20", "memoria_gb > 8"]
 acao = "Reduzir programas abertos"
+aviso = "memoria"
+avisa_se = ["minutos_medidos >= 480"]
+gravidade = "memoria_cheia_pct"
 titulo = "Memória no limite"
 simples = "Há coisa demais aberta ao mesmo tempo e o PC fica lento[, principalmente {memoria_hora}]."
 faca = "Feche as abas e janelas que não usa[, começando por: {memoria_programa}]."

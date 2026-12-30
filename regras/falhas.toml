@@ -5,6 +5,8 @@ nivel = "atencao"
 quando = "sem_gastar"
 confianca = "provavel"
 se = ["programa_falhas >= 3", "programa_memoria_cheia_pct >= 50"]
+aviso = "programas"
+gravidade = "programa_falhas"
 titulo = "{programa_nome} trava por falta de memória"
 simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias, quase sempre com a memória cheia."
 faca = "Feche o que não usa antes de abrir: {programa_nome}."
@@ -21,6 +23,8 @@ quando = "sem_gastar"
 confianca = "provavel"
 se = ["programa_falhas >= 3", "programa_memoria_cheia_pct < 50"]
 acao = "Atualizar {programa_nome}"
+aviso = "programas"
+gravidade = "programa_falhas"
 titulo = "{programa_nome} trava muito"
 simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias. O problema parece ser o próprio programa."
 faca = "Salve o trabalho com frequência e peça ao técnico para atualizar o programa."
@@ -37,6 +41,8 @@ quando = "sem_gastar"
 confianca = "sem_causa_clara"
 se = ["programa_falhas >= 3", "programa_memoria_cheia_pct nao_medido"]
 acao = "Acompanhar {programa_nome}"
+aviso = "programas"
+gravidade = "programa_falhas"
 titulo = "{programa_nome} trava muito"
 simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias. Ainda não dá para dizer por quê."
 faca = "Salve o trabalho com frequência."
@@ -53,6 +59,8 @@ quando = "sem_gastar"
 confianca = "provavel"
 se = ["telas_azuis >= 1"]
 acao = "Investigar a tela azul"
+aviso = "tela_azul"
+gravidade = "telas_azuis"
 titulo = "Tela azul"
 simples = "O Windows encontrou um erro grave e reiniciou o PC para se proteger. Aconteceu {telas_azuis|vez|vezes} em 7 dias."
 faca = "Salve o trabalho com frequência e conte ao técnico o que estava fazendo na hora."
@@ -69,6 +77,8 @@ quando = "hoje"
 confianca = "confirmado"
 se = ["erros_hardware >= 1"]
 acao = "Checar processador, memória e placa"
+aviso = "hardware"
+gravidade = "erros_hardware"
 titulo = "Erro em uma peça do PC"
 simples = "Uma peça interna do PC informou um erro. Isso pode causar travamentos e desligamentos."
 faca = "Guarde uma cópia dos arquivos importantes e chame o técnico."
@@ -119,6 +129,9 @@ confianca = "provavel"
 se = ["quedas_com_botao >= 1"]
 piora = ["quedas_com_botao >= 2"]
 acao = "Investigar congelamento total"
+aviso = "quedas"
+avisa_se = ["quedas >= 2"]
+gravidade = "quedas"
 titulo = "Foi desligado no botão"
 simples = "Alguém segurou o botão de ligar para apagar o PC, provavelmente porque ele congelou. Aconteceu {quedas_com_botao|vez|vezes} em 7 dias."
 faca = "Na próxima vez, espere uns 2 minutos antes de segurar o botão e conte ao técnico o que estava aberto."
@@ -136,6 +149,9 @@ confianca = "sem_causa_clara"
 se = ["quedas_sem_botao >= 1", "tem_bateria = sim"]
 piora = ["quedas_sem_botao >= 2"]
 acao = "Checar bateria e congelamentos"
+aviso = "quedas"
+avisa_se = ["quedas >= 2"]
+gravidade = "quedas"
 titulo = "Apagou sem desligar"
 simples = "O PC apagou sem passar pelo desligamento normal {quedas_sem_botao|vez|vezes} em 7 dias. A bateria pode ter acabado, ou ele congelou."
 faca = "Veja se ele estava fora da tomada ou fechado na mochila, e conte ao técnico."
@@ -154,6 +170,9 @@ se = ["quedas_sem_botao >= 1"]
 piora = ["quedas_sem_botao >= 2"]
 cede_para = ["queda-notebook"]
 acao = "Checar a energia"
+aviso = "quedas"
+avisa_se = ["quedas >= 2"]
+gravidade = "quedas"
 titulo = "Apagou sem desligar"
 simples = "O PC apagou de repente {quedas_sem_botao|vez|vezes} em 7 dias. Pode ter faltado energia, ou ele congelou."
 faca = "Veja se a tomada está firme. Se o PC congelou antes, conte ao técnico."

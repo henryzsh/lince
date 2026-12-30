@@ -6,6 +6,8 @@ quando = "hoje"
 confianca = "confirmado"
 se = ["disco_situacao != saudavel"]
 acao = "Fazer backup e trocar o disco"
+aviso = "disco"
+gravidade = "disco_gravidade"
 titulo = "Disco com defeito"
 simples = "O disco, onde ficam os arquivos, dá sinais de defeito. Se ele parar, os arquivos podem se perder."
 faca = "Copie os arquivos importantes para outro lugar hoje e chame o técnico."
@@ -73,6 +75,9 @@ confianca = "provavel"
 se = ["erros_disco >= 1"]
 piora = ["erros_disco >= 3"]
 acao = "Fazer backup e checar o disco"
+aviso = "disco"
+avisa_se = ["erros_disco >= 3"]
+gravidade = "erros_disco"
 titulo = "Erros ao ler o disco"
 simples = "O PC teve dificuldade para ler arquivos e pode congelar por alguns segundos."
 faca = "Copie os arquivos importantes para outro lugar hoje e chame o técnico."
@@ -82,13 +87,33 @@ dispara = [{ erros_disco = 1 }]
 nao_dispara = [{ erros_disco = 0 }]
 
 [[regra]]
+id = "disco-quase-cheio"
+alvo = "volume"
+nivel = "problema"
+quando = "hoje"
+confianca = "confirmado"
+se = ["espaco_livre_pct < 3"]
+acao = "Liberar espaço em disco"
+aviso = "espaco"
+gravidade = 2
+titulo = "Quase sem espaço em {espaco_letra}:"
+simples = "O espaço para guardar arquivos está no fim. Programas podem parar de salvar."
+faca = "Apague hoje de Downloads o que não precisa mais, esvazie a Lixeira e leve arquivos grandes para outro lugar."
+porque = "Restam {espaco_livre_gb} GB ({espaco_livre_pct}%) em {espaco_letra}:."
+passos = ["Abra Configurações > Sistema > Armazenamento e veja o que mais ocupa.", "Apague os temporários e versões antigas do Windows.", "Mova arquivos grandes para o servidor."]
+dispara = [{ espaco_letra = "C", espaco_livre_pct = 2, espaco_livre_gb = 9 }]
+nao_dispara = [{ espaco_letra = "C", espaco_livre_pct = 3, espaco_livre_gb = 14 }]
+
+[[regra]]
 id = "pouco-espaco"
 alvo = "volume"
 nivel = "problema"
 quando = "sem_gastar"
 confianca = "confirmado"
 se = ["espaco_livre_pct < 10"]
+cede_para = ["disco-quase-cheio"]
 acao = "Liberar espaço em disco"
+aviso = "espaco"
 titulo = "Pouco espaço em {espaco_letra}:"
 simples = "Está acabando o espaço para guardar arquivos. Isso deixa o Windows lento e pode impedir atualizações."
 faca = "Apague de Downloads o que não precisa mais, esvazie a Lixeira e leve arquivos grandes para outro lugar."

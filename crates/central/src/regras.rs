@@ -53,13 +53,24 @@ const SINAIS: &[(&str, Alvo, Tipo)] = &[
     ("inicia_com_windows", Pc, Num), ("inicia_lista", Pc, Txt), ("ligado_dias", Pc, Num), ("tem_bateria", Pc, Sn), ("bateria_pct", Pc, Num),
     ("telas_azuis", Pc, Num), ("tela_azul_codigo", Pc, Txt), ("tela_azul_nome", Pc, Txt), ("tela_azul_suspeito", Pc, Txt),
     ("erros_hardware", Pc, Num), ("erros_hardware_codigo", Pc, Txt), ("erros_hardware_corrigidos", Pc, Num), ("video_reiniciou", Pc, Num),
-    ("quedas_com_botao", Pc, Num), ("quedas_sem_botao", Pc, Num),
-    ("disco_nome", Disco, Txt), ("disco_situacao", Disco, Txt), ("disco_desgaste", Disco, Num), ("disco_temperatura", Disco, Num), ("disco_ssd", Disco, Sn),
+    ("minutos_medidos", Pc, Num), ("quedas", Pc, Num), ("quedas_com_botao", Pc, Num), ("quedas_sem_botao", Pc, Num),
+    ("disco_nome", Disco, Txt), ("disco_situacao", Disco, Txt), ("disco_gravidade", Disco, Num), ("disco_desgaste", Disco, Num), ("disco_temperatura", Disco, Num), ("disco_ssd", Disco, Sn),
     ("espaco_letra", Volume, Txt), ("espaco_livre_pct", Volume, Num), ("espaco_livre_gb", Volume, Num),
     ("programa_nome", Programa, Txt), ("programa_falhas", Programa, Num), ("programa_memoria_cheia_pct", Programa, Num), ("programa_modulo", Programa, Txt),
     ("evento_tipo", Evento, Txt), ("evento_programa", Evento, Txt), ("evento_verbo", Evento, Txt), ("evento_codigo", Evento, Txt), ("evento_modulo", Evento, Txt),
     ("evento_botao", Evento, Sn), ("evento_memoria", Evento, Num), ("evento_processador", Evento, Num), ("evento_disco", Evento, Num), ("evento_quem", Evento, Txt),
     ("evento_tela_nome", Evento, Txt), ("evento_tela_suspeito", Evento, Txt),
+];
+
+/// Tipos de aviso que o técnico liga e desliga.
+pub const AVISOS: [(&str, &str); 7] = [
+    ("disco", "Disco com defeito"),
+    ("espaco", "Pouco espaço em disco"),
+    ("tela_azul", "Tela azul"),
+    ("hardware", "Erro em uma peça do PC"),
+    ("programas", "Programa que trava 3 vezes ou mais em 7 dias"),
+    ("memoria", "Memória no limite por muito tempo"),
+    ("quedas", "PC que apaga 2 vezes ou mais em 7 dias"),
 ];
 
 fn sinal(nome: &str, alvo: Alvo) -> Result<(&'static str, Tipo), String> {
@@ -193,6 +204,10 @@ struct Crua {
     piora: Vec<String>,
     #[serde(default)]
     cede_para: Vec<String>,
+    aviso: Option<String>,
+    #[serde(default)]
+    avisa_se: Vec<String>,
+    gravidade: Option<Valor>,
     titulo: String,
     simples: String,
     porque: String,
@@ -205,7 +220,11 @@ struct Crua {
     nao_dispara: Vec<HashMap<String, Valor>>,
 }
 
+struct AvisoDaRegra { tipo: &'static str, se: Vec<Condicao>, gravidade: Gravidade }
+enum Gravidade { Fixa(i64), Sinal(&'static str) }
+
 struct Regra {
+    aviso: Option<AvisoDaRegra>,
     id: String,
     alvo: Alvo,
     nivel: Nivel,
@@ -237,8 +256,22 @@ impl Regra {
         if a != Evento && (c.nivel.is_none() || c.quando.is_none()) {
             return Err("precisa de \"nivel\" e \"quando\"".into());
         }
+        let aviso = match c.aviso {
+            None if !c.avisa_se.is_empty() || c.gravidade.is_some() => return Err("\"avisa_se\" e \"gravidade\" precisam de \"aviso\"".into()),
+            None => None,
+            Some(t) => Some(AvisoDaRegra {
+                tipo: AVISOS.iter().find(|x| x.0 == t).ok_or_else(|| format!("tipo de aviso desconhecido: \"{t}\""))?.0,
+                se: conds(c.avisa_se)?,
+                gravidade: match c.gravidade {
+                    None => Gravidade::Fixa(1),
+                    Some(Valor::Numero(n)) if n > 0 => Gravidade::Fixa(n),
+                    Some(Valor::Texto(s)) if sinal(&s, a)?.1 == Num => Gravidade::Sinal(sinal(&s, a)?.0),
+                    _ => return Err("\"gravidade\" precisa ser um sinal numérico ou um número maior que zero".into()),
+                },
+            }),
+        };
         Ok(Self {
-            alvo: a, nivel: c.nivel.unwrap_or(Nivel::Atencao), quando: c.quando.unwrap_or(Quando::SemGastar), confianca: c.confianca,
+            aviso, alvo: a, nivel: c.nivel.unwrap_or(Nivel::Atencao), quando: c.quando.unwrap_or(Quando::SemGastar), confianca: c.confianca,
             se: conds(c.se)?, piora: conds(c.piora)?, cede_para: c.cede_para,
             titulo: texto(c.titulo)?, simples: texto(c.simples)?, porque: texto(c.porque)?,
             faca: c.faca.map(texto).transpose()?, acao: c.acao.map(texto).transpose()?,
@@ -269,6 +302,9 @@ pub struct Problema {
     pub acao: Option<String>,
     pub porque: String,
     pub passos: Vec<String>,
+    /// Tipo de aviso e gravidade, se este problema merece notificação.
+    #[serde(skip)]
+    pub aviso: Option<(&'static str, i64)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -339,6 +375,10 @@ impl Regras {
             for r in valem.iter().filter(|r| !valem.iter().any(|o| r.cede_para.contains(&o.id))) {
                 let piorou = !r.piora.is_empty() && r.piora.iter().all(|c| c.vale(s));
                 v.push(Problema {
+                    aviso: r.aviso.as_ref().filter(|a| a.se.iter().all(|c| c.vale(s))).map(|a| (a.tipo, match a.gravidade {
+                        Gravidade::Fixa(n) => n,
+                        Gravidade::Sinal(x) => match s.get(x) { Some(Valor::Numero(n)) => (*n).max(1), _ => 1 },
+                    })),
                     regra: r.id.clone(),
                     alvo: nome.clone(),
                     nivel: if piorou { Nivel::Problema } else { r.nivel },
@@ -442,6 +482,9 @@ mod testes {
             assert!(ler(&base(se, porque)).unwrap_err().contains("minha"), "{se} / {porque}");
         }
         assert!(ler(&base("memoria_gb < 8", "x").replace("titulo", "titlo")).is_err());
+        for a in ["aviso='x'", "gravidade=2", "aviso='disco'\ngravidade='memoria_hora'", "aviso='disco'\ngravidade=0", "aviso='disco'\navisa_se=['x > 1']"] {
+            assert!(ler(&base("memoria_gb < 8", "x").replace("titulo=", &format!("{a}\ntitulo="))).unwrap_err().contains("minha"), "{a}");
+        }
     }
 
     #[test]
