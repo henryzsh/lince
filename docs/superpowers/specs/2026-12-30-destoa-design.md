@@ -63,7 +63,7 @@ Feito com Tauri. Fica perto do relógio, abre com o Windows e recebe os dados na
 1. O app mostra um comando pronto para copiar, com o endereço e a chave pública dele.
 2. O técnico roda o comando como administrador no PC. O agente se instala e cria a própria chave.
 3. O PC aparece no app como "aguardando aprovação".
-4. O técnico confere o nome e aprova. Antes disso, nenhum dado é guardado.
+4. O técnico confere o nome e o código curto, que a instalação também mostra, e aprova. Antes disso, nenhum dado é guardado.
 
 A conversa é cifrada com o protocolo Noise (padrão IK, minha escolha): cada PC tem a sua identidade, um não se passa por outro, e o agente só fala com o app da chave que recebeu. O app limita o tamanho das mensagens e trata tudo o que chega como não confiável.
 
@@ -129,6 +129,7 @@ Antes de instalar no trabalho, o dono precisa da autorização da empresa, e as 
 destoa/
   crates/comum/    formato das mensagens e cifra
   crates/agente/   serviço
+  crates/central/  recebe, aprova e guarda (usada pelo app)
   app/             Tauri e telas
   regras/          diagnósticos em TOML
 ```

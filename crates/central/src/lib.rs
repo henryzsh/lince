@@ -1,0 +1,295 @@
+//! Lado do técnico: recebe os agentes, controla a aprovação e guarda as medições.
+use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, VERSAO};
+use rusqlite::{params, Connection, OptionalExtension};
+use std::{
+    io,
+    net::{TcpListener, TcpStream},
+    path::Path,
+    sync::{Arc, Mutex, MutexGuard},
+    thread,
+    time::{Duration, SystemTime, UNIX_EPOCH},
+};
+
+const DIAS: i64 = 90;
+const CONEXOES: usize = 64;
+/// Qualquer um na rede pode pedir aprovação: sem limite, encheria a lista e o disco.
+const AGUARDANDO: i64 = 100;
+
+const TABELAS: &str = "
+CREATE TABLE IF NOT EXISTS ajustes(nome TEXT PRIMARY KEY, valor BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS pcs(id INTEGER PRIMARY KEY AUTOINCREMENT, chave BLOB NOT NULL UNIQUE, nome TEXT NOT NULL,
+    aprovado INTEGER NOT NULL DEFAULT 0, visto INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS posicoes(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELETE CASCADE, dia TEXT NOT NULL,
+    byte INTEGER NOT NULL, PRIMARY KEY(pc, dia)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS usos(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELETE CASCADE, t INTEGER NOT NULL,
+    mem INTEGER, cpu INTEGER, disco INTEGER, PRIMARY KEY(pc, t)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS registros(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELETE CASCADE, t INTEGER NOT NULL,
+    tipo TEXT NOT NULL, json TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS registros_pc ON registros(pc, tipo, t);
+";
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Pc {
+    pub id: i64,
+    pub nome: String,
+    /// O mesmo código que a instalação mostrou no PC.
+    pub codigo: String,
+    pub aprovado: bool,
+    /// Último contato, em segundos desde 1970.
+    pub visto: i64,
+}
+
+pub struct Central {
+    banco: Mutex<Connection>,
+    privada: Vec<u8>,
+    publica: Vec<u8>,
+}
+
+fn erro(e: impl Into<Box<dyn std::error::Error + Send + Sync>>) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, e)
+}
+
+pub fn agora() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// "AAAA-MM-DD"
+fn dia_valido(d: &str) -> bool {
+    d.len() == 10 && d.bytes().enumerate().all(|(i, b)| if i == 4 || i == 7 { b == b'-' } else { b.is_ascii_digit() })
+}
+
+impl Central {
+    /// Abre ou cria o banco. A chave do app mora nele: perder o arquivo obriga a reinstalar os agentes.
+    pub fn abrir(arquivo: &Path) -> io::Result<Self> {
+        let b = Connection::open(arquivo).map_err(erro)?;
+        b.busy_timeout(Duration::from_secs(5)).map_err(erro)?;
+        b.execute_batch("PRAGMA journal_mode=WAL; PRAGMA foreign_keys=ON;").map_err(erro)?;
+        b.execute_batch(TABELAS).map_err(erro)?;
+        let nova = canal::gerar()?;
+        for (n, v) in [("privada", nova.privada), ("publica", nova.publica)] {
+            b.execute("INSERT OR IGNORE INTO ajustes VALUES(?, ?)", params![n, v]).map_err(erro)?;
+        }
+        let le = |n| b.query_row("SELECT valor FROM ajustes WHERE nome = ?", [n], |r| r.get::<_, Vec<u8>>(0)).map_err(erro);
+        let (privada, publica) = (le("privada")?, le("publica")?);
+        Ok(Self { banco: Mutex::new(b), privada, publica })
+    }
+
+    pub fn chave_publica(&self) -> String {
+        canal::hex(&self.publica)
+    }
+
+    fn banco(&self) -> MutexGuard<'_, Connection> {
+        self.banco.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    pub fn pcs(&self) -> rusqlite::Result<Vec<Pc>> {
+        let b = self.banco();
+        let mut q = b.prepare("SELECT id, nome, chave, aprovado, visto FROM pcs ORDER BY nome, id")?;
+        let v = q.query_map([], |r| {
+            Ok(Pc { id: r.get(0)?, nome: r.get(1)?, codigo: canal::codigo(&r.get::<_, Vec<u8>>(2)?), aprovado: r.get(3)?, visto: r.get(4)? })
+        })?;
+        v.collect()
+    }
+
+    /// `false` se o PC não existe.
+    pub fn aprovar(&self, id: i64) -> rusqlite::Result<bool> {
+        Ok(self.banco().execute("UPDATE pcs SET aprovado = 1 WHERE id = ?", [id])? > 0)
+    }
+
+    /// Apaga o PC e tudo o que ele mandou. Se o agente continuar instalado, volta a pedir aprovação.
+    pub fn remover(&self, id: i64) -> rusqlite::Result<bool> {
+        Ok(self.banco().execute("DELETE FROM pcs WHERE id = ?", [id])? > 0)
+    }
+
+    /// Quantos usos, outros registros e dias já recebidos.
+    pub fn contagem(&self) -> rusqlite::Result<(i64, i64, i64)> {
+        self.banco().query_row(
+            "SELECT (SELECT count(*) FROM usos), (SELECT count(*) FROM registros), (SELECT count(*) FROM posicoes)",
+            [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+    }
+
+    pub fn limpar(&self, agora: i64) -> rusqlite::Result<()> {
+        let mut b = self.banco();
+        let x = b.transaction()?;
+        let corte = agora - DIAS * 86400;
+        x.execute("DELETE FROM usos WHERE t < ?", [corte])?;
+        x.execute("DELETE FROM registros WHERE t < ?", [corte])?;
+        x.execute("DELETE FROM posicoes WHERE dia < date(?, 'unixepoch')", [corte])?;
+        x.commit()
+    }
+
+    /// Atende os agentes até o programa fechar.
+    pub fn escutar(self: Arc<Self>, porta: TcpListener) {
+        let vagas = Arc::new(());
+        for tcp in porta.incoming() {
+            let Ok(tcp) = tcp else {
+                thread::sleep(Duration::from_millis(100));
+                continue;
+            };
+            if Arc::strong_count(&vagas) > CONEXOES {
+                continue; // fecha; o agente tenta de novo
+            }
+            let (eu, vaga) = (self.clone(), vagas.clone());
+            // Erro aqui é só uma conversa interrompida: o agente recomeça de onde o banco parou.
+            let _ = thread::Builder::new().spawn(move || {
+                let _ = eu.atender(tcp);
+                drop(vaga);
+            });
+        }
+    }
+
+    fn atender(&self, tcp: TcpStream) -> io::Result<()> {
+        let mut c = Canal::aceitar(tcp, &self.privada)?;
+        let ola: Ola = c.receber_json()?;
+        let nome: String = ola.nome.chars().filter(|c| !c.is_control()).take(63).collect();
+        if nome.is_empty() || ola.dias.len() > 100 || !ola.dias.iter().all(|d| dia_valido(d)) {
+            return Err(erro("apresentação inválida"));
+        }
+        let Some((pc, aprovado)) = self.contato(c.outro(), &nome).map_err(erro)? else {
+            return Err(erro("PCs demais aguardando aprovação"));
+        };
+        if !aprovado {
+            return c.enviar_json(&Resposta::Aguardando);
+        }
+        if ola.versao > VERSAO {
+            return c.enviar_json(&Resposta::AppAntigo);
+        }
+        let posicoes = ola.dias.iter().map(|d| posicao(&self.banco(), pc, d)).collect::<Result<_, _>>().map_err(erro)?;
+        c.enviar_json(&Resposta::Aprovado { posicoes })?;
+        loop {
+            let m = match c.receber() {
+                Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => return Ok(()),
+                r => r?,
+            };
+            let corte = m.iter().position(|b| *b == b'\n').ok_or_else(|| erro("lote sem cabeçalho"))?;
+            let lote: Lote = serde_json::from_slice(&m[..corte])?;
+            self.guardar(pc, &lote, &m[corte + 1..])?;
+            c.enviar_json(&Resposta::Recebido)?;
+        }
+    }
+
+    /// Registra o contato. `None` se for um PC novo e já houver gente demais esperando.
+    fn contato(&self, chave: &[u8], nome: &str) -> rusqlite::Result<Option<(i64, bool)>> {
+        let b = self.banco();
+        b.execute(
+            "INSERT INTO pcs(chave, nome, visto) SELECT ?1, ?2, ?3
+             WHERE EXISTS(SELECT 1 FROM pcs WHERE chave = ?1) OR (SELECT count(*) FROM pcs WHERE NOT aprovado) < ?4
+             ON CONFLICT(chave) DO UPDATE SET nome = ?2, visto = ?3",
+            params![chave, nome, agora(), AGUARDANDO],
+        )?;
+        b.query_row("SELECT id, aprovado FROM pcs WHERE chave = ?", [chave], |r| Ok((r.get(0)?, r.get(1)?))).optional()
+    }
+
+    /// Registros e posição entram juntos ou não entram: se a conexão cair, o reenvio não perde nem repete.
+    fn guardar(&self, pc: i64, lote: &Lote, trecho: &[u8]) -> io::Result<()> {
+        if !dia_valido(&lote.dia) {
+            return Err(erro("dia inválido"));
+        }
+        let mut b = self.banco();
+        let x = b.transaction().map_err(erro)?;
+        // Confere de novo: o técnico pode ter removido o PC no meio do envio.
+        let aprovado = x.query_row("SELECT aprovado FROM pcs WHERE id = ?", [pc], |r| r.get(0)).optional().map_err(erro)?;
+        if aprovado != Some(true) || posicao(&x, pc, &lote.dia).map_err(erro)? != lote.de {
+            return Err(erro("lote fora de ordem ou PC não aprovado"));
+        }
+        for linha in trecho.split(|b| *b == b'\n') {
+            // Linha cortada por queda de energia é ignorada.
+            if let Ok(r) = serde_json::from_slice::<Registro>(linha) {
+                inserir(&x, pc, &r).map_err(erro)?;
+            }
+        }
+        x.execute(
+            "INSERT INTO posicoes VALUES(?1, ?2, ?3) ON CONFLICT DO UPDATE SET byte = ?3",
+            params![pc, lote.dia, lote.de + trecho.len() as u64],
+        ).map_err(erro)?;
+        x.commit().map_err(erro)
+    }
+}
+
+fn posicao(b: &Connection, pc: i64, dia: &str) -> rusqlite::Result<u64> {
+    Ok(b.query_row("SELECT byte FROM posicoes WHERE pc = ? AND dia = ?", params![pc, dia], |r| r.get(0)).optional()?.unwrap_or(0))
+}
+
+fn inserir(b: &Connection, pc: i64, r: &Registro) -> rusqlite::Result<()> {
+    let (t, tipo) = match r {
+        Registro::Uso(u) => {
+            b.prepare_cached("INSERT OR REPLACE INTO usos VALUES(?, ?, ?, ?, ?)")?.execute(params![pc, u.t, u.mem, u.cpu, u.disco])?;
+            return Ok(());
+        }
+        Registro::Programas { t, .. } => (*t, "programas"),
+        Registro::Evento(e) => (e.t, "evento"),
+        Registro::Saude(s) => (s.t, "saude"),
+    };
+    let json = serde_json::to_string(r).map_err(|e| rusqlite::Error::ToSqlConversionFailure(e.into()))?;
+    // O agente pode gravar o mesmo evento duas vezes se cair logo depois de ler.
+    b.prepare_cached(
+        "INSERT INTO registros SELECT ?1, ?2, ?3, ?4 WHERE NOT EXISTS(SELECT 1 FROM registros WHERE pc = ?1 AND tipo = ?3 AND t = ?2 AND json = ?4)",
+    )?.execute(params![pc, t, tipo, json])?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    fn central(n: &str) -> (Central, std::path::PathBuf) {
+        let p = std::env::temp_dir().join(format!("destoa-central-{n}-{}.db", std::process::id()));
+        for s in ["", "-wal", "-shm"] {
+            let _ = std::fs::remove_file(format!("{}{s}", p.display()));
+        }
+        (Central::abrir(&p).unwrap(), p)
+    }
+    fn lote(dia: &str, de: u64) -> Lote {
+        Lote { dia: dia.into(), de }
+    }
+
+    #[test]
+    fn chave_e_pcs_continuam_ao_reabrir() {
+        let (c, p) = central("reabrir");
+        c.contato(&[1; 32], "PC-1").unwrap();
+        let chave = c.chave_publica();
+        drop(c);
+        let c = Central::abrir(&p).unwrap();
+        assert_eq!((c.chave_publica(), c.pcs().unwrap().len()), (chave, 1));
+    }
+
+    #[test]
+    fn lista_de_espera_tem_limite_e_nao_barra_quem_ja_esta_nela() {
+        let (c, _) = central("limite");
+        for i in 0..AGUARDANDO as u8 {
+            assert!(c.contato(&[i; 32], "x").unwrap().is_some());
+        }
+        assert!(c.contato(&[200; 32], "novo").unwrap().is_none());
+        assert!(c.contato(&[5; 32], "antigo").unwrap().is_some());
+    }
+
+    #[test]
+    fn guarda_so_de_aprovado_e_na_ordem() {
+        let (c, _) = central("ordem");
+        let pc = c.contato(&[1; 32], "PC-1").unwrap().unwrap().0;
+        let linha = b"\n{\"tipo\":\"uso\",\"t\":60,\"mem\":50,\"cpu\":null,\"disco\":3}\nlixo\n{\"tipo\":\"us";
+        assert!(c.guardar(pc, &lote("2026-12-30", 0), linha).is_err());
+        assert!(c.aprovar(pc).unwrap());
+        assert!(c.guardar(pc, &lote("../../x", 0), linha).is_err());
+        c.guardar(pc, &lote("2026-12-30", 0), linha).unwrap();
+        assert!(c.guardar(pc, &lote("2026-12-30", 0), linha).is_err(), "reenvio repetido");
+        assert_eq!(c.contagem().unwrap(), (1, 0, 1));
+        assert!(c.remover(pc).unwrap());
+        assert!(c.guardar(pc, &lote("2026-12-30", linha.len() as u64), linha).is_err());
+        assert_eq!(c.contagem().unwrap(), (0, 0, 0));
+    }
+
+    #[test]
+    fn apaga_depois_de_90_dias() {
+        let (c, _) = central("90dias");
+        let pc = c.contato(&[1; 32], "PC-1").unwrap().unwrap().0;
+        c.aprovar(pc).unwrap();
+        let hoje = 1_798_588_800; // 2026-12-30
+        for t in [hoje - 91 * 86400, hoje - 89 * 86400] {
+            let l = format!("{{\"tipo\":\"uso\",\"t\":{t},\"mem\":1,\"cpu\":1,\"disco\":1}}\n{{\"tipo\":\"programas\",\"t\":{t},\"lista\":[]}}");
+            c.guardar(pc, &lote(if t < hoje - 90 * 86400 { "2026-09-30" } else { "2026-10-02" }, 0), l.as_bytes()).unwrap();
+        }
+        c.limpar(hoje).unwrap();
+        assert_eq!(c.contagem().unwrap(), (1, 1, 1));
+    }
+}

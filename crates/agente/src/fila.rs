@@ -1,10 +1,11 @@
 //! Medições em disco: um arquivo por dia, uma linha JSON por registro.
 use destoa_comum::Registro;
-use std::{fs, io::{self, Write}, path::PathBuf};
+use std::{fs, io::{self, Read, Seek, SeekFrom, Write}, path::PathBuf};
 use time::{Date, Duration, OffsetDateTime};
 
 const DIAS: i64 = 14;
 const LIMITE: u64 = 20 * 1024 * 1024;
+const TRECHO: u64 = 60_000; // com o cabeçalho, cabe em uma mensagem do canal
 
 pub struct Fila {
     pasta: PathBuf,
@@ -47,6 +48,21 @@ impl Fila {
         Ok(v)
     }
 
+    /// Linhas inteiras do dia a partir do byte `de`, até `TRECHO`. Vazio quando não há nada novo.
+    pub fn trecho(&self, dia: &str, de: u64) -> io::Result<Vec<u8>> {
+        let mut f = fs::File::open(self.pasta.join(format!("{dia}.jsonl")))?;
+        f.seek(SeekFrom::Start(de))?;
+        let mut v = Vec::new();
+        f.take(TRECHO).read_to_end(&mut v)?;
+        // Uma linha maior que o trecho vai aos pedaços, para não travar o envio nela.
+        match v.iter().rposition(|b| *b == b'\n') {
+            Some(i) => v.truncate(i + 1),
+            None if (v.len() as u64) < TRECHO => v.clear(),
+            None => {}
+        }
+        Ok(v)
+    }
+
     /// Apaga dias com mais de 14 dias e, se passar de 20 MB, os mais antigos. O dia atual sempre fica.
     pub fn limpar(&self, hoje: Date) -> io::Result<()> {
         let corte = nome(hoje - Duration::days(DIAS));
@@ -65,7 +81,7 @@ impl Fila {
     }
 }
 
-#[cfg(test)] // o envio ao app (etapa 2) vai usar
+#[cfg(test)]
 /// Lê um dia, pulando linhas cortadas ou ilegíveis.
 pub fn ler_dia(arquivo: &std::path::Path) -> io::Result<Vec<Registro>> {
     let bytes = fs::read(arquivo)?;
@@ -98,6 +114,18 @@ mod testes {
         fs::OpenOptions::new().append(true).open(&arq).unwrap().write_all(b"{\"tipo\":\"uso\",\"t\":3,\"me").unwrap();
         f.gravar(&[uso(4)]).unwrap();
         assert_eq!(ler_dia(&arq).unwrap(), vec![uso(1), uso(2), uso(4)]);
+    }
+
+    #[test]
+    fn trecho_so_entrega_linhas_inteiras() {
+        let f = fila("trecho");
+        let arq = f.pasta.join("2026-12-30.jsonl");
+        fs::write(&arq, "aa\nbb\ncc").unwrap();
+        assert_eq!(f.trecho("2026-12-30", 0).unwrap(), b"aa\nbb\n");
+        assert!(f.trecho("2026-12-30", 6).unwrap().is_empty());
+        assert!(f.trecho("2026-12-30", 99).unwrap().is_empty());
+        fs::write(&arq, vec![b'x'; TRECHO as usize + 5]).unwrap();
+        assert_eq!(f.trecho("2026-12-30", 0).unwrap().len(), TRECHO as usize);
     }
 
     #[test]

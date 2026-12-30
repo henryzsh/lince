@@ -1,5 +1,5 @@
 //! Instalação e execução como serviço do Windows.
-use crate::ciclo::Agente;
+use crate::{ciclo::Agente, envio};
 use std::{error::Error, ffi::OsString, fs, path::PathBuf, process::Command, sync::mpsc, thread::sleep, time::Duration};
 use windows_service::{
     define_windows_service,
@@ -17,7 +17,9 @@ fn pasta() -> PathBuf {
     PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into())).join("Destoa")
 }
 
-pub fn instalar() -> Res<()> {
+/// Sem `app`, mantém o destino de uma instalação anterior.
+pub fn instalar(app: Option<(&str, &str)>) -> Res<()> {
+    let app = app.map(|(endereco, chave)| envio::conferir(endereco, chave)).transpose()?;
     let gerente = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)
         .map_err(|e| format!("abra o terminal como administrador ({e})"))?;
     // Reinstalar por cima atualiza o executável e mantém as medições.
@@ -33,6 +35,10 @@ pub fn instalar() -> Res<()> {
     let ok = Command::new("icacls").arg(&dados).args(["/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/Q"]).output()?;
     if !ok.status.success() {
         return Err(format!("não consegui proteger a pasta de dados: {}", String::from_utf8_lossy(&ok.stderr)).into());
+    }
+    // Depois de proteger a pasta: o destino guarda a chave privada deste PC.
+    if let Some((endereco, chave)) = app {
+        envio::Destino::gravar(&dados, endereco, chave)?;
     }
     let s = gerente.create_service(&ServiceInfo {
         name: NOME.into(),
@@ -56,6 +62,18 @@ pub fn instalar() -> Res<()> {
     })?;
     s.start::<&str>(&[])?;
     println!("Agente instalado e rodando. Para remover: destoa-agente remover");
+    match envio::Destino::ler(&dados)? {
+        None => println!("Sem app configurado: as medições ficam só neste PC."),
+        Some(d) => {
+            println!("Código deste PC: {}", d.codigo());
+            match envio::enviar(&dados, &d) {
+                Ok(envio::Situacao::Aguardando) => println!("Falei com o app. Confira o código e aprove este PC lá."),
+                Ok(envio::Situacao::AppAntigo) => println!("O app é mais antigo que este agente. Atualize o app."),
+                Ok(envio::Situacao::EmDia) => println!("Este PC já está aprovado e enviando."),
+                Err(e) => println!("Ainda não consegui falar com o app em {}: {e}. Vou continuar tentando.", d.endereco),
+            }
+        }
+    }
     Ok(())
 }
 
@@ -148,7 +166,11 @@ fn servir() -> Res<()> {
         process_id: None,
     };
     controle.set_service_status(estado(ServiceState::Running, 0))?;
-    let r = Agente::novo(&pasta().join("dados")).map(|mut a| a.rodar(parar, Duration::from_secs(60)));
+    let (dados, minuto) = (pasta().join("dados"), Duration::from_secs(60));
+    let r = Agente::novo(&dados).map(|mut a| {
+        envio::iniciar(dados, minuto);
+        a.rodar(parar, minuto)
+    });
     controle.set_service_status(estado(ServiceState::Stopped, r.is_err() as u32))?;
     Ok(r?)
 }

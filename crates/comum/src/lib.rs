@@ -1,4 +1,6 @@
 //! O que o agente grava e envia. Campo `None` quer dizer "não medido", nunca zero.
+pub mod canal;
+
 use serde::{Deserialize, Serialize};
 
 /// `t` é sempre segundos desde 1970, em UTC.
@@ -104,4 +106,35 @@ pub struct Volume {
 pub struct Bateria {
     pub de_fabrica: Option<u32>,
     pub atual: Option<u32>,
+}
+
+pub const PORTA: u16 = 4780;
+/// Sobe quando um registro muda de um jeito que o app antigo não entende.
+pub const VERSAO: u32 = 1;
+
+/// Primeira mensagem do agente.
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Ola {
+    pub versao: u32,
+    pub nome: String,
+    /// Dias guardados no PC, "AAAA-MM-DD".
+    pub dias: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Debug, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Resposta {
+    Aguardando,
+    /// O app é mais antigo que o agente: os dados esperam no PC.
+    AppAntigo,
+    /// Até que byte o app já tem de cada dia do `Ola`, na mesma ordem.
+    Aprovado { posicoes: Vec<u64> },
+    Recebido,
+}
+
+/// Cabeçalho de um lote. Vem seguido de quebra de linha e do trecho do arquivo, como está no PC.
+#[derive(Serialize, Deserialize, Debug)]
+pub struct Lote {
+    pub dia: String,
+    pub de: u64,
 }
