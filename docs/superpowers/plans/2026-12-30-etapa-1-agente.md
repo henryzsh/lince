@@ -44,7 +44,10 @@
 `ciclo.rs`: `tarefas(minuto) -> (bool, bool)`; `servico.rs`: `instalar`, `remover`, `rodar`; `main.rs`: `testar`, `instalar`, `remover`, `servico`.
 - [x] Teste do agendamento; `testar` grava dados reais; medição de peso; instalação com administrador.
 
-## Pendente (precisa de administrador)
-- [ ] Repetir instalar e remover depois da correção: na primeira vez o remover falhou com "acesso negado" e deixou `C:\Program Files\Destoa`.
-- [ ] Desgaste e temperatura vieram vazios mesmo como serviço. Comparar com `Get-StorageReliabilityCounter` e, se preciso, ler direto do disco.
+## Verificado como administrador em 2026-12-30
+- [x] Instalar, atualizar por cima e remover, 3 vezes seguidas, sem sobras.
+- [x] Desgaste e temperatura lidos pelo serviço nos 2 discos (SATA e NVMe).
+
+## Pendente
 - [ ] Medição de peso por 1 hora em ritmo normal.
+- [ ] Bateria: só dá para conferir num notebook.

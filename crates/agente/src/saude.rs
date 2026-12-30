@@ -10,10 +10,10 @@ const DISCOS: &str = r"ROOT\Microsoft\Windows\Storage";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct DiscoFisico { device_id: String, friendly_name: Option<String>, health_status: Option<u16>, media_type: Option<u16> }
+struct DiscoFisico { #[serde(rename = "__RELPATH")] caminho: String, device_id: String, friendly_name: Option<String>, health_status: Option<u16>, media_type: Option<u16> }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct Contador { device_id: String, wear: Option<u8>, temperature: Option<u8> }
+struct Contador { wear: Option<u8>, temperature: Option<u8> }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct DiscoLogico { number: Option<u32>, is_boot: Option<bool> }
@@ -65,17 +65,17 @@ fn padrao(smbios: u32) -> Option<&'static str> {
 }
 
 fn discos(c: Option<&WMIConnection>) -> Vec<Disco> {
-    let contadores: Vec<Contador> = consultar(c, "SELECT DeviceId, Wear, Temperature FROM MSFT_StorageReliabilityCounter").unwrap_or_default();
     let logicos: Option<Vec<DiscoLogico>> = consultar(c, "SELECT Number, IsBoot FROM MSFT_Disk");
-    consultar::<DiscoFisico>(c, "SELECT DeviceId, FriendlyName, HealthStatus, MediaType FROM MSFT_PhysicalDisk").unwrap_or_default().into_iter().map(|d| {
-        let k = contadores.iter().find(|k| k.device_id == d.device_id);
+    consultar::<DiscoFisico>(c, "SELECT * FROM MSFT_PhysicalDisk").unwrap_or_default().into_iter().map(|d| {
+        // Só vem disco por disco (listar todos os contadores volta vazio) e só como administrador.
+        let k = consultar::<Contador>(c, &format!("ASSOCIATORS OF {{{}}} WHERE ResultClass = MSFT_StorageReliabilityCounter", d.caminho)).and_then(|v| v.into_iter().next());
         Disco {
             nome: d.friendly_name.unwrap_or_else(|| "Disco".into()),
             ssd: match d.media_type { Some(3) => Some(false), Some(4) => Some(true), _ => None },
             situacao: match d.health_status { Some(0) => Some(Situacao::Saudavel), Some(1) => Some(Situacao::Alerta), Some(2) => Some(Situacao::Falha), _ => None },
-            desgaste: k.and_then(|k| k.wear).filter(|w| *w <= 100),
+            desgaste: k.as_ref().and_then(|k| k.wear).filter(|w| *w <= 100),
             // Disco que não tem sensor responde 0.
-            temperatura: k.and_then(|k| k.temperature).filter(|t| *t > 0),
+            temperatura: k.as_ref().and_then(|k| k.temperature).filter(|t| *t > 0),
             windows: logicos.as_ref().and_then(|v| v.iter().find(|l| l.number.map(|n| n.to_string()).as_deref() == Some(&d.device_id))?.is_boot),
         }
     }).collect()

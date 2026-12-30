@@ -152,4 +152,4 @@ Licença MIT (minha escolha): qualquer um usa e melhora. Nenhum código do Argus
 ## Riscos
 - Sem assinatura digital, o antivírus ou o Windows pode desconfiar do executável.
 - Se o endereço do PC do técnico mudar, os agentes perdem contato. O comando usa o nome do PC em vez do IP.
-- Desgaste e temperatura de disco dependem do modelo e ainda não foram lidos com sucesso.
+- Desgaste e temperatura de disco dependem do modelo. Lidos com sucesso em um SSD SATA e um NVMe.
