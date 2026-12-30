@@ -1,0 +1,63 @@
+[[regra]]
+id = "processador-no-limite"
+alvo = "pc"
+nivel = "problema"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["processador_alto_pct > 20"]
+acao = "Investigar uso do processador"
+titulo = "PC sobrecarregado"
+simples = "Algum programa[ ({processador_programa})] exige tanto do PC que o resto fica lento[, principalmente {processador_hora}]."
+faca = "Avise o técnico. Se você conhece esse programa, feche quando não estiver usando."
+porque = "O processador passou de 90% em {processador_alto_pct}% do tempo[, pior {processador_hora}].[ Quem mais usa: {processador_programa}.]"
+passos = ["Atualize ou reinstale o programa que aparece no topo[: {processador_programa}].", "Se for um programa que ninguém reconhece, passe o antivírus.", "Se for programa de trabalho legítimo, o PC é fraco para ele."]
+dispara = [{ processador_alto_pct = 30 }, { processador_alto_pct = 30, processador_programa = "x", processador_hora = "por volta das 9h" }]
+nao_dispara = [{ processador_alto_pct = 10 }, {}]
+
+[[regra]]
+id = "muita-coisa-ao-ligar"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["inicia_com_windows >= 8"]
+acao = "Cortar programas da inicialização"
+titulo = "Muita coisa abre com o Windows"
+simples = "Vários programas abrem sozinhos quando o PC liga, e ele demora a ficar pronto."
+faca = "Diga ao técnico quais programas você usa todo dia. Ele desliga os outros."
+porque = "{inicia_com_windows} programas: {inicia_lista}."
+passos = ["Gerenciador de Tarefas > Aplicativos de inicialização.", "Desative o que a pessoa não usa todo dia. Mantenha o antivírus."]
+dispara = [{ inicia_com_windows = 8, inicia_lista = "a, b" }]
+nao_dispara = [{ inicia_com_windows = 7, inicia_lista = "a, b" }]
+
+[[regra]]
+id = "sem-reiniciar"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["ligado_dias >= 7"]
+acao = "Reiniciar"
+titulo = "Muito tempo sem reiniciar"
+simples = "O PC está há {ligado_dias|dia|dias} sem reiniciar e pode ir ficando lento."
+faca = "Salve tudo e escolha Reiniciar no menu Iniciar. Desligar não tem o mesmo efeito."
+porque = "{ligado_dias|dia|dias} desde a última inicialização completa."
+passos = ["Com a inicialização rápida ligada, desligar não limpa tudo. Reiniciar limpa."]
+dispara = [{ ligado_dias = 7 }]
+nao_dispara = [{ ligado_dias = 6 }, {}]
+
+[[regra]]
+id = "bateria-gasta"
+alvo = "pc"
+nivel = "atencao"
+quando = "comprar"
+confianca = "confirmado"
+se = ["bateria_pct < 60"]
+acao = "Trocar a bateria"
+titulo = "Bateria gasta"
+simples = "A bateria já não segura carga como antes. Longe da tomada, o PC pode apagar de repente."
+faca = "Deixe o carregador por perto e salve o trabalho com frequência quando estiver na bateria."
+porque = "A bateria guarda {bateria_pct}% da carga que guardava de fábrica."
+passos = ["Rode `powercfg /batteryreport` para ver o histórico.", "Se a bateria estiver estufada, pare de usar o PC e troque já."]
+dispara = [{ bateria_pct = 45 }]
+nao_dispara = [{ bateria_pct = 85 }, {}]

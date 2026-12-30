@@ -1,0 +1,122 @@
+# Explicação de cada falha na linha do tempo. Vale a primeira que servir, de cima para baixo.
+
+[[regra]]
+id = "evento-programa-memoria"
+alvo = "evento"
+confianca = "provavel"
+se = ["evento_tipo = programa", "evento_memoria > 90"]
+titulo = "{evento_programa} {evento_verbo}"
+simples = "A memória do PC estava cheia. O programa deve ser vítima, não a causa."
+porque = "Memória em {evento_memoria}% nos 10 minutos anteriores.[ Quem mais ocupava: {evento_quem}.]"
+dispara = [{ evento_tipo = "programa", evento_programa = "Excel", evento_verbo = "parou de responder", evento_memoria = 96 }]
+nao_dispara = [{ evento_tipo = "programa", evento_programa = "Excel", evento_verbo = "parou de responder", evento_memoria = 50 }]
+
+[[regra]]
+id = "evento-programa-sozinho"
+alvo = "evento"
+confianca = "provavel"
+se = ["evento_tipo = programa", "evento_memoria <= 90"]
+titulo = "{evento_programa} {evento_verbo}"
+simples = "Havia memória livre. O problema parece ser do próprio programa."
+porque = "Memória em {evento_memoria}% no máximo nos 10 minutos anteriores[, processador em {evento_processador}%][, disco em {evento_disco}%].[ Peça que falhou: {evento_modulo}.][ Código: {evento_codigo}.]"
+dispara = [{ evento_tipo = "programa", evento_programa = "Excel", evento_verbo = "fechou com erro", evento_memoria = 50 }]
+nao_dispara = [{ evento_tipo = "programa", evento_programa = "Excel", evento_verbo = "fechou com erro" }]
+
+[[regra]]
+id = "evento-programa-sem-medicao"
+alvo = "evento"
+confianca = "sem_causa_clara"
+se = ["evento_tipo = programa"]
+titulo = "{evento_programa} {evento_verbo}"
+simples = "Não havia medição nesse momento, então não dá para dizer a causa."
+porque = "Sem medições nos 10 minutos anteriores.[ Peça que falhou: {evento_modulo}.][ Código: {evento_codigo}.]"
+dispara = [{ evento_tipo = "programa", evento_programa = "Excel", evento_verbo = "fechou com erro" }]
+nao_dispara = [{ evento_tipo = "queda" }]
+
+[[regra]]
+id = "evento-memoria-esgotada"
+alvo = "evento"
+confianca = "confirmado"
+se = ["evento_tipo = memoria_esgotada"]
+titulo = "A memória acabou"
+simples = "O Windows avisou que não havia mais memória."
+porque = "Resource-Exhaustion 2004.[ Programas que mais ocupavam: {evento_programa}.]"
+dispara = [{ evento_tipo = "memoria_esgotada" }]
+nao_dispara = [{ evento_tipo = "queda" }]
+
+[[regra]]
+id = "evento-tela-azul"
+alvo = "evento"
+confianca = "provavel"
+se = ["evento_tipo = tela_azul"]
+titulo = "Tela azul"
+simples = "O Windows encontrou um erro grave e reiniciou o PC."
+porque = "[Código {evento_codigo}.][ Nome: {evento_tela_nome}.][ Suspeito mais comum: {evento_tela_suspeito}.] O código aponta o tipo do erro, não a peça exata."
+dispara = [{ evento_tipo = "tela_azul" }]
+nao_dispara = [{ evento_tipo = "queda" }]
+
+[[regra]]
+id = "evento-hardware"
+alvo = "evento"
+confianca = "confirmado"
+se = ["evento_tipo = hardware"]
+titulo = "Erro em uma peça do PC"
+simples = "Uma peça interna informou um erro grave ao Windows."
+porque = "O hardware relatou o erro[ {evento_codigo}]. Pode ser processador, memória ou placa."
+dispara = [{ evento_tipo = "hardware" }]
+nao_dispara = [{ evento_tipo = "video" }]
+
+[[regra]]
+id = "evento-video"
+alvo = "evento"
+confianca = "confirmado"
+se = ["evento_tipo = video"]
+titulo = "O vídeo falhou e voltou"
+simples = "A tela pode ter piscado ou congelado por alguns segundos."
+porque = "O driver de vídeo parou de responder e o Windows o reiniciou (Display 4101)."
+dispara = [{ evento_tipo = "video" }]
+nao_dispara = [{ evento_tipo = "disco" }]
+
+[[regra]]
+id = "evento-disco"
+alvo = "evento"
+confianca = "provavel"
+se = ["evento_tipo = disco"]
+titulo = "Erro ao ler um disco"
+simples = "O PC teve dificuldade para ler arquivos."
+porque = "Registro do Windows[: {evento_codigo}]. Pode ser disco, cabo, pendrive ou HD externo."
+dispara = [{ evento_tipo = "disco" }]
+nao_dispara = [{ evento_tipo = "video" }]
+
+[[regra]]
+id = "evento-queda-memoria"
+alvo = "evento"
+confianca = "provavel"
+se = ["evento_tipo = queda", "evento_memoria > 90"]
+titulo = "O PC apagou com a memória cheia"
+simples = "A memória estava cheia pouco antes. O PC pode ter congelado por isso."
+porque = "Última medição antes da queda: memória em {evento_memoria}%.[ Quem mais ocupava: {evento_quem}.][ Botão de ligar segurado: {evento_botao}.]"
+dispara = [{ evento_tipo = "queda", evento_memoria = 97 }]
+nao_dispara = [{ evento_tipo = "queda", evento_memoria = 40 }, { evento_tipo = "queda" }]
+
+[[regra]]
+id = "evento-queda-botao"
+alvo = "evento"
+confianca = "provavel"
+se = ["evento_tipo = queda", "evento_botao = sim"]
+titulo = "O PC foi desligado no botão"
+simples = "Alguém segurou o botão de ligar, provavelmente porque o PC congelou."
+porque = "Kernel-Power 41 com o botão segurado.[ Última medição antes: memória em {evento_memoria}%[, processador em {evento_processador}%][, disco em {evento_disco}%].]"
+dispara = [{ evento_tipo = "queda", evento_botao = true }]
+nao_dispara = [{ evento_tipo = "queda", evento_botao = false }]
+
+[[regra]]
+id = "evento-queda"
+alvo = "evento"
+confianca = "sem_causa_clara"
+se = ["evento_tipo = queda"]
+titulo = "O PC apagou sem desligar"
+simples = "Pode ter ficado sem energia ou congelado."
+porque = "Kernel-Power 41, sem tela azul e sem registro de botão segurado.[ Última medição antes: memória em {evento_memoria}%[, processador em {evento_processador}%][, disco em {evento_disco}%].]"
+dispara = [{ evento_tipo = "queda" }]
+nao_dispara = [{ evento_tipo = "tela_azul" }]

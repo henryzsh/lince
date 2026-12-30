@@ -1,0 +1,33 @@
+# Nome que a pessoa conhece, no lugar do nome do arquivo (em minúsculas, sem .exe).
+[programas]
+chrome = "Chrome"
+msedge = "Edge"
+firefox = "Firefox"
+winword = "Word"
+excel = "Excel"
+outlook = "Outlook"
+olk = "Outlook"
+powerpnt = "PowerPoint"
+ms-teams = "Teams"
+onedrive = "OneDrive"
+explorer = "Explorador de Arquivos"
+msmpeng = "Antivírus do Windows"
+acad = "AutoCAD"
+
+# Telas azuis mais comuns. "suspeito" é o ponto de partida, não o veredito.
+[telas_azuis]
+"0x0000000a" = { nome = "IRQL_NOT_LESS_OR_EQUAL", suspeito = "driver" }
+"0x0000001a" = { nome = "MEMORY_MANAGEMENT", suspeito = "memória com defeito" }
+"0x0000001e" = { nome = "KMODE_EXCEPTION_NOT_HANDLED", suspeito = "driver" }
+"0x00000024" = { nome = "NTFS_FILE_SYSTEM", suspeito = "disco ou arquivos do Windows corrompidos" }
+"0x0000003b" = { nome = "SYSTEM_SERVICE_EXCEPTION", suspeito = "driver, muitas vezes o de vídeo" }
+"0x00000050" = { nome = "PAGE_FAULT_IN_NONPAGED_AREA", suspeito = "driver, antivírus ou memória" }
+"0x0000007a" = { nome = "KERNEL_DATA_INPAGE_ERROR", suspeito = "disco ou cabo" }
+"0x0000007e" = { nome = "SYSTEM_THREAD_EXCEPTION_NOT_HANDLED", suspeito = "driver" }
+"0x0000009f" = { nome = "DRIVER_POWER_STATE_FAILURE", suspeito = "driver que não acordou da suspensão" }
+"0x000000d1" = { nome = "DRIVER_IRQL_NOT_LESS_OR_EQUAL", suspeito = "driver, muitas vezes o de rede" }
+"0x000000ef" = { nome = "CRITICAL_PROCESS_DIED", suspeito = "arquivos do Windows corrompidos ou disco" }
+"0x00000116" = { nome = "VIDEO_TDR_FAILURE", suspeito = "placa ou driver de vídeo" }
+"0x00000124" = { nome = "WHEA_UNCORRECTABLE_ERROR", suspeito = "processador, memória ou energia" }
+"0x00000133" = { nome = "DPC_WATCHDOG_VIOLATION", suspeito = "driver, muitas vezes o do SSD" }
+"0x00000139" = { nome = "KERNEL_SECURITY_CHECK_FAILURE", suspeito = "driver ou memória" }

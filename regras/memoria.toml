@@ -1,0 +1,51 @@
+[[regra]]
+id = "falta-memoria"
+alvo = "pc"
+nivel = "problema"
+quando = "comprar"
+confianca = "provavel"
+se = ["memoria_cheia_pct > 20", "memoria_gb <= 8"]
+acao = "Pôr mais memória"
+titulo = "Falta memória"
+simples = "O PC tem pouca memória para tudo o que fica aberto e por isso fica lento[, principalmente {memoria_hora}]."
+faca = "Feche as abas e janelas que não usa[, começando por: {memoria_programa}]. Para resolver de vez, o técnico precisa pôr mais memória."
+porque = "A memória passou de 90% em {memoria_cheia_pct}% do tempo[, pior {memoria_hora}].[ Quem mais ocupa nessas horas: {memoria_programa}.] O PC só tem {memoria_gb} GB.[ O Windows chegou a registrar memória esgotada, com: {memoria_esgotada_quem}.]"
+passos = [
+  "Aumente para 16 GB.[ Este PC usa {memoria_padrao}.][ Encaixes livres: {encaixes_livres}.]",
+  "Antes de comprar, confira no manual se a memória é soldada: em muitos notebooks é.",
+]
+dispara = [{ memoria_cheia_pct = 35, memoria_gb = 8 }, { memoria_cheia_pct = 21, memoria_gb = 4, memoria_hora = "por volta das 14h", memoria_programa = "Chrome" }]
+nao_dispara = [{ memoria_cheia_pct = 20, memoria_gb = 8 }, { memoria_cheia_pct = 35, memoria_gb = 16 }, { memoria_gb = 8 }]
+
+[[regra]]
+id = "memoria-no-limite"
+alvo = "pc"
+nivel = "problema"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["memoria_cheia_pct > 20", "memoria_gb > 8"]
+acao = "Reduzir programas abertos"
+titulo = "Memória no limite"
+simples = "Há coisa demais aberta ao mesmo tempo e o PC fica lento[, principalmente {memoria_hora}]."
+faca = "Feche as abas e janelas que não usa[, começando por: {memoria_programa}]."
+porque = "A memória passou de 90% em {memoria_cheia_pct}% do tempo[, pior {memoria_hora}].[ Quem mais ocupa nessas horas: {memoria_programa}.] O PC tem {memoria_gb} GB, então vale mexer no uso antes de comprar.[ O Windows chegou a registrar memória esgotada, com: {memoria_esgotada_quem}.]"
+passos = ["No Chrome ou Edge, ligue a Economia de memória.", "Se continuar assim depois de uma semana, aumente a memória."]
+dispara = [{ memoria_cheia_pct = 60, memoria_gb = 16 }]
+nao_dispara = [{ memoria_cheia_pct = 60, memoria_gb = 8 }, { memoria_cheia_pct = 5, memoria_gb = 16 }]
+
+[[regra]]
+id = "memoria-esgotou"
+alvo = "pc"
+nivel = "problema"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["memoria_esgotada >= 1"]
+cede_para = ["falta-memoria", "memoria-no-limite"]
+acao = "Reduzir programas abertos"
+titulo = "A memória chegou a acabar"
+simples = "Em algum momento o PC ficou sem memória. Quando isso acontece, os programas travam ou fecham sozinhos."
+faca = "Evite deixar muitos programas pesados abertos juntos[, principalmente: {memoria_esgotada_quem}]."
+porque = "O Windows registrou memória esgotada {memoria_esgotada|vez|vezes} em 7 dias.[ Programas que mais ocupavam: {memoria_esgotada_quem}.]"
+passos = ["Veja se um desses programas cresce sem parar: pode ser vazamento de memória, que uma atualização resolve.", "Confira se o arquivo de paginação do Windows está em tamanho automático."]
+dispara = [{ memoria_esgotada = 1 }]
+nao_dispara = [{ memoria_esgotada = 0 }]

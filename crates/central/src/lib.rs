@@ -1,5 +1,10 @@
 //! Lado do técnico: recebe os agentes, controla a aprovação e guarda as medições.
-use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, VERSAO};
+pub mod regras;
+pub mod sinais;
+
+use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Uso, VERSAO};
+use regras::{Problema, Regras};
+use sinais::{Historico, Ocorrencia};
 use rusqlite::{params, Connection, OptionalExtension};
 use std::{
     io,
@@ -39,7 +44,17 @@ pub struct Pc {
     pub visto: i64,
 }
 
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+pub struct Diagnostico {
+    pub problemas: Vec<Problema>,
+    /// Falhas dos últimos 30 dias, da mais recente à mais antiga.
+    pub linha_do_tempo: Vec<Ocorrencia>,
+    /// Minutos medidos em 7 dias. Com menos de 60 ainda não dá para falar em "% do tempo".
+    pub minutos_medidos: usize,
+}
+
 pub struct Central {
+    regras: Regras,
     banco: Mutex<Connection>,
     privada: Vec<u8>,
     publica: Vec<u8>,
@@ -71,7 +86,7 @@ impl Central {
         }
         let le = |n| b.query_row("SELECT valor FROM ajustes WHERE nome = ?", [n], |r| r.get::<_, Vec<u8>>(0)).map_err(erro);
         let (privada, publica) = (le("privada")?, le("publica")?);
-        Ok(Self { banco: Mutex::new(b), privada, publica })
+        Ok(Self { regras: Regras::embutidas().map_err(erro)?, banco: Mutex::new(b), privada, publica })
     }
 
     pub fn chave_publica(&self) -> String {
@@ -116,6 +131,45 @@ impl Central {
         x.execute("DELETE FROM registros WHERE t < ?", [corte])?;
         x.execute("DELETE FROM posicoes WHERE dia < date(?, 'unixepoch')", [corte])?;
         x.commit()
+    }
+
+    /// Usos e programas de 7 dias, falhas de 30 e a última leitura de saúde.
+    pub fn historico(&self, pc: i64, agora: i64) -> rusqlite::Result<Historico> {
+        let b = self.banco();
+        let semana = agora - sinais::DIAS * 86400;
+        let mut h = Historico::default();
+        let mut q = b.prepare_cached("SELECT t, mem, cpu, disco FROM usos WHERE pc = ? AND t >= ? ORDER BY t")?;
+        for u in q.query_map([pc, semana], |r| Ok(Uso { t: r.get(0)?, mem: r.get(1)?, cpu: r.get(2)?, disco: r.get(3)? }))? {
+            h.usos.push(u?);
+        }
+        let mut q = b.prepare_cached("SELECT json FROM registros WHERE pc = ?1 AND tipo = ?2 AND t >= ?3 ORDER BY t")?;
+        let mut ler = |tipo: &str, desde: i64| -> rusqlite::Result<Vec<Registro>> {
+            let v = q.query_map(params![pc, tipo, desde], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>()?;
+            Ok(v.iter().filter_map(|j| serde_json::from_str(j).ok()).collect())
+        };
+        for r in ler("programas", semana)?.into_iter().chain(ler("evento", agora - 30 * 86400)?) {
+            match r {
+                Registro::Programas { t, lista } => h.programas.push((t, lista)),
+                Registro::Evento(e) => h.eventos.push(e),
+                _ => {}
+            }
+        }
+        let saude = b.query_row("SELECT json FROM registros WHERE pc = ? AND tipo = 'saude' AND t <= ? ORDER BY t DESC LIMIT 1", [pc, agora + 3600], |r| r.get::<_, String>(0)).optional()?;
+        if let Some(Ok(Registro::Saude(s))) = saude.map(|j| serde_json::from_str(&j)) {
+            h.saude = Some(s);
+        }
+        h.arrumar(agora);
+        Ok(h)
+    }
+
+    /// `fuso` em segundos: as horas do dia nos textos são as do técnico.
+    pub fn diagnosticar(&self, pc: i64, agora: i64, fuso: i64) -> rusqlite::Result<Diagnostico> {
+        let h = self.historico(pc, agora)?;
+        Ok(Diagnostico {
+            problemas: self.regras.problemas(&sinais::resumir(&h, agora, fuso, &self.regras.nomes)),
+            linha_do_tempo: sinais::ocorrencias(&h, &self.regras),
+            minutos_medidos: h.usos.len(),
+        })
     }
 
     /// Atende os agentes até o programa fechar.
@@ -277,6 +331,26 @@ mod testes {
         assert!(c.remover(pc).unwrap());
         assert!(c.guardar(pc, &lote("2026-12-30", linha.len() as u64), linha).is_err());
         assert_eq!(c.contagem().unwrap(), (0, 0, 0));
+    }
+
+    #[test]
+    fn diagnostica_o_que_chegou_e_so_desse_pc() {
+        let (c, _) = central("diagnostico");
+        let [a, b] = [1, 2].map(|k| c.contato(&[k; 32], "PC").unwrap().unwrap().0);
+        c.aprovar(a).unwrap();
+        let agora = 1_798_632_000;
+        let mut l = String::new();
+        for m in 0..100 {
+            l += &format!("{{\"tipo\":\"uso\",\"t\":{},\"mem\":97,\"cpu\":1,\"disco\":null}}\n", agora - m * 60);
+        }
+        l += &format!("{{\"tipo\":\"evento\",\"t\":{},\"falha\":\"parou_de_responder\",\"programas\":[\"EXCEL.EXE\"],\"codigo\":null,\"modulo\":null,\"botao\":null}}\n", agora - 300);
+        l += &format!("{{\"tipo\":\"saude\",\"t\":{agora},\"ligado_ha_s\":60,\"mem_mb\":7900,\"pentes\":[],\"encaixes\":null,\"discos\":[],\"volumes\":[],\"baterias\":[],\"inicia\":null}}\n");
+        c.guardar(a, &lote("2026-12-30", 0), l.as_bytes()).unwrap();
+        let d = c.diagnosticar(a, agora, 0).unwrap();
+        assert_eq!((d.problemas[0].regra.as_str(), d.linha_do_tempo.len(), d.minutos_medidos), ("falta-memoria", 1, 100));
+        assert_eq!(d.linha_do_tempo[0].explicacao.titulo, "Excel parou de responder");
+        let d = c.diagnosticar(b, agora, 0).unwrap();
+        assert!(d.problemas.is_empty() && d.linha_do_tempo.is_empty());
     }
 
     #[test]

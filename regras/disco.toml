@@ -1,0 +1,180 @@
+[[regra]]
+id = "disco-com-defeito"
+alvo = "disco"
+nivel = "problema"
+quando = "hoje"
+confianca = "confirmado"
+se = ["disco_situacao != saudavel"]
+acao = "Fazer backup e trocar o disco"
+titulo = "Disco com defeito"
+simples = "O disco, onde ficam os arquivos, dá sinais de defeito. Se ele parar, os arquivos podem se perder."
+faca = "Copie os arquivos importantes para outro lugar hoje e chame o técnico."
+porque = "O próprio disco {disco_nome} informou ao Windows a situação: {disco_situacao}. Ele pode parar sem aviso."
+passos = ["Copie os arquivos importantes hoje, antes de qualquer outra coisa.", "Troque o disco por um SSD novo.", "Não rode desfragmentação nem formatação antes do backup."]
+dispara = [{ disco_situacao = "falha", disco_nome = "X" }, { disco_situacao = "alerta", disco_nome = "X" }]
+nao_dispara = [{ disco_situacao = "saudavel", disco_nome = "X" }, { disco_nome = "X" }]
+
+[[regra]]
+id = "disco-gasto"
+alvo = "disco"
+nivel = "atencao"
+quando = "comprar"
+confianca = "confirmado"
+se = ["disco_desgaste >= 80"]
+piora = ["disco_desgaste >= 95"]
+cede_para = ["disco-com-defeito"]
+acao = "Trocar o disco gasto"
+titulo = "Disco perto do fim da vida útil"
+simples = "O disco ainda funciona, mas já foi muito usado e precisa ser trocado em breve."
+faca = "Mantenha uma cópia dos arquivos importantes em outro lugar."
+porque = "O disco {disco_nome} informa {disco_desgaste}% da vida útil gasta."
+passos = ["Confira se há backup.", "Programe a troca do SSD."]
+dispara = [{ disco_desgaste = 80, disco_nome = "X" }]
+nao_dispara = [{ disco_desgaste = 79, disco_nome = "X" }, { disco_nome = "X" }]
+
+[[regra]]
+id = "ssd-quente"
+alvo = "disco"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["disco_ssd = sim", "disco_temperatura >= 70"]
+acao = "Limpar e ventilar"
+titulo = "PC quente demais"
+simples = "O disco deste PC está esquentando mais do que deveria, e isso deixa tudo mais lento."
+faca = "Use o PC em uma superfície firme, com as saídas de ar livres, e avise o técnico."
+porque = "{disco_nome} estava a {disco_temperatura} °C na última leitura."
+passos = ["Limpe o pó das ventoinhas e saídas de ar.", "Confira se as ventoinhas giram."]
+dispara = [{ disco_ssd = true, disco_temperatura = 70, disco_nome = "X" }]
+nao_dispara = [{ disco_ssd = true, disco_temperatura = 60, disco_nome = "X" }, { disco_ssd = true, disco_nome = "X" }]
+
+[[regra]]
+id = "hd-quente"
+alvo = "disco"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["disco_ssd = nao", "disco_temperatura >= 55"]
+acao = "Limpar e ventilar"
+titulo = "PC quente demais"
+simples = "O disco deste PC está esquentando mais do que deveria. Calor demais encurta a vida dele."
+faca = "Afaste o PC da parede, deixe as saídas de ar livres e avise o técnico."
+porque = "{disco_nome} estava a {disco_temperatura} °C na última leitura."
+passos = ["Limpe o pó das ventoinhas e saídas de ar.", "Confira se as ventoinhas giram."]
+dispara = [{ disco_ssd = false, disco_temperatura = 55, disco_nome = "X" }]
+nao_dispara = [{ disco_ssd = true, disco_temperatura = 55, disco_nome = "X" }, { disco_ssd = false, disco_temperatura = 45, disco_nome = "X" }]
+
+[[regra]]
+id = "erros-de-disco"
+alvo = "pc"
+nivel = "atencao"
+quando = "hoje"
+confianca = "provavel"
+se = ["erros_disco >= 1"]
+piora = ["erros_disco >= 3"]
+acao = "Fazer backup e checar o disco"
+titulo = "Erros ao ler o disco"
+simples = "O PC teve dificuldade para ler arquivos e pode congelar por alguns segundos."
+faca = "Copie os arquivos importantes para outro lugar hoje e chame o técnico."
+porque = "O Windows registrou {erros_disco|erro|erros} de disco em 7 dias[ ({erros_disco_codigo})]. O registro não diz qual disco: pode ser também um pendrive ou HD externo."
+passos = ["Copie os arquivos importantes hoje.", "No Visualizador de Eventos, em Sistema, veja qual disco aparece no erro.", "Se for o interno, reencaixe ou troque o cabo. Se os erros voltarem, troque o disco."]
+dispara = [{ erros_disco = 1 }]
+nao_dispara = [{ erros_disco = 0 }]
+
+[[regra]]
+id = "pouco-espaco"
+alvo = "volume"
+nivel = "problema"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["espaco_livre_pct < 10"]
+acao = "Liberar espaço em disco"
+titulo = "Pouco espaço em {espaco_letra}:"
+simples = "Está acabando o espaço para guardar arquivos. Isso deixa o Windows lento e pode impedir atualizações."
+faca = "Apague de Downloads o que não precisa mais, esvazie a Lixeira e leve arquivos grandes para outro lugar."
+porque = "Restam {espaco_livre_gb} GB ({espaco_livre_pct}%) em {espaco_letra}:."
+passos = ["Abra Configurações > Sistema > Armazenamento.", "Ligue o Sensor de Armazenamento e apague os temporários.", "Mova arquivos grandes para o servidor."]
+dispara = [{ espaco_letra = "C", espaco_livre_pct = 9, espaco_livre_gb = 20 }]
+nao_dispara = [{ espaco_letra = "C", espaco_livre_pct = 10, espaco_livre_gb = 20 }]
+
+[[regra]]
+id = "espaco-diminuindo"
+alvo = "volume"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+# Em disco grande, 20% ainda é muito espaço.
+se = ["espaco_livre_pct >= 10", "espaco_livre_pct < 20", "espaco_livre_gb < 50"]
+acao = "Liberar espaço em disco"
+titulo = "Espaço diminuindo em {espaco_letra}:"
+simples = "Ainda há espaço para arquivos, mas já está ficando curto."
+faca = "Apague de Downloads o que não precisa mais e esvazie a Lixeira."
+porque = "Restam {espaco_livre_gb} GB ({espaco_livre_pct}%) em {espaco_letra}:."
+passos = ["Abra Configurações > Sistema > Armazenamento.", "Ligue o Sensor de Armazenamento."]
+dispara = [{ espaco_letra = "C", espaco_livre_pct = 15, espaco_livre_gb = 35 }]
+nao_dispara = [{ espaco_letra = "C", espaco_livre_pct = 15, espaco_livre_gb = 150 }, { espaco_letra = "C", espaco_livre_pct = 5, espaco_livre_gb = 12 }]
+
+[[regra]]
+id = "hd-lento"
+alvo = "pc"
+nivel = "problema"
+quando = "comprar"
+confianca = "provavel"
+se = ["windows_em_hd = sim", "disco_ocupado_pct > 20"]
+acao = "Trocar HD por SSD"
+titulo = "Disco lento demais"
+simples = "O disco é de um tipo antigo e não dá conta do uso. Tudo demora para abrir."
+faca = "Mudar o uso ajuda pouco. O técnico precisa trocar o disco."
+porque = "O Windows está num HD mecânico, e o disco ficou acima de 90% de uso em {disco_ocupado_pct}% do tempo[, pior {disco_hora}]."
+passos = ["Troque por um SSD e clone o disco atual nele."]
+dispara = [{ windows_em_hd = true, disco_ocupado_pct = 40 }]
+nao_dispara = [{ windows_em_hd = false, disco_ocupado_pct = 40 }, { disco_ocupado_pct = 40 }, { windows_em_hd = true, disco_ocupado_pct = 3 }]
+
+[[regra]]
+id = "hd-antigo"
+alvo = "pc"
+nivel = "atencao"
+quando = "comprar"
+confianca = "confirmado"
+se = ["windows_em_hd = sim"]
+cede_para = ["hd-lento"]
+acao = "Trocar HD por SSD"
+titulo = "Disco antigo"
+simples = "O disco funciona, mas é de um tipo antigo: ligar o PC e abrir programas demora mais."
+faca = "Nada urgente. O técnico pode trocar o disco quando for mexer neste PC."
+porque = "O Windows está num HD mecânico, bem mais lento que um SSD."
+passos = ["Troque por um SSD quando for mexer nesse PC."]
+dispara = [{ windows_em_hd = true }]
+nao_dispara = [{ windows_em_hd = false }, {}]
+
+[[regra]]
+id = "disco-ocupado-por-memoria"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["disco_ocupado_pct > 20", "memoria_cheia_pct > 20"]
+cede_para = ["hd-lento"]
+titulo = "Disco ocupado por falta de memória"
+simples = "É consequência da memória cheia e deve melhorar junto com ela."
+porque = "O disco passou de 90% em {disco_ocupado_pct}% do tempo. Sem memória livre, o Windows usa o disco no lugar dela."
+passos = ["Resolva a memória primeiro. O disco deve aliviar junto."]
+dispara = [{ disco_ocupado_pct = 30, memoria_cheia_pct = 30 }]
+nao_dispara = [{ disco_ocupado_pct = 30, memoria_cheia_pct = 3 }, { disco_ocupado_pct = 30 }]
+
+[[regra]]
+id = "disco-ocupado"
+alvo = "pc"
+nivel = "problema"
+quando = "sem_gastar"
+confianca = "sem_causa_clara"
+se = ["disco_ocupado_pct > 20"]
+cede_para = ["hd-lento", "disco-ocupado-por-memoria"]
+acao = "Investigar uso do disco"
+titulo = "Disco sempre ocupado"
+simples = "Algum programa usa o disco sem parar e o resto fica esperando[, principalmente {disco_hora}]."
+faca = "Anote o que estava aberto quando o PC ficou lento e conte ao técnico."
+porque = "O disco passou de 90% em {disco_ocupado_pct}% do tempo[, pior {disco_hora}]. O Destoa não mede qual programa usa o disco."
+passos = ["No Gerenciador de Tarefas, ordene por Disco nesse horário.", "Os suspeitos comuns são antivírus, OneDrive e Windows Update.", "Agende a verificação do antivírus para fora do expediente."]
+dispara = [{ disco_ocupado_pct = 21 }]
+nao_dispara = [{ disco_ocupado_pct = 20 }, {}]

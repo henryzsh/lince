@@ -1,0 +1,163 @@
+[[regra]]
+id = "programa-trava-por-memoria"
+alvo = "programa"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["programa_falhas >= 3", "programa_memoria_cheia_pct >= 50"]
+titulo = "{programa_nome} trava por falta de memória"
+simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias, quase sempre com a memória cheia."
+faca = "Feche o que não usa antes de abrir: {programa_nome}."
+porque = "Em {programa_memoria_cheia_pct}% das falhas medidas, a memória estava acima de 90% nos 10 minutos anteriores."
+passos = ["Resolva a memória primeiro. Reinstalar o programa não deve ajudar."]
+dispara = [{ programa_nome = "Excel", programa_falhas = 3, programa_memoria_cheia_pct = 50 }]
+nao_dispara = [{ programa_nome = "Excel", programa_falhas = 2, programa_memoria_cheia_pct = 100 }, { programa_nome = "Excel", programa_falhas = 5, programa_memoria_cheia_pct = 10 }, { programa_nome = "Excel", programa_falhas = 5 }]
+
+[[regra]]
+id = "programa-trava"
+alvo = "programa"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["programa_falhas >= 3", "programa_memoria_cheia_pct < 50"]
+acao = "Atualizar {programa_nome}"
+titulo = "{programa_nome} trava muito"
+simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias. O problema parece ser o próprio programa."
+faca = "Salve o trabalho com frequência e peça ao técnico para atualizar o programa."
+porque = "Na maioria das falhas medidas havia memória livre (acima de 90% em só {programa_memoria_cheia_pct}% delas).[ Peça do programa que mais falhou: {programa_modulo}.]"
+passos = ["Atualize: {programa_nome}.", "Desative extensões e suplementos dele.", "Se continuar, reinstale."]
+dispara = [{ programa_nome = "Excel", programa_falhas = 3, programa_memoria_cheia_pct = 0 }]
+nao_dispara = [{ programa_nome = "Excel", programa_falhas = 3, programa_memoria_cheia_pct = 50 }, { programa_nome = "Excel", programa_falhas = 3 }]
+
+[[regra]]
+id = "programa-trava-sem-medicao"
+alvo = "programa"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "sem_causa_clara"
+se = ["programa_falhas >= 3", "programa_memoria_cheia_pct nao_medido"]
+acao = "Acompanhar {programa_nome}"
+titulo = "{programa_nome} trava muito"
+simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias. Ainda não dá para dizer por quê."
+faca = "Salve o trabalho com frequência."
+porque = "As falhas aconteceram sem medição por perto, então não dá para separar falta de memória de defeito do programa.[ Peça que mais falhou: {programa_modulo}.]"
+passos = ["Espere a próxima falha: com o agente medindo, a causa provável aparece aqui.", "Se for urgente, atualize: {programa_nome}."]
+dispara = [{ programa_nome = "Excel", programa_falhas = 3 }]
+nao_dispara = [{ programa_nome = "Excel", programa_falhas = 3, programa_memoria_cheia_pct = 0 }, { programa_nome = "Excel", programa_falhas = 2 }]
+
+[[regra]]
+id = "tela-azul"
+alvo = "pc"
+nivel = "problema"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["telas_azuis >= 1"]
+acao = "Investigar a tela azul"
+titulo = "Tela azul"
+simples = "O Windows encontrou um erro grave e reiniciou o PC para se proteger. Aconteceu {telas_azuis|vez|vezes} em 7 dias."
+faca = "Salve o trabalho com frequência e conte ao técnico o que estava fazendo na hora."
+porque = "[Código mais recente: {tela_azul_codigo}.][ Nome: {tela_azul_nome}.][ Suspeito mais comum: {tela_azul_suspeito}.] O código aponta o tipo do erro, não a peça exata."
+passos = ["Atualize os drivers pelo site do fabricante do PC.", "Desfaça o que foi instalado pouco antes da primeira tela azul.", "Se repetir, teste a memória com o Diagnóstico de Memória do Windows."]
+dispara = [{ telas_azuis = 1 }, { telas_azuis = 2, tela_azul_codigo = "0x1a", tela_azul_nome = "MEMORY_MANAGEMENT", tela_azul_suspeito = "memória com defeito" }]
+nao_dispara = [{ telas_azuis = 0 }]
+
+[[regra]]
+id = "defeito-de-hardware"
+alvo = "pc"
+nivel = "problema"
+quando = "hoje"
+confianca = "confirmado"
+se = ["erros_hardware >= 1"]
+acao = "Checar processador, memória e placa"
+titulo = "Erro em uma peça do PC"
+simples = "Uma peça interna do PC informou um erro. Isso pode causar travamentos e desligamentos."
+faca = "Guarde uma cópia dos arquivos importantes e chame o técnico."
+porque = "O hardware relatou {erros_hardware|erro grave|erros graves} ao Windows em 7 dias[ ({erros_hardware_codigo})]. Pode ser processador, memória ou placa."
+passos = ["Volte ao padrão qualquer overclock ou perfil XMP.", "Confira temperatura e pó.", "Teste a memória, um pente por vez.", "Atualize a BIOS."]
+dispara = [{ erros_hardware = 1 }]
+nao_dispara = [{ erros_hardware = 0 }]
+
+[[regra]]
+id = "hardware-corrigindo-erros"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["erros_hardware_corrigidos >= 10"]
+cede_para = ["defeito-de-hardware"]
+acao = "Atualizar BIOS e drivers"
+titulo = "O PC está corrigindo erros internos"
+simples = "O PC encontra pequenos erros internos e corrige sozinho. Por enquanto não atrapalha o uso."
+porque = "{erros_hardware_corrigidos} erros corrigidos pelo hardware em 7 dias. Em muitos notebooks é só economia de energia da placa."
+passos = ["Atualize a BIOS e o driver do chipset.", "Se aparecerem travamentos junto, investigue a memória e as placas."]
+dispara = [{ erros_hardware_corrigidos = 10 }]
+nao_dispara = [{ erros_hardware_corrigidos = 9 }]
+
+[[regra]]
+id = "video-reiniciou"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "confirmado"
+se = ["video_reiniciou >= 1"]
+piora = ["video_reiniciou >= 3"]
+acao = "Atualizar o driver de vídeo"
+titulo = "O vídeo falhou e voltou"
+simples = "A tela pode ter piscado ou congelado por alguns segundos. Aconteceu {video_reiniciou|vez|vezes} em 7 dias."
+faca = "Se acontecer de novo, anote o programa que estava usando e conte ao técnico."
+porque = "O driver de vídeo parou de responder e o Windows o reiniciou {video_reiniciou|vez|vezes} (Display 4101)."
+passos = ["Atualize o driver de vídeo pelo site do fabricante.", "Se começou depois de uma atualização, volte ao driver anterior.", "Confira a temperatura."]
+dispara = [{ video_reiniciou = 1 }]
+nao_dispara = [{ video_reiniciou = 0 }]
+
+[[regra]]
+id = "congelou-ate-segurar-o-botao"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "provavel"
+se = ["quedas_com_botao >= 1"]
+piora = ["quedas_com_botao >= 2"]
+acao = "Investigar congelamento total"
+titulo = "Foi desligado no botão"
+simples = "Alguém segurou o botão de ligar para apagar o PC, provavelmente porque ele congelou. Aconteceu {quedas_com_botao|vez|vezes} em 7 dias."
+faca = "Na próxima vez, espere uns 2 minutos antes de segurar o botão e conte ao técnico o que estava aberto."
+porque = "O Windows registrou o botão segurado em {quedas_com_botao|queda|quedas} (Kernel-Power 41). Veja na linha do tempo o que estava pesado antes de cada uma."
+passos = ["Olhe a memória e o disco nos minutos antes da queda.", "Se estavam livres, suspeite de driver ou hardware."]
+dispara = [{ quedas_com_botao = 1 }]
+nao_dispara = [{ quedas_com_botao = 0 }]
+
+[[regra]]
+id = "queda-notebook"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "sem_causa_clara"
+se = ["quedas_sem_botao >= 1", "tem_bateria = sim"]
+piora = ["quedas_sem_botao >= 2"]
+acao = "Checar bateria e congelamentos"
+titulo = "Apagou sem desligar"
+simples = "O PC apagou sem passar pelo desligamento normal {quedas_sem_botao|vez|vezes} em 7 dias. A bateria pode ter acabado, ou ele congelou."
+faca = "Veja se ele estava fora da tomada ou fechado na mochila, e conte ao técnico."
+porque = "{quedas_sem_botao|queda|quedas} em 7 dias (Kernel-Power 41), sem tela azul e sem registro de botão segurado. Em notebook, é comum a bateria acabar com o PC suspenso.[ A bateria guarda {bateria_pct}% da carga de fábrica.]"
+passos = ["Pergunte se o PC estava suspenso ou fora da tomada.", "Se estava em uso e na tomada, suspeite de congelamento, calor ou placa."]
+dispara = [{ quedas_sem_botao = 1, tem_bateria = true }]
+nao_dispara = [{ quedas_sem_botao = 0, tem_bateria = true }, { quedas_sem_botao = 1, tem_bateria = false }]
+
+[[regra]]
+id = "queda-energia"
+alvo = "pc"
+nivel = "atencao"
+quando = "sem_gastar"
+confianca = "sem_causa_clara"
+se = ["quedas_sem_botao >= 1"]
+piora = ["quedas_sem_botao >= 2"]
+cede_para = ["queda-notebook"]
+acao = "Checar a energia"
+titulo = "Apagou sem desligar"
+simples = "O PC apagou de repente {quedas_sem_botao|vez|vezes} em 7 dias. Pode ter faltado energia, ou ele congelou."
+faca = "Veja se a tomada está firme. Se o PC congelou antes, conte ao técnico."
+porque = "{quedas_sem_botao|queda|quedas} em 7 dias (Kernel-Power 41), sem tela azul e sem registro de botão segurado."
+passos = ["Confira tomada, cabo e estabilizador.", "Se repetir em outra tomada, teste a fonte."]
+dispara = [{ quedas_sem_botao = 1 }]
+nao_dispara = [{ quedas_sem_botao = 0 }]

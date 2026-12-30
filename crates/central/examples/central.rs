@@ -19,8 +19,22 @@ fn main() -> Result<(), Box<dyn Error>> {
             println!("usos, outros registros, dias: {:?}", abrir(b)?.contagem()?);
         }
         [b, "aprovar", id] => println!("{}", abrir(b)?.aprovar(id.parse()?)?),
+        [b, "diagnostico", id] => {
+            let fuso = time::UtcOffset::current_local_offset()?.whole_seconds().into();
+            let d = abrir(b)?.diagnosticar(id.parse()?, destoa_central::agora(), fuso)?;
+            println!("{} minutos medidos", d.minutos_medidos);
+            for p in &d.problemas {
+                println!("\n[{:?}, {:?}] {}\n  {}\n  O que fazer: {}\n  Técnico: {}", p.nivel, p.confianca, p.titulo, p.simples, p.faca.as_deref().unwrap_or("-"), p.porque);
+            }
+            println!("\nLinha do tempo:");
+            for o in &d.linha_do_tempo {
+                let t = time::OffsetDateTime::from_unix_timestamp(o.t + fuso)?;
+                println!("{:02}/{:02} {:02}:{:02}{} [{:?}] {}: {} ({})", t.day(), u8::from(t.month()), t.hour(), t.minute(), if o.aproximado { " (aprox.)" } else { "" },
+                    o.explicacao.confianca, o.explicacao.titulo, o.explicacao.simples, o.explicacao.porque);
+            }
+        }
         [b, "remover", id] => println!("{}", abrir(b)?.remover(id.parse()?)?),
-        _ => println!("central BANCO escutar ENDERECO | pcs | aprovar ID | remover ID"),
+        _ => println!("central BANCO escutar ENDERECO | pcs | aprovar ID | diagnostico ID | remover ID"),
     }
     Ok(())
 }
