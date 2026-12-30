@@ -255,6 +255,11 @@ impl Central {
         Ok(regras::AVISOS.iter().map(|&(tipo, nome)| TipoDeAviso { tipo, nome, ligado: !desligados.iter().any(|d| d == tipo) }).collect())
     }
 
+    /// `true` só na primeira chamada com este nome, mesmo depois de reabrir o app.
+    pub fn primeira_vez(&self, nome: &str) -> rusqlite::Result<bool> {
+        self.banco().execute("INSERT OR IGNORE INTO ajustes VALUES('visto: ' || ?, 1)", [nome]).map(|n| n > 0)
+    }
+
     /// Desligar não marca nada como avisado: ao ligar de novo, o que ainda vale avisa.
     pub fn ligar_aviso(&self, tipo: &str, ligar: bool) -> rusqlite::Result<()> {
         let sql = if ligar { "DELETE FROM ajustes WHERE nome = 'sem_aviso: ' || ?" } else { "INSERT OR IGNORE INTO ajustes VALUES('sem_aviso: ' || ?, 1)" };
@@ -541,8 +546,10 @@ mod testes {
         let (c, p) = central("migra");
         c.contato(&[1; 32], "PC-1").unwrap();
         c.banco().execute_batch("ALTER TABLE pcs DROP COLUMN desde").unwrap();
+        assert!(c.primeira_vez("fechar").unwrap());
         drop(c);
         let c = Central::abrir(&p).unwrap();
+        assert!(!c.primeira_vez("fechar").unwrap());
         c.contato(&[2; 32], "PC-2").unwrap();
         assert_eq!(c.pcs().unwrap().len(), 2);
     }

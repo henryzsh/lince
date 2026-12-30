@@ -17,9 +17,9 @@ Sem PC; só PCs esperando; com problema; tudo certo; juntando dados; PC sem envi
 ## Verificado em 2026-12-30
 - 58 testes. Telas fotografadas no programa real, claro, escuro e 900 px.
 - Botões de minimizar, maximizar e fechar; busca, setas e foco.
-- Instalador gerado (2,6 MB).
+- Instalador gerado (2,6 MB). Ciclo completo neste PC: instalar, abrir, agente entra e sai sem apagar o app, instalar por cima, desinstalar. Saem firewall, atalho e registros; os dados do app ficam.
+- Fechar no X avisa uma única vez que o app continua aberto. "Sair" no ícone encerra (conferido pelo dono).
 
 ## Pendente
-- [ ] Ciclo completo do instalador neste PC: instalar, abrir, agente entra e sai sem apagar o app, instalar por cima, desinstalar sem sobras.
 - [ ] Arrastar a janela pela barra e redimensionar pelas bordas: conferir à mão.
 - [ ] Piloto com dois PCs na rede.

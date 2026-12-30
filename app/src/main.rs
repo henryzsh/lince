@@ -323,6 +323,12 @@ fn main() {
             if let (WindowEvent::CloseRequested { api, .. }, false) = (e, exemplo) {
                 api.prevent_close();
                 let _ = j.hide();
+                // Quem fecha no X acha que encerrou: conta uma vez que não.
+                if j.state::<App>().central.primeira_vez("fechar").unwrap_or(false) {
+                    if let Err(e) = notificar("O Destoa continua aberto", "Ele segue recebendo e avisando, perto do relógio. Para encerrar, clique com o botão direito no ícone e escolha Sair.", "") {
+                        eprintln!("não mostrei o aviso: {e}");
+                    }
+                }
             }
         })
         .setup(move |app| {
