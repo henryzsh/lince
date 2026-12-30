@@ -1,0 +1,6 @@
+{
+  "identifier": "janela",
+  "description": "A janela só chama os comandos do próprio app.",
+  "windows": ["principal"],
+  "permissions": []
+}

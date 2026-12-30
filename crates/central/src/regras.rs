@@ -12,7 +12,7 @@ const ARQUIVOS: [&str; 5] = [
 ];
 const NOMES: &str = include_str!("../../../regras/nomes.toml");
 
-#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum Valor {
     SimNao(bool),
@@ -35,7 +35,7 @@ pub enum Nivel { Atencao, Problema }
 #[serde(rename_all = "snake_case")]
 pub enum Quando { Hoje, SemGastar, Comprar }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confianca { Confirmado, Provavel, SemCausaClara }
 
@@ -353,7 +353,7 @@ impl Regras {
                 });
             }
         }
-        v.sort_by_key(|p| (std::cmp::Reverse(p.nivel), p.quando));
+        v.sort_by_key(|p| (std::cmp::Reverse(p.nivel), p.quando, p.confianca));
         v
     }
 

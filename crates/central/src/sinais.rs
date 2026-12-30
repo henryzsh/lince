@@ -218,6 +218,21 @@ pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo
     saida
 }
 
+/// Uma coluna por hora em 7 dias de calendário, até hoje.
+pub fn faixa(h: &Historico, agora: i64, fuso: i64) -> Vec<[Option<u8>; 3]> {
+    let comeco = (agora + fuso).div_euclid(86400) * 86400 - (DIAS - 1) * 86400 - fuso;
+    let mut soma = vec![[(0u32, 0u32); 3]; DIAS as usize * 24];
+    for u in &h.usos {
+        let Some(hora) = usize::try_from((u.t - comeco).div_euclid(3600)).ok().and_then(|i| soma.get_mut(i)) else { continue };
+        for (s, v) in hora.iter_mut().zip([u.mem, u.disco, u.cpu]) {
+            if let Some(v) = v {
+                *s = (s.0 + u32::from(v), s.1 + 1);
+            }
+        }
+    }
+    soma.into_iter().map(|hora| hora.map(|(s, n)| (n > 0).then(|| (s / n) as u8))).collect()
+}
+
 fn lista(programas: &[String], nomes: &Nomes) -> String {
     programas.iter().take(3).map(|p| nomes.programa(p)).collect::<Vec<_>>().join(", ")
 }
@@ -382,6 +397,14 @@ assert_eq!(ids(&problemas(h())), ["queda-energia"]);
         let v = problemas(Historico { saude: Some(s), ..Default::default() });
         let r: Vec<_> = v.iter().map(|p| (p.regra.as_str(), p.alvo.as_str())).collect();
         assert_eq!(r, [("disco-com-defeito", "B"), ("pouco-espaco", "C"), ("disco-gasto", "A")]);
+    }
+
+    #[test]
+    fn faixa_segue_o_fuso_e_deixa_vazio_o_que_nao_mediu() {
+        let h = Historico { usos: usos(0..1, 50), ..Default::default() };
+        // 12:00 UTC é 9:00 no Brasil, no sétimo dia.
+        let f = faixa(&h, AGORA, -3 * 3600);
+        assert_eq!((f.len(), f[6 * 24 + 9], f[6 * 24 + 12]), (168, [Some(50), Some(5), Some(10)], [None; 3]));
     }
 
     #[test]

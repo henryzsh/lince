@@ -1,8 +1,9 @@
 //! Lado do técnico: recebe os agentes, controla a aprovação e guarda as medições.
+pub mod exemplo;
 pub mod regras;
 pub mod sinais;
 
-use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Uso, VERSAO};
+use destoa_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, Uso, VERSAO};
 use regras::{Problema, Regras};
 use sinais::{Historico, Ocorrencia};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -33,7 +34,7 @@ CREATE TABLE IF NOT EXISTS registros(pc INTEGER NOT NULL REFERENCES pcs(id) ON D
 CREATE INDEX IF NOT EXISTS registros_pc ON registros(pc, tipo, t);
 ";
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Pc {
     pub id: i64,
     pub nome: String,
@@ -51,6 +52,12 @@ pub struct Diagnostico {
     pub linha_do_tempo: Vec<Ocorrencia>,
     /// Minutos medidos em 7 dias. Com menos de 60 ainda não dá para falar em "% do tempo".
     pub minutos_medidos: usize,
+    /// Sinais do PC, para os números da tela de componentes. O que falta aqui não foi medido.
+    pub sinais: regras::Sinais,
+    pub saude: Option<Saude>,
+    /// Médias de memória, disco e processador por hora, desde a meia-noite de 6 dias atrás.
+    pub faixa: Vec<[Option<u8>; 3]>,
+    pub ultimo: Option<Uso>,
 }
 
 pub struct Central {
@@ -164,11 +171,16 @@ impl Central {
 
     /// `fuso` em segundos: as horas do dia nos textos são as do técnico.
     pub fn diagnosticar(&self, pc: i64, agora: i64, fuso: i64) -> rusqlite::Result<Diagnostico> {
-        let h = self.historico(pc, agora)?;
+        let mut h = self.historico(pc, agora)?;
+        let mut alvos = sinais::resumir(&h, agora, fuso, &self.regras.nomes);
         Ok(Diagnostico {
-            problemas: self.regras.problemas(&sinais::resumir(&h, agora, fuso, &self.regras.nomes)),
+            problemas: self.regras.problemas(&alvos),
             linha_do_tempo: sinais::ocorrencias(&h, &self.regras),
             minutos_medidos: h.usos.len(),
+            sinais: alvos.swap_remove(0).2, // o primeiro alvo é sempre o PC
+            faixa: sinais::faixa(&h, agora, fuso),
+            ultimo: h.usos.pop(),
+            saude: h.saude,
         })
     }
 
