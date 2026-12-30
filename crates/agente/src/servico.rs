@@ -1,0 +1,154 @@
+//! Instalação e execução como serviço do Windows.
+use crate::ciclo::Agente;
+use std::{error::Error, ffi::OsString, fs, path::PathBuf, process::Command, sync::mpsc, thread::sleep, time::Duration};
+use windows_service::{
+    define_windows_service,
+    service::*,
+    service_control_handler::{self, ServiceControlHandlerResult},
+    service_dispatcher,
+    service_manager::{ServiceManager, ServiceManagerAccess},
+};
+
+const NOME: &str = "DestoaAgente";
+type Res<T> = Result<T, Box<dyn Error>>;
+
+/// Em Arquivos de Programas, onde só administrador escreve.
+fn pasta() -> PathBuf {
+    PathBuf::from(std::env::var_os("ProgramFiles").unwrap_or_else(|| r"C:\Program Files".into())).join("Destoa")
+}
+
+pub fn instalar() -> Res<()> {
+    let gerente = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)
+        .map_err(|e| format!("abra o terminal como administrador ({e})"))?;
+    // Reinstalar por cima atualiza o executável e mantém as medições.
+    parar_e_apagar(&gerente)?;
+    let (dir, exe) = (pasta(), pasta().join("destoa-agente.exe"));
+    let dados = dir.join("dados");
+    fs::create_dir_all(&dados)?;
+    let atual = std::env::current_exe()?;
+    if atual != exe {
+        insistir(|| fs::copy(&atual, &exe))?;
+    }
+    // Só o sistema e administradores leem as medições. SIDs porque os nomes mudam com o idioma.
+    let ok = Command::new("icacls").arg(&dados).args(["/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/Q"]).output()?;
+    if !ok.status.success() {
+        return Err(format!("não consegui proteger a pasta de dados: {}", String::from_utf8_lossy(&ok.stderr)).into());
+    }
+    let s = gerente.create_service(&ServiceInfo {
+        name: NOME.into(),
+        display_name: "Destoa (agente)".into(),
+        service_type: ServiceType::OWN_PROCESS,
+        start_type: ServiceStartType::AutoStart,
+        error_control: ServiceErrorControl::Normal,
+        executable_path: exe,
+        launch_arguments: vec!["servico".into()],
+        dependencies: vec![],
+        account_name: None, // conta do sistema: sem ela o Windows não informa desgaste e temperatura do disco
+        account_password: None,
+    }, ServiceAccess::CHANGE_CONFIG | ServiceAccess::START)?;
+    s.set_description("Mede a saúde deste PC e registra travamentos. Não coleta arquivos, sites nem a tela.")?;
+    s.set_delayed_auto_start(true)?;
+    s.update_failure_actions(ServiceFailureActions {
+        reset_period: ServiceFailureResetPeriod::After(Duration::from_secs(86400)),
+        reboot_msg: None,
+        command: None,
+        actions: Some(vec![ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(60) }; 3]),
+    })?;
+    s.start::<&str>(&[])?;
+    println!("Agente instalado e rodando. Para remover: destoa-agente remover");
+    Ok(())
+}
+
+pub fn remover() -> Res<()> {
+    let dir = pasta();
+    if std::env::current_exe()?.starts_with(&dir) {
+        return Err("rode o remover a partir do executável que você baixou, fora da pasta de instalação".into());
+    }
+    let gerente = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT)?;
+    parar_e_apagar(&gerente).map_err(|e| format!("abra o terminal como administrador ({e})"))?;
+    if dir.exists() {
+        insistir(|| fs::remove_dir_all(&dir))?;
+    }
+    println!("Agente, serviço e medições removidos.");
+    Ok(())
+}
+
+/// O processo ainda segura o executável por um instante depois que o serviço diz que parou.
+fn insistir<T>(mut f: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T> {
+    for _ in 0..50 {
+        match f() {
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32)) => sleep(Duration::from_millis(200)),
+            r => return r,
+        }
+    }
+    f()
+}
+
+fn parar_e_apagar(g: &ServiceManager) -> Res<()> {
+    const NAO_EXISTE: i32 = 1060;
+    let s = match g.open_service(NOME, ServiceAccess::QUERY_STATUS | ServiceAccess::STOP | ServiceAccess::DELETE) {
+        Ok(s) => s,
+        Err(windows_service::Error::Winapi(e)) if e.raw_os_error() == Some(NAO_EXISTE) => return Ok(()),
+        Err(e) => return Err(e.into()),
+    };
+    if s.query_status()?.current_state != ServiceState::Stopped {
+        s.stop()?;
+        for i in 0.. {
+            if s.query_status()?.current_state == ServiceState::Stopped {
+                break;
+            }
+            if i == 100 {
+                return Err("o serviço não parou em 20 segundos".into());
+            }
+            sleep(Duration::from_millis(200));
+        }
+    }
+    s.delete()?;
+    drop(s);
+    // O Windows só some com o serviço depois que todos soltam: espera para poder criar de novo.
+    for _ in 0..50 {
+        if g.open_service(NOME, ServiceAccess::QUERY_STATUS).is_err() {
+            break;
+        }
+        sleep(Duration::from_millis(100));
+    }
+    Ok(())
+}
+
+define_windows_service!(entrada, principal);
+
+pub fn rodar() -> Res<()> {
+    Ok(service_dispatcher::start(NOME, entrada)?)
+}
+
+fn principal(_: Vec<OsString>) {
+    if let Err(e) = servir() {
+        // Sem console num serviço: deixa o motivo num arquivo.
+        let _ = fs::write(pasta().join("dados").join("erro.txt"), e.to_string());
+    }
+}
+
+fn servir() -> Res<()> {
+    let (avisa, parar) = mpsc::channel();
+    let controle = service_control_handler::register(NOME, move |c| match c {
+        ServiceControl::Stop | ServiceControl::Shutdown => {
+            let _ = avisa.send(());
+            ServiceControlHandlerResult::NoError
+        }
+        ServiceControl::Interrogate => ServiceControlHandlerResult::NoError,
+        _ => ServiceControlHandlerResult::NotImplemented,
+    })?;
+    let estado = |atual, codigo| ServiceStatus {
+        service_type: ServiceType::OWN_PROCESS,
+        current_state: atual,
+        controls_accepted: if atual == ServiceState::Running { ServiceControlAccept::STOP | ServiceControlAccept::SHUTDOWN } else { ServiceControlAccept::empty() },
+        exit_code: ServiceExitCode::Win32(codigo),
+        checkpoint: 0,
+        wait_hint: Duration::from_secs(10),
+        process_id: None,
+    };
+    controle.set_service_status(estado(ServiceState::Running, 0))?;
+    let r = Agente::novo(&pasta().join("dados")).map(|mut a| a.rodar(parar, Duration::from_secs(60)));
+    controle.set_service_status(estado(ServiceState::Stopped, r.is_err() as u32))?;
+    Ok(r?)
+}
