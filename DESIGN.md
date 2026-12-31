@@ -54,6 +54,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: o lince padrão é o de "Seu PC pede atenção" (olhos meio abertos). No topo, em Sobre e nas perguntas é ele, sem bolinha e sem mudar; só o do recado muda com o problema. Pedido do dono.
 - 2026-12-31: Sobre mostra site e GitHub em dois cartões com três atalhos cada, como o Argus, pedido do dono.
 - 2026-12-31: com tudo certo, o recado não aparece em Processos; o rodapé já diz que o PC está bem. Pedido do dono.
+- 2026-12-31: em Todos os PCs, cada cartão abre a lista dele, e o clique em um PC abre uma tela só daquele PC (uso, falhas, peças e conserto), pedido do dono. Só com o que o agente já envia (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?
