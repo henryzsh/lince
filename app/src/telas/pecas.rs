@@ -5,35 +5,45 @@ use gpui_kit::{component::{chart::AreaChart, h_flex, v_flex, Icon}, prelude::Flu
 #[derive(Clone, Copy)]
 pub struct Cores {
     pub fundo: Hsla, pub papel: Hsla, pub tinta: Hsla, pub suave: Hsla, pub linha: Hsla, pub calmo: Hsla,
-    pub ruim: Hsla, pub medio: Hsla, pub medio_texto: Hsla, pub bom: Hsla,
-    // Uma cor por recurso. Vermelho e amarelo ficam só para problema.
-    pub mem: Hsla, pub disco: Hsla, pub cpu: Hsla, pub rede: Hsla,
+    /// Verde dos olhos do lince: o que está escolhido ou certo, e o botão principal.
+    pub acento: Hsla,
+    pub ruim: Hsla,
+    /// Só no fundo de quem mais usa.
+    pub calor: Hsla,
+    // Uma cor por recurso. O vermelho fica só para problema.
+    pub mem: Hsla, pub disco: Hsla, pub cpu: Hsla, pub rede: Hsla, pub gpu: Hsla,
 }
 
-pub fn cores(escuro: bool) -> Cores {
-    let c = |claro: u32, noite: u32| Hsla::from(rgb(if escuro { noite } else { claro }));
+/// Só claro por enquanto, pedido do dono.
+pub fn cores() -> Cores {
+    let c = |x: u32| Hsla::from(rgb(x));
     Cores {
-        fundo: c(0xe8eef0, 0x0e1a1e), papel: c(0xffffff, 0x17272d), tinta: c(0x143039, 0xe3ecee), suave: c(0x4a626b, 0x9fb4bb),
-        linha: c(0xc5d2d6, 0x2d434b), calmo: c(0xc9d8db, 0x2f4750), ruim: c(0xb3261e, 0xff8478), medio: c(0xe0a63a, 0xd99b2b),
-        medio_texto: c(0x7d4f00, 0xf0be62), bom: c(0x1c7464, 0x4fb8a3), mem: c(0x6b54c6, 0xa594f5), disco: c(0x0f7c9c, 0x4fc0e0),
-        cpu: c(0x2f62c4, 0x7ea6ff), rede: c(0xa03f93, 0xd58fd0),
+        fundo: c(0xf3f3f3), papel: c(0xfbfbfb), tinta: c(0x1b1b1b), suave: c(0x5e5e64), linha: c(0xe2e2e5), calmo: c(0xe9e9ec), acento: c(0x47760f), ruim: c(0xb3261e), calor: c(0xf3b65c),
+        mem: c(0x6b54d6), disco: c(0xb07100), cpu: c(0x2a6fca), rede: c(0x0c8783), gpu: c(0xcf3268),
     }
 }
 
 impl Cores {
     pub fn de(&self, s: Situacao) -> Hsla {
-        match s { Situacao::Problema => self.ruim, Situacao::Atencao => self.medio_texto, Situacao::Juntando => self.suave, Situacao::Bom => self.bom }
+        match s { Situacao::Problema | Situacao::Atencao => self.ruim, Situacao::Juntando => self.suave, Situacao::Bom => self.acento }
     }
 }
 
-/// Forma além da cor: quem não distingue vermelho de verde também entende.
+/// A bolinha: vermelha, verde ou vazada. Sempre com o texto do estado ao lado.
 pub fn sinal(c: &Cores, s: Situacao) -> Div {
-    let forma = match s { Situacao::Problema => "◆", Situacao::Atencao => "■", Situacao::Juntando => "○", Situacao::Bom => "●" };
-    div().w(px(16.)).flex_shrink_0().text_size(px(11.)).text_color(c.de(s)).child(forma)
+    let bola = div().size(px(10.)).rounded_full();
+    div().w(px(18.)).flex_shrink_0().child(if s == Situacao::Juntando { bola.border_2().border_color(c.suave) } else { bola.bg(c.de(s)) })
+}
+
+/// Sem bolinha é o lince padrão, igual em todo lugar. No recado, os olhos mudam com o estado, e a bolinha conta os problemas.
+pub fn lince(c: &Cores, s: Situacao, quantos: usize, lado: f32) -> Div {
+    div().relative().flex_shrink_0().size(px(lado)).child(img(if s == Situacao::Problema { "lince-problema.svg" } else { "lince-atencao.svg" }).size(px(lado)))
+        .when(quantos > 0, |d| d.child(h_flex().absolute().top(px(-3.)).right(px(-7.)).min_w(px(22.)).h(px(22.)).px(px(5.)).justify_center().items_center().rounded_full().border_2().border_color(c.papel)
+            .bg(c.ruim).text_color(rgb(0xffffff)).text_size(px(12.)).line_height(px(16.)).font_weight(FontWeight::SEMIBOLD).child(quantos.to_string())))
 }
 
 pub fn titulo(texto: impl Into<SharedString>, tamanho: f32) -> Div {
-    div().font_family("Bahnschrift").font_weight(FontWeight::SEMIBOLD).text_size(px(tamanho)).line_height(relative(1.25)).child(texto.into())
+    div().text_size(px(tamanho)).line_height(relative(1.25)).child(texto.into())
 }
 pub fn calmo(c: &Cores, texto: impl Into<SharedString>) -> Div {
     div().text_size(px(13.)).text_color(c.suave).child(texto.into())
@@ -42,14 +52,21 @@ pub fn cartao(c: &Cores) -> Div {
     v_flex().rounded(px(8.)).bg(c.papel).border_1().border_color(c.linha).overflow_hidden()
 }
 pub fn pilula(c: &Cores, texto: impl Into<SharedString>) -> Div {
-    div().px(px(8.)).rounded(px(10.)).bg(c.calmo).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(texto.into())
+    div().flex_shrink_0().px(px(8.)).rounded(px(9.)).bg(c.calmo).text_size(px(12.)).line_height(px(18.)).child(texto.into())
 }
-/// Uma aba, na barra de título ou dentro de uma tela.
-pub fn aba(c: &Cores, nome: &'static str, atual: bool) -> Stateful<Div> {
+/// Um link do cabeçalho, com um traço verde curto embaixo do atual.
+pub fn elo(c: &Cores, nome: &'static str, atual: bool) -> Stateful<Div> {
     let c = *c;
-    h_flex().id(nome).role(Role::Tab).aria_label(nome).aria_selected(atual).tab_index(0).h(px(30.)).px(px(10.)).gap(px(6.)).items_center().rounded(px(6.)).text_size(px(13.))
-        .text_color(if atual { c.tinta } else { c.suave }).when(atual, |d| d.bg(c.calmo).font_weight(FontWeight::SEMIBOLD)).when(!atual, |d| d.hover(|s| s.bg(c.calmo.opacity(0.5))))
-        .focus_visible(|s| s.border_1().border_color(c.tinta)).child(nome)
+    h_flex().id(nome).role(Role::Tab).aria_label(nome).aria_selected(atual).tab_index(0).relative().h_full().px(px(12.)).gap(px(6.)).items_center().cursor_pointer()
+        .text_color(if atual { c.tinta } else { c.suave }).hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.border_1().border_color(c.acento))
+        .child(nome).when(atual, |d| d.child(h_flex().absolute().left_0().right_0().bottom(px(5.)).justify_center().child(div().w(px(20.)).h(px(3.)).rounded(px(2.)).bg(c.acento))))
+}
+/// Um botão do app. `forte` é o verde, só no que mais ajuda.
+pub fn botao(c: &Cores, id: impl Into<ElementId>, texto: impl Into<SharedString>, forte: bool) -> Stateful<Div> {
+    let (c, texto) = (*c, texto.into());
+    let d = h_flex().id(id).role(Role::Button).aria_label(texto.clone()).tab_index(0).flex_shrink_0().h(px(32.)).px(px(14.)).gap(px(6.)).items_center().justify_center().rounded(px(6.)).border_1().cursor_pointer().text_size(px(14.));
+    if forte { d.bg(c.acento).border_color(c.acento).text_color(rgb(0xffffff)).hover(|s| s.bg(c.acento.opacity(0.88))).focus_visible(|s| s.border_color(c.tinta)) }
+    else { d.bg(c.papel).border_color(c.linha).hover(|s| s.bg(c.calmo)).focus_visible(|s| s.border_color(c.acento)) }.child(texto)
 }
 pub fn icone(nome: &str) -> Icon {
     Icon::empty().path(format!("icons/{nome}.svg"))
@@ -122,6 +139,18 @@ pub fn tamanho(mb: u32) -> String {
     if mb >= 1024 { format!("{:.1} GB", mb as f32 / 1024.).replace('.', ",") } else { format!("{mb} MB") }
 }
 
+/// Memória com uma casa: "3,5".
+pub fn virgula(x: f64) -> String {
+    format!("{x:.1}").replace('.', ",")
+}
+/// Em MB por segundo. Abaixo de 5 KB/s é barulho.
+pub fn taxa(x: f64) -> String {
+    if x >= 1. { format!("{} MB/s", virgula(x)) } else if x >= 0.005 { format!("{:.0} KB/s", x * 1024.) } else { "0".into() }
+}
+pub fn hora(t: i64, agora: i64, fuso: i64) -> String {
+    if (t + fuso).div_euclid(86400) == (agora + fuso).div_euclid(86400) { format!("hoje, {}", &data(t, fuso)[6..]) } else { data(t, fuso) }
+}
+
 pub fn media(v: impl IntoIterator<Item = u8>) -> Option<u32> {
     let (soma, quantos) = v.into_iter().fold((0u32, 0u32), |a, x| (a.0 + x as u32, a.1 + 1));
     (quantos > 0).then(|| (soma + quantos / 2) / quantos)
@@ -129,7 +158,7 @@ pub fn media(v: impl IntoIterator<Item = u8>) -> Option<u32> {
 
 /// Uso em uma palavra, para quem não é da área.
 pub fn em_palavras(uso: Option<u32>) -> &'static str {
-    match uso { None => "Não medido", Some(91..) => "No limite", Some(70..) => "Alto", Some(_) => "Tranquilo" }
+    match uso { None => "Não medido", Some(91..) => "No limite", Some(70..) => "Alto", Some(_) => "Normal" }
 }
 
 /// Para a busca: "Memória" e "memoria" são a mesma coisa.
@@ -142,14 +171,16 @@ pub fn sem_acento(s: &str) -> String {
 #[cfg(test)]
 mod testes {
     // Sem `*`: o GPUI também tem um `test`.
-    use super::{data, dia_curto, em_palavras, ha, media, n, sem_acento, tamanho};
+    use super::{data, dia_curto, em_palavras, ha, hora, media, n, sem_acento, tamanho, taxa};
 
     #[test]
     fn textos_de_tempo_e_numero() {
         assert_eq!([ha(0), ha(89), ha(120), ha(7200), ha(3 * 86400)], ["agora", "agora", "há 2 min", "há 2 h", "há 3 dias"]);
         assert_eq!((data(0, -3 * 3600), dia_curto(0, 0)), ("31/12 21:00".into(), "qui 01".into()));
         assert_eq!((media([]), media([1, 2]), n(1, "PC", "PCs"), n(0, "PC", "PCs")), (None, Some(2), "1 PC".into(), "0 PCs".into()));
-        assert_eq!([None, Some(0), Some(69), Some(70), Some(90), Some(91)].map(em_palavras), ["Não medido", "Tranquilo", "Tranquilo", "Alto", "Alto", "No limite"]);
+        assert_eq!([None, Some(0), Some(69), Some(70), Some(90), Some(91)].map(em_palavras), ["Não medido", "Normal", "Normal", "Alto", "Alto", "No limite"]);
         assert_eq!((tamanho(512), tamanho(1536), sem_acento("Memória CHEIA")), ("512 MB".into(), "1,5 GB".into(), "memoria cheia".into()));
+        assert_eq!([taxa(0.001), taxa(0.5), taxa(2.34)], ["0", "512 KB/s", "2,3 MB/s"]);
+        assert_eq!((hora(3600, 7200, 0), hora(-60, 7200, 0)), ("hoje, 01:00".into(), "31/12 23:59".into()));
     }
 }

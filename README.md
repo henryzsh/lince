@@ -4,20 +4,21 @@
 
 Monitor de PCs Windows para quem cuida da TI. Mostra a saúde de cada máquina, explica por que ela trava e avisa quando aparece um problema.
 
-![Lista de PCs agrupada por gravidade, com medidores no topo e o plano de ação ao lado](docs/imagens/inicio.png)
+![Tela do próprio PC: o lince avisa que o Word trava muito e, embaixo, os programas abertos com o que cada um usa](docs/imagens/este-pc.png)
 
-![PC escolhido no tema claro, com a causa em linguagem simples e os detalhes técnicos abertos](docs/imagens/pc-claro.png)
+![Lista de PCs do técnico agrupada por gravidade, com medidores no topo e o plano de ação ao lado](docs/imagens/inicio.png)
 
-![Resumo de Este PC, em palavras simples: como o PC está, o que fazer e o uso de agora](docs/imagens/este-pc.png)
+![PC escolhido na lista, com a causa em linguagem simples e o que fazer](docs/imagens/pc.png)
 
 As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
 
 ## O que ele faz
-- **Cada um vê o que é seu.** Quem usa o PC abre o Lince e vê só a própria máquina, ao vivo. O técnico vê todas.
+- **Cada um vê o que é seu.** Quem usa o PC abre o Lince e vê só a própria máquina, ao vivo, com os programas abertos e o que cada um usa. O técnico vê todas.
 - **Explica em duas camadas.** O problema e o que fazer, em português simples. A causa, os números e os passos do conserto ficam em "Detalhes técnicos".
+- **Ajuda a resolver.** Cada problema conhecido traz os passos do conserto. Antes de fechar um programa, o Lince pergunta, e ele nunca oferece fechar o Windows nem o antivírus da Microsoft.
 - **Diz o que não sabe.** Cada causa vem marcada como confirmada, provável ou sem causa clara. O que não foi medido aparece como "não medido".
 - **Avisa pelo Windows.** Disco com defeito, tela azul, pouco espaço, programa que trava sempre, memória no limite. O mesmo problema não repete por 7 dias.
-- **Pesa pouco.** Nos testes, o agente usou cerca de 2 MB de memória própria, e a janela, cerca de 45 MB. O agente mede uma vez por minuto.
+- **Pesa pouco.** Nos testes, o agente usou cerca de 2 MB de memória própria. Ele mede uma vez por minuto.
 - **Fica na sua rede.** Não há nuvem, conta nem telemetria.
 
 ## Como funciona
@@ -43,6 +44,8 @@ Funciona em Windows 11 de 64 bits. No Windows 10 deve funcionar, mas ainda não 
 
 ## Privacidade
 **Coleta:** uso de memória, disco e processador; nomes dos programas que mais consomem, que travam e que abrem com o Windows; saúde das peças; falhas registradas pelo Windows; nome do PC.
+
+**Fica só no PC:** a lista completa de programas abertos. Ela é lida com a janela do Lince aberta e nunca é enviada.
 
 **Não coleta:** sites, títulos de janelas, arquivos, teclas nem a tela.
 

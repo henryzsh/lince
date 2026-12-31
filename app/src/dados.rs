@@ -1,7 +1,7 @@
 //! O que as telas mostram: a leitura dos PCs da rede e a deste PC.
-use crate::windows_api::bytes_rede;
+use crate::{leitura::{self, Leitor}, processos::{juntar, Consumo, Grupo, Item, Parte}, windows_api::rede};
 use lince_agente::{eventos, saude, sistema::{self, agora}};
-use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::Historico, Central, Diagnostico, Pc, Programa, Uso};
+use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::Historico, Central, Diagnostico, Pc, Uso};
 use std::{io, path::Path, sync::{mpsc, Arc}, thread, time::{Duration, Instant}};
 
 /// Minutos medidos para falar em "% do tempo", igual a sinais.rs.
@@ -109,17 +109,23 @@ pub fn detalhe(c: &Central, id: i64) -> Res<Option<Detalhe>> {
     Ok(Some(Detalhe { parado: parado(t, &pc), pc, d }))
 }
 
-pub enum Local {
-    Medida { uso: Uso, rede: f64, programas: Option<Vec<Programa>> },
-    Diagnostico(Box<Diagnostico>),
+/// O que a tela diz desta máquina além do diagnóstico. Vazio é "não informado".
+#[derive(Default)]
+pub struct Maquina {
+    pub nome: String,
+    pub processador: Option<String>,
+    pub video: Option<String>,
+    pub rede: Option<String>,
+    pub nucleos: usize,
+    pub mem_mb: u32,
+    /// Quando ligou, em segundos desde 1970.
+    pub desde: i64,
 }
 
-/// Word, não WINWORD.EXE.
-fn com_nome(regras: Option<&Regras>, mut lista: Vec<Programa>) -> Vec<Programa> {
-    if let Some(r) = regras {
-        for p in &mut lista { p.nome = r.nomes.programa(&p.nome).to_string(); }
-    }
-    lista
+pub enum Local {
+    Maquina(Maquina),
+    Medida { uso: Uso, rede: f64, gpu: Option<f64>, itens: Option<Vec<Item>> },
+    Diagnostico(Box<Diagnostico>),
 }
 
 /// Mede este PC a cada segundo, até a janela fechar (quem recebe some e o envio falha).
@@ -140,16 +146,21 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
         }
     });
     thread::spawn(move || {
-        let mut m = sistema::Medidor::novo();
-        let regras = Regras::embutidas().ok();
-        let (mut antes, mut quando) = (bytes_rede(), Instant::now());
-        for volta in 0u32.. {
+        let (mut antes, placa) = rede();
+        let _ = envia.send(Local::Maquina(Maquina {
+            nome: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Este PC".into()), processador: leitura::processador(), video: leitura::video(), rede: placa,
+            nucleos: thread::available_parallelism().map_or(0, |n| n.get()), mem_mb: sistema::memoria().map_or(0, |m| m.1), desde: agora() - leitura::ligado_ha_s(),
+        }));
+        let (mut m, mut leitor, regras) = (sistema::Medidor::novo(), Leitor::novo(), Regras::embutidas().ok());
+        let mut quando = Instant::now();
+        loop {
             thread::sleep(Duration::from_secs(1));
-            let bytes = bytes_rede();
-            let rede = bytes.saturating_sub(antes) as f64 / quando.elapsed().as_secs_f64() / 1e6;
+            let bytes = rede().0;
+            let por_s = bytes.saturating_sub(antes) as f64 / quando.elapsed().as_secs_f64() / 1048576.;
             (antes, quando) = (bytes, Instant::now());
-            let programas = (volta % 2 == 0).then(|| com_nome(regras.as_ref(), m.programas()));
-            if envia.send(Local::Medida { uso: m.uso(), rede, programas }).is_err() {
+            let (processos, gpu) = leitor.ler();
+            let itens = regras.as_ref().map(|r| juntar(processos, &r.nomes));
+            if envia.send(Local::Medida { uso: m.uso(), rede: por_s, gpu, itens }).is_err() {
                 return;
             }
         }
@@ -159,16 +170,15 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
 
 /// Este PC no modo de exemplo: nada da máquina de quem tira a foto aparece.
 fn inventar(envia: mpsc::Sender<Local>, c: Option<Arc<Central>>) {
+    let _ = envia.send(Local::Maquina(Maquina { nome: "RH".into(), processador: Some("Intel Core i5-1235U".into()), video: Some("Intel Iris Xe".into()), rede: Some("Wi-Fi Intel AX201".into()), nucleos: 8, mem_mb: 7987, desde: agora() - 5 * 3600 }));
     if let Some(d) = c.and_then(|c| { let id = c.pcs().ok()?.into_iter().find(|p| p.nome == "RH")?.id; c.diagnosticar(id, agora(), fuso()).ok() }) {
         let _ = envia.send(Local::Diagnostico(Box::new(d)));
     }
-    let programas = [("chrome.exe", 1900, 6), ("WINWORD.EXE", 780, 3), ("OUTLOOK.EXE", 610, 1), ("ms-teams.exe", 540, 2), ("explorer.exe", 210, 0), ("sistema-rh.exe", 180, 4)]
-        .map(|(n, mem_mb, cpu)| Programa { nome: n.into(), mem_mb, cpu: Some(cpu) }).to_vec();
-    let programas = com_nome(Regras::embutidas().ok().as_ref(), programas);
     for i in 0u32.. {
-        let onda = |centro: f64, altura: f64, passo: f64| (centro + altura * (i as f64 * passo).sin() + altura * 0.5 * (i as f64 * passo * 2.7).cos()) as u8;
-        let uso = Uso { t: agora(), mem: Some(onda(71., 2., 0.1)), cpu: Some(onda(24., 11., 0.4)), disco: Some(onda(14., 9., 0.55)) };
-        if envia.send(Local::Medida { uso, rede: onda(6., 4., 0.35) as f64 / 4., programas: (i == 0).then(|| programas.clone()) }).is_err() {
+        let onda = |centro: f64, altura: f64, passo: f64| centro + altura * (i as f64 * passo).sin() + altura * 0.5 * (i as f64 * passo * 2.7).cos();
+        let p = |v: f64| Some(v as u8);
+        let uso = Uso { t: agora(), mem: p(onda(62., 1., 0.1)), cpu: p(onda(22., 6., 0.4)), disco: p(onda(14., 4., 0.55)) };
+        if envia.send(Local::Medida { uso, rede: onda(1.5, 0.7, 0.35).max(0.), gpu: Some(onda(12., 4., 0.47)), itens: (i < 60).then(|| itens_de_exemplo(1. + 0.12 * ((59. - i as f64) * 0.5).sin())) }).is_err() {
             return;
         }
         // Enche a curva de uma vez: a foto não espera um minuto.
@@ -176,17 +186,39 @@ fn inventar(envia: mpsc::Sender<Local>, c: Option<Arc<Central>>) {
     }
 }
 
+/// `onda` faz o uso variar um pouco, para as curvas de cada programa. Em 1, são os números da lista.
+fn itens_de_exemplo(onda: f64) -> Vec<Item> {
+    use Grupo::*;
+    // Nome, arquivo, editora, grupo, processos, memória, CPU, leitura, gravação e GPU.
+    [
+        ("Chrome", "chrome.exe", "Google LLC", Aplicativos, 14, 1240., 6., 0.3, 0.1, 5.), ("Word", "WINWORD.EXE", "Microsoft Corporation", Aplicativos, 1, 780., 3., 0., 0.1, 1.),
+        ("Outlook", "OUTLOOK.EXE", "Microsoft Corporation", Aplicativos, 1, 610., 1., 0., 0., 0.), ("Teams", "ms-teams.exe", "Microsoft Corporation", Aplicativos, 5, 540., 2., 0., 0., 2.),
+        ("Sistema do RH", "sistema-rh.exe", "", Aplicativos, 1, 180., 2., 0.2, 0.1, 0.), ("OneDrive", "OneDrive.exe", "Microsoft Corporation", SegundoPlano, 1, 160., 0., 0.1, 1.1, 0.),
+        ("Antivírus do Windows", "MsMpEng.exe", "Microsoft Corporation", SegundoPlano, 1, 230., 1., 0.7, 0.1, 0.), ("Lince", "lince.exe", "Lince", SegundoPlano, 2, 48., 0., 0., 0., 0.),
+        ("Programa da impressora", "impressora.exe", "", SegundoPlano, 1, 22., 0., 0., 0., 0.), ("Explorador de Arquivos", "explorer.exe", "Microsoft Corporation", Windows, 1, 210., 0., 0., 0., 0.),
+        ("Serviços do Windows", "svchost.exe", "Microsoft Corporation", Windows, 62, 420., 1., 0.1, 0., 0.), ("Janelas do Windows", "dwm.exe", "Microsoft Corporation", Windows, 1, 74., 1., 0., 0., 4.),
+        ("Fila de impressão", "spoolsv.exe", "Microsoft Corporation", Windows, 1, 9., 0., 0., 0., 0.), ("System", "System", "", Windows, 1, 1., 1., 0., 0.1, 0.),
+    ].into_iter().enumerate().map(|(i, (nome, exe, editora, grupo, quantos, mem_mb, cpu, leitura, gravacao, gpu))| {
+        let (cpu, mem_mb) = (cpu * onda, mem_mb * (0.9 + 0.1 * onda));
+        let uso = Consumo { cpu, mem_mb, leitura, gravacao, gpu: Some(gpu), threads: quantos * 8 + (mem_mb / 12.) as u32 + 3, identificadores: quantos * 190 + (mem_mb * 2.3) as u32 + 90 };
+        let fatia = |nome, quantos, f: f64| Parte { nome, quantos, uso: Consumo { cpu: cpu * f, mem_mb: mem_mb * f, leitura: leitura * f, gravacao: gravacao * f, gpu: Some(gpu * f), ..uso } };
+        let partes = match nome {
+            "Chrome" => vec![fatia("Abas abertas", 9, 0.58), fatia("Janela principal", 1, 0.18), fatia("Vídeo", 1, 0.14), fatia("Extensões", 2, 0.07), fatia("Rede", 1, 0.03)],
+            "Teams" => vec![fatia("Janela principal", 1, 0.5), fatia("Telas", 2, 0.3), fatia("Vídeo", 1, 0.15), fatia("Outros", 1, 0.05)],
+            _ => vec![],
+        };
+        // Pids altos e nascimento de poucas horas: nenhum é um processo de verdade.
+        let nasceu = ((agora() - 4 * 3600 - 60 * i as i64 + 11_644_473_600) as u64) * 10_000_000;
+        Item {
+            chave: exe.to_lowercase(), nome: nome.into(), nome_nas_falhas: nome.into(), exe: exe.into(), editora: (!editora.is_empty()).then(|| editora.into()), icone: None, grupo,
+            ids: (0..quantos).map(|k| (1200 + 1000 * i as u32 + 4 * k, nasceu)).collect(), partes, uso,
+        }
+    }).collect()
+}
+
 #[cfg(test)]
 mod testes {
     use super::*;
-
-    #[test]
-    fn programa_aparece_com_nome_conhecido() {
-        let r = Regras::embutidas().unwrap();
-        let p = |n: &str| Programa { nome: n.into(), mem_mb: 1, cpu: None };
-        let l = com_nome(Some(&r), vec![p("WINWORD.EXE"), p("coisa-interna.exe")]);
-        assert_eq!((l[0].nome.as_str(), l[1].nome.as_str()), ("Word", "coisa-interna"));
-    }
 
     #[test]
     fn exemplo_vem_do_pior_para_o_melhor() {

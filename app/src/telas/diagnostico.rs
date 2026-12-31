@@ -4,10 +4,10 @@ use crate::dados::{comeco, fuso, situacao, Situacao, MINIMO};
 use gpui_kit::{component::{button::Button, h_flex, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 use lince_central::{regras::{Confianca, Nivel, Problema, Sinais, Valor}, sinais::Ocorrencia, Diagnostico, Situacao as Saude};
 
-fn confianca(x: Confianca) -> &'static str {
+pub fn confianca(x: Confianca) -> &'static str {
     match x { Confianca::Confirmado => "Confirmado pelo Windows. ", Confianca::Provavel => "Causa provável. ", Confianca::SemCausaClara => "Sem causa clara. " }
 }
-fn num(s: &Sinais, nome: &str) -> Option<i64> {
+pub fn num(s: &Sinais, nome: &str) -> Option<i64> {
     match s.get(nome) { Some(Valor::Numero(x)) => Some(*x), _ => None }
 }
 fn parte(texto: &'static str) -> Div {
@@ -16,7 +16,7 @@ fn parte(texto: &'static str) -> Div {
 
 impl Tela {
     /// Um trecho que abre e fecha, pelo mouse ou pelo teclado.
-    fn detalhes(&self, chave: String, de: &str, corpo: impl FnOnce() -> Div, cx: &mut Context<Self>) -> Div {
+    pub fn detalhes(&self, chave: String, de: &str, corpo: impl FnOnce() -> Div, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
         let aberto = self.abertos.contains(&chave);
         v_flex()
@@ -115,7 +115,7 @@ impl Tela {
         let falhas: Vec<f32> = d.linha_do_tempo.iter().filter(|f| f.t >= inicio).map(|f| (f.t - inicio) as f32 / 3600.).collect();
         let cheias = faixa.iter().filter(|h| h[0].is_some_and(|v| v > 90)).count();
         let descricao = format!("Uso por hora em 7 dias: memória acima de 90% em {}, {}.", n(cheias as i64, "hora", "horas"), n(falhas.len() as i64, "falha", "falhas"));
-        let tons = [c.calmo, c.medio, c.ruim];
+        let tons = [c.calmo, c.calor, c.ruim];
         let chave = |cor: Hsla, t: &'static str| h_flex().gap_1().items_center().child(div().size(px(9.)).rounded(px(2.)).bg(cor)).child(t);
         let desenho = canvas(|_, _, _| (), move |b, _, window, _| {
             let hora = b.size.width / 168.;

@@ -1,16 +1,18 @@
-//! A janela: barra de título, abas, a tela atual e a barra de estado. Todo texto que vem de um PC é só texto.
+//! A janela: marca, busca, links, a tela atual e o rodapé. Todo texto que vem de um PC é só texto.
 mod diagnostico;
 mod este_pc;
 mod pecas;
+mod solucoes;
 mod tecnico;
 mod todos;
 
-use crate::{dados::{self, Detalhe, Estado, Nucleo}, windows_api::{abre_com_windows, Rota}};
+use crate::{dados::{self, Detalhe, Estado, Nucleo, Situacao}, windows_api::{abre_com_windows, Rota}};
 use gpui_kit::{
-    component::{button::ButtonVariant, h_flex, input::{Input, InputEvent, InputState}, v_flex, Sizable, Theme, ThemeMode, TitleBar, WindowExt as _},
+    component::{button::ButtonVariant, h_flex, input::{Input, InputEvent, InputState}, v_flex, Sizable, tooltip::Tooltip, Theme, ThemeMode, TitleBar, WindowExt as _},
     prelude::FluentBuilder as _, *,
 };
 use lince_central::{Central, TipoDeAviso};
+use este_pc::Parte;
 use pecas::*;
 use std::{collections::HashSet, sync::Arc, time::Duration};
 
@@ -38,19 +40,23 @@ pub struct Tela {
     abre: bool,
     recado: String,
     copiado: bool,
+    /// O que acabou de acontecer, por alguns segundos. O número diz qual frase o relógio apaga.
+    frase: (u64, String),
     foco: FocusHandle,
+    largura: Pixels,
+    /// O texto que está agora na busca vazia.
+    dica: &'static str,
 }
 
 impl Tela {
     pub fn nova(nucleo: Arc<Nucleo>, rota: Rota, window: &mut Window, cx: &mut Context<Self>) -> Self {
-        let busca = cx.new(|cx| InputState::new(window, cx).placeholder("Buscar PC ou problema"));
-        cx.subscribe(&busca, |t: &mut Self, _, e: &InputEvent, cx| if matches!(e, InputEvent::Change) { t.pagina = Pagina::Todos; cx.notify(); }).detach();
-        cx.observe_window_appearance(window, |t, w, cx| t.vestir(w, cx)).detach();
+        let busca = cx.new(|cx| InputState::new(window, cx));
+        cx.subscribe(&busca, |_: &mut Self, _, e: &InputEvent, cx| if matches!(e, InputEvent::Change) { cx.notify(); }).detach();
         let foco = cx.focus_handle();
         foco.focus(window, cx);
         let mut t = Self {
-            cores: cores(true), pagina: if nucleo.central.is_some() { Pagina::Todos } else { Pagina::EstePc }, local: Default::default(), estado: None, escolhido: None, detalhe: None, erro: None,
-            vez: 0, abertos: HashSet::new(), todas_as_falhas: false, busca, avisos: vec![], abre: false, recado: String::new(), copiado: false, foco, nucleo,
+            cores: cores(), pagina: Pagina::EstePc, local: Default::default(), estado: None, escolhido: None, detalhe: None, erro: None,
+            vez: 0, abertos: HashSet::new(), todas_as_falhas: false, busca, avisos: vec![], abre: false, recado: String::new(), copiado: false, frase: (0, String::new()), foco, largura: px(1280.), dica: "", nucleo,
         };
         t.vestir(window, cx);
         t.medir(cx);
@@ -66,22 +72,15 @@ impl Tela {
         t
     }
 
-    /// Claro ou escuro, conforme o Windows, também nos botões e campos prontos.
+    /// As cores do app também nos botões e campos prontos.
     fn vestir(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // `LINCE_TEMA` serve para conferir os dois temas sem mudar o Windows.
-        let escuro = match std::env::var("LINCE_TEMA").as_deref() {
-            Ok("claro") => false,
-            Ok("escuro") => true,
-            _ => matches!(window.appearance(), WindowAppearance::Dark | WindowAppearance::VibrantDark),
-        };
-        let c = cores(escuro);
-        self.cores = c;
-        Theme::change(if escuro { ThemeMode::Dark } else { ThemeMode::Light }, Some(window), cx);
+        let c = self.cores;
+        Theme::change(ThemeMode::Light, Some(window), cx);
         Theme::update(cx, |t| {
             t.font_family = "Segoe UI".into();
-            (t.background, t.foreground, t.border, t.input, t.ring) = (c.papel, c.tinta, c.linha, c.linha, c.tinta);
-            (t.primary, t.primary_hover, t.primary_active, t.primary_foreground) = (c.tinta, c.tinta.opacity(0.88), c.tinta.opacity(0.8), c.fundo);
-            (t.button_primary, t.button_primary_hover, t.button_primary_active, t.button_primary_foreground) = (c.tinta, c.tinta.opacity(0.88), c.tinta.opacity(0.8), c.fundo);
+            (t.background, t.foreground, t.border, t.input, t.ring) = (c.papel, c.tinta, c.linha, c.linha, c.acento);
+            (t.primary, t.primary_hover, t.primary_active, t.primary_foreground) = (c.acento, c.acento.opacity(0.88), c.acento.opacity(0.8), c.papel);
+            (t.button_primary, t.button_primary_hover, t.button_primary_active, t.button_primary_foreground) = (c.acento, c.acento.opacity(0.88), c.acento.opacity(0.8), c.papel);
             (t.muted_foreground, t.danger, t.popover, t.popover_foreground) = (c.suave, c.ruim, c.papel, c.tinta);
             (t.title_bar, t.title_bar_border) = (c.fundo, c.fundo);
         });
@@ -132,6 +131,7 @@ impl Tela {
 
     fn ir(&mut self, p: Pagina, cx: &mut Context<Self>) {
         self.pagina = p;
+        self.frase.1.clear();
         (self.copiado, self.todas_as_falhas) = (false, false);
         self.recado.clear();
         cx.notify();
@@ -176,17 +176,27 @@ impl Tela {
         });
     }
 
+    /// Só as telas com lista têm busca.
+    fn dica_da_busca(&self) -> Option<&'static str> {
+        match self.pagina {
+            Pagina::EstePc if self.local.parte == Parte::Processos => Some("Pesquisar programa"),
+            Pagina::Todos => Some("Buscar PC ou problema"),
+            _ => None,
+        }
+    }
+
     fn tecla(&mut self, e: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
-        if self.nucleo.central.is_none() || window.has_active_dialog(cx) { return; }
+        if window.has_active_dialog(cx) { return; }
         let na_busca = self.busca.read(cx).focus_handle(cx).is_focused(window);
         match e.keystroke.key.as_str() {
             "f" if e.keystroke.modifiers.control => {
-                self.pagina = Pagina::Todos;
+                if self.dica_da_busca().is_none() { self.local.parte = Parte::Processos; self.pagina = Pagina::EstePc; }
                 self.busca.update(cx, |b, cx| { b.focus(window, cx); b.select_all(window, cx); });
                 cx.notify();
             }
             "escape" if na_busca => { self.limpar_busca(window, cx); self.foco.focus(window, cx); }
             "escape" if self.pagina == Pagina::Todos && self.escolhido.is_some() => self.escolher(None, cx),
+            "escape" if self.pagina == Pagina::EstePc => self.soltar(window.viewport_size().width, cx),
             seta @ ("up" | "down") if self.pagina == Pagina::Todos => {
                 let Some(estado) = &self.estado else { return };
                 let ids: Vec<i64> = self.achados(estado, cx).iter().map(|p| p.pc.id).collect();
@@ -202,36 +212,58 @@ impl Tela {
         }
     }
 
-    fn abas(&self, cx: &mut Context<Self>) -> Div {
+    fn links(&self, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
-        let espera = self.estado.as_ref().map_or(0, |e| e.aguardando.len());
-        let abas: &[_] = if self.nucleo.central.is_some() { &[(Pagina::EstePc, "Este PC"), (Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC"), (Pagina::Ajustes, "Ajustes")] } else { &[(Pagina::EstePc, "Este PC")] };
-        h_flex().gap_1().h_full().children(abas.iter().map(|&(p, nome)| {
-            aba(&c, nome, self.pagina == p)
-                // A barra de título arrasta a janela: o clique numa aba não pode começar o arrasto.
-                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                .on_click(cx.listener(move |t, _, _, cx| t.ir(p, cx)))
-                .when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.medio).text_color(rgb(0x143039))))
-        }))
+        let e = &self.local;
+        let base = h_flex().flex_shrink_0().h(px(42.)).px(px(8.)).items_center();
+        if self.pagina != Pagina::EstePc {
+            let espera = self.estado.as_ref().map_or(0, |e| e.aguardando.len());
+            return base.child(h_flex().id("voltar").role(Role::Button).aria_label("Voltar para este PC").tab_index(0).h_full().px(px(10.)).gap(px(4.)).items_center().cursor_pointer().text_color(c.suave).hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.underline())
+                    .child(icone("chevron-left").small()).child("Voltar para este PC").on_click(cx.listener(|t, _, w, cx| { t.limpar_busca(w, cx); t.ir(Pagina::EstePc, cx) })))
+                .children([(Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC"), (Pagina::Ajustes, "Ajustes")].map(|(p, nome)| elo(&c, nome, self.pagina == p)
+                    .on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ir(p, cx) }))
+                    .when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.ruim).text_color(rgb(0xffffff))))));
+        }
+        let ferramenta = |id: &'static str, desenho: &'static str, ajuda: &'static str, ligada: bool| div().id(id).role(Role::Button).aria_label(ajuda).aria_selected(ligada).tab_index(0).size(px(32.)).flex().items_center().justify_center().rounded(px(6.)).border_1().border_color(c.linha).bg(c.papel).cursor_pointer()
+            .text_color(if ligada { c.acento } else { c.tinta }).hover(|s| s.bg(c.calmo)).focus_visible(|s| s.border_color(c.acento)).tooltip(move |w, cx| Tooltip::new(ajuda).build(w, cx)).child(icone(desenho).size(px(18.)));
+        base.children([(Parte::Processos, "Processos"), (Parte::Historico, "Histórico"), (Parte::Componentes, "Componentes")].map(|(p, nome)| elo(&c, nome, e.parte == p).on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ver_parte(p, cx) }))))
+            .child(div().flex_1())
+            .when(e.parte == Parte::Processos, |d| d.child(h_flex().gap(px(8.)).pr(px(8.))
+                .child(ferramenta("sem-windows", "eye-off", "Esconder os processos do Windows", e.sem_windows).on_click(cx.listener(|t, _, _, cx| { t.local.sem_windows = !t.local.sem_windows; cx.notify(); })))
+                .child(ferramenta("painel-lado", "panel-right", "Painel deste PC", e.com_painel(self.largura)).on_click(cx.listener(|t, _, w, cx| t.abrir_painel(w.viewport_size().width, cx))))))
     }
 
-    fn rodape(&self) -> Div {
+    fn rodape(&self, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
-        let base = h_flex().h(px(28.)).flex_shrink_0().px(px(14.)).gap(px(14.)).items_center().border_t_1().border_color(c.linha).text_size(px(12.)).text_color(c.suave).child(concat!("v", env!("CARGO_PKG_VERSION")));
-        let meio = div().flex_1();
-        if self.nucleo.central.is_none() {
-            return base.child(meio).child("Só os dados deste PC. Mede a cada segundo enquanto a janela está aberta.");
-        }
+        let base = h_flex().h(px(32.)).flex_shrink_0().px(px(16.)).gap(px(20.)).items_center().text_size(px(12.)).text_color(c.suave).child(concat!("Beta ", env!("CARGO_PKG_VERSION")));
+        let exemplo = |d: Div| d.when(self.nucleo.exemplo, |d| d.child(div().flex_1()).child("Dados de exemplo"));
+        if self.pagina == Pagina::EstePc { return exemplo(self.rodape_do_pc(base, cx)); }
         let base = match self.estado.as_ref() {
             Some(e) if !e.pcs.is_empty() => base.child(n(e.pcs.len() as i64, "PC", "PCs")).child(format!("Último envio {}", ha(e.agora - e.pcs.iter().map(|p| p.pc.visto).max().unwrap_or(0)))),
             _ => base,
         };
-        let base = base.child(meio.id("aviso").role(Role::Status).truncate().when(self.pagina != Pagina::Ajustes, |d| d.child(self.recado.clone())));
+        let base = base.child(div().flex_1().id("aviso").role(Role::Status).truncate().when(self.pagina != Pagina::Ajustes, |d| d.child(self.recado.clone())));
         match (&self.nucleo.sem_porta, self.nucleo.exemplo) {
             (Some(e), _) => base.child(div().text_color(c.ruim).child(e.clone())),
             (None, true) => base.child("Dados de exemplo, estes PCs não existem"),
-            (None, false) => base.child(h_flex().gap_1().child(div().text_color(c.bom).child("●")).child("Recebendo dos PCs")),
+            (None, false) => base.child(h_flex().items_center().child(sinal(&c, Situacao::Bom)).child("Recebendo dos PCs")),
         }
+    }
+
+    /// A marca à esquerda e a busca no meio da janela. Quem fecha, minimiza e aumenta fica por conta do sistema.
+    fn cabecalho(&self, largura: Pixels, cx: &mut Context<Self>) -> TitleBar {
+        let c = self.cores;
+        // Os três botões da janela ocupam 102 px só à direita: a folga à esquerda devolve a busca ao meio.
+        let lado = || h_flex().flex_1().min_w(px(0.)).items_center();
+        let larga = if largura >= px(1050.) { 380. } else { 320. };
+        TitleBar::new().h(px(52.)).child(h_flex().w_full().h_full().items_center()
+            .child(lado().pl(px(4.)).gap(px(10.)).child(lince(&c, Situacao::Atencao, 0, 32.)).child(titulo("Lince", 16.)))
+            .child(div().w(px(90.)).flex_shrink_0())
+            .child(div().id("busca").w(px(larga)).flex_shrink_0().when(self.dica_da_busca().is_some(), |d| d.on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .child(Input::new(&self.busca).h(px(34.)).aria_label(self.dica_da_busca().unwrap_or_default()).prefix(icone("search").small().text_color(c.suave)).cleanable(true)
+                    .suffix(div().px(px(6.)).rounded(px(4.)).border_1().border_color(c.linha).text_size(px(11.)).text_color(c.suave).child("Ctrl+F")))))
+            .child(lado().justify_end().pr(px(8.)).when(self.nucleo.central.is_some() && self.pagina == Pagina::EstePc, |d| d.child(botao(&c, "todos", "Todos os PCs", false)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()).on_click(cx.listener(|t, _, w, cx| { t.limpar_busca(w, cx); t.ir(Pagina::Todos, cx) }))))))
     }
 }
 
@@ -239,20 +271,18 @@ impl Render for Tela {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = self.cores;
         let largura = window.viewport_size().width;
+        self.largura = largura;
+        if let Some(d) = self.dica_da_busca().filter(|d| *d != self.dica) { self.dica = d; self.busca.update(cx, |b, cx| b.set_placeholder(d, window, cx)); }
         let corpo = match (self.pagina, &self.erro) {
-            (Pagina::EstePc, _) => self.este_pc(cx),
+            (Pagina::EstePc, _) => self.este_pc(largura, cx),
             (_, Some(e)) => v_flex().flex_1().p(px(24.)).gap(px(8.)).child(titulo("Não consegui ler os dados", 22.)).child(e.clone()).child(calmo(&c, "Tento de novo a cada 30 segundos.")).into_any_element(),
             (Pagina::Todos, _) => self.todos(largura, cx),
             (Pagina::Adicionar, _) => self.adicionar(cx),
             (Pagina::Ajustes, _) => self.ajustes(cx),
         };
-        v_flex().id("lince").track_focus(&self.foco).on_key_down(cx.listener(Self::tecla)).size_full().bg(c.fundo).text_color(c.tinta).font_family("Segoe UI").text_size(px(14.))
-            .child(TitleBar::new().h(px(46.)).child(h_flex().w_full().h_full().gap(px(18.)).items_center().pr(px(14.))
-                .child(h_flex().gap(px(8.)).items_center().flex_shrink_0().child(img("lince-pequeno.svg").size(px(24.))).child(titulo("Lince", 16.)))
-                .child(self.abas(cx)).child(div().flex_1())
-                .when(self.nucleo.central.is_some(), |d| d.child(div().id("busca").w(px(260.)).on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(Input::new(&self.busca).small().aria_label("Buscar PC ou problema (Ctrl+F)").prefix(icone("search").small()).cleanable(true))))))
-            .child(corpo)
-            .child(self.rodape())
+        v_flex().id("lince").track_focus(&self.foco).on_key_down(cx.listener(Self::tecla)).relative().size_full().bg(c.fundo).text_color(c.tinta).font_family("Segoe UI").text_size(px(14.))
+            .child(self.cabecalho(largura, cx)).child(self.links(cx)).child(corpo).child(self.rodape(cx))
+            .when(!self.frase.1.is_empty(), |d| d.child(h_flex().absolute().left_0().right_0().bottom(px(44.)).justify_center()
+                .child(div().id("frase").role(Role::Status).max_w(relative(0.86)).px(px(16.)).py(px(9.)).rounded(px(6.)).bg(c.tinta).text_color(c.papel).child(self.frase.1.clone()))))
     }
 }

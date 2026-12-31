@@ -12,8 +12,8 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 ## Marca
 - Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; nos ícones do Windows até 32 px, usar `lince-pequeno.svg`. No topo e em Sobre ela nunca muda; só no recado os olhos mostram o estado do PC. Ícones do Windows: `app/icons/gerar.py`.
 - Verde dos olhos: na marca e, nas telas, só no que está escolhido, ligado ou certo. No claro ele é mais escuro (`#47760f`), para dar leitura.
-- Cores: `cores()` em `app/src/telas/pecas.rs`, claras e escuras. Títulos em Bahnschrift, texto em Segoe UI.
-- O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador e rede têm cor própria.
+- Cores: `cores()` em `app/src/telas/pecas.rs`, só claras por enquanto. Tudo em Segoe UI, sem negrito nos títulos; números grandes na versão leve.
+- O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador, rede e GPU têm cor própria.
 - Ícones: Lucide, em `app/icons/lucide`.
 - A janela nunca rola inteira: rolam a lista, o painel e as folhas de Adicionar e Ajustes.
 - Estado sempre com texto além da cor: bolinha vermelha = problema ou atenção, verde = tudo certo, vazada = juntando dados. No lince, a bolinha vermelha é uma notificação.
@@ -55,6 +55,10 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: Sobre mostra site e GitHub em dois cartões com três atalhos cada, como o Argus, pedido do dono.
 - 2026-12-31: com tudo certo, o recado não aparece em Processos; o rodapé já diz que o PC está bem. Pedido do dono.
 - 2026-12-31: em Todos os PCs, cada cartão abre a lista dele, e o clique em um PC abre uma tela só daquele PC (uso, falhas, peças e conserto), pedido do dono. Só com o que o agente já envia (escolha do Claude).
+- 2026-12-31: Processos em Rust, a primeira tela do protótipo. Os links mostram só o que já existe: Processos, Histórico (as falhas) e Componentes (as peças). Os outros entram um por vez.
+- 2026-12-31: sem a coluna Rede por programa: o Windows só informa isso a quem é administrador. As colunas se chamam Leitura e Gravação, sem "de disco", porque o Windows conta junto o que não é disco (escolha do Claude).
+- 2026-12-31: fechar um programa pergunta antes, pede como o X da janela e só força se a pessoa confirmar de novo. Peças do Windows, o antivírus da Microsoft e o Lince não têm o botão (escolha do Claude).
+- 2026-12-31: os botões de "Como resolver" só fecham um programa, abrem uma tela das Configurações do Windows ou copiam o recado para o técnico. Reparar o Office e acompanhar 7 dias ficam para depois de testar em um Windows de verdade (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?

@@ -1,6 +1,8 @@
 //! Lince: mostra a saúde deste PC e, no PC do técnico, a de todos os outros.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod dados;
+mod leitura;
+mod processos;
 mod telas;
 mod windows_api;
 
@@ -22,11 +24,12 @@ struct Desenhos;
 impl AssetSource for Desenhos {
     fn load(&self, nome: &str) -> Result<Option<Cow<'static, [u8]>>> {
         macro_rules! icones { ($($n:literal),*) => { match nome {
-            "lince-pequeno.svg" => Some(&include_bytes!("../../docs/marca/lince-pequeno.svg")[..]),
+            "lince-atencao.svg" => Some(&include_bytes!("../../docs/marca/lince-atencao.svg")[..]),
+            "lince-problema.svg" => Some(&include_bytes!("../../docs/marca/lince-problema.svg")[..]),
             $(concat!("icons/", $n, ".svg") => Some(&include_bytes!(concat!("../icons/lucide/", $n, ".svg"))[..]),)*
             _ => None,
         } } }
-        match icones!("activity", "battery", "cpu", "folder", "hard-drive", "memory-stick", "monitor", "wrench", "x", "zap") {
+        match icones!("activity", "app-window", "battery", "cpu", "folder", "hard-drive", "memory-stick", "monitor", "wrench", "x", "zap") {
             Some(b) => Ok(Some(b.into())),
             None => assets::Assets.load(nome),
         }

@@ -70,7 +70,7 @@ impl Tela {
         h_flex().gap(px(12.)).flex_shrink_0()
             .child(medidor(&c, Medidor { nome: "Com problema", cor: c.ruim, canto: "", valor: ruins.to_string(), cor_valor: if ruins > 0 { c.ruim } else { c.tinta },
                 unidade: format!("de {}", n(e.pcs.len() as i64, "PC", "PCs")), nota: if nota.is_empty() { "nenhum em atenção".into() } else { nota } }, None))
-            .child(uso("Memória", c.mem, 0)).child(uso("Disco", c.disco, 1)).child(uso("Processador", c.cpu, 2))
+            .child(uso("Memória", c.mem, 0)).child(uso("Disco", c.disco, 1)).child(uso("CPU", c.cpu, 2))
             .child(medidor(&c, Medidor { nome: "Falhas", cor: c.suave, canto: "7 dias", valor: por_dia.iter().sum::<u32>().to_string(), cor_valor: c.tinta, unidade: String::new(), nota: format!("{} hoje", por_dia[6]) }, Some(barras(&por_dia, c.suave))))
     }
 
@@ -107,10 +107,10 @@ impl Tela {
                     .children(usos.clone().map(|i| {
                         let v = p.ultimo.as_ref().and_then(COLUNAS[i]);
                         let quente = match v { Some(91..) => 0.5, Some(70..) => 0.2, _ => 0. };
-                        num(v.map_or("–".into(), |v| format!("{v}%"))).h_full().flex().items_center().justify_end().bg(c.medio.opacity(quente))
+                        num(v.map_or("–".into(), |v| format!("{v}%"))).h_full().flex().items_center().justify_end().bg(c.calor.opacity(quente))
                     }))
                     .child(num(p.falhas.len().to_string()).when(p.falhas.is_empty(), |d| d.text_color(c.suave)))
-                    .child(num(ha(e.agora - p.pc.visto)).text_color(if p.parado { c.medio_texto } else { c.suave })));
+                    .child(num(ha(e.agora - p.pc.visto)).text_color(if p.parado { c.ruim } else { c.suave })));
             }
         }
         let vazio = achados.is_empty();
@@ -119,7 +119,7 @@ impl Tela {
                 .when(!busca.is_empty(), |d| d.child(calmo(&c, format!("com “{busca}”, de {}", e.pcs.len())))))
             .child(linha().pb(px(5.)).text_size(px(12.)).text_color(c.suave).border_b_1().border_color(c.linha)
                 .child(div().w(px(152.)).flex_shrink_0().child("PC")).child(div().flex_1().min_w(px(0.)).truncate().child("O que está acontecendo"))
-                .children(usos.map(|i| cabeca(["Memória", "Disco", "Processador"][i]))).child(cabeca("Falhas")).child(cabeca("Contato")))
+                .children(usos.map(|i| cabeca(["Memória", "Disco", "CPU"][i]))).child(cabeca("Falhas")).child(cabeca("Contato")))
             .child(div().id("lista").role(Role::List).aria_label("Lista de PCs").flex_1().min_h(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().child(corpo)
                 .when(vazio, |d| d.child(v_flex().p(px(14.)).gap(px(8.)).items_start().child("Nenhum PC com esse nome ou problema.")
                     .child(Button::new("limpar").label("Limpar busca").on_click(cx.listener(|t, _, w, cx| t.limpar_busca(w, cx))))))))

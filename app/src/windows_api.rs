@@ -135,19 +135,24 @@ pub fn mudar_abertura(ligar: bool) -> Result<(), String> {
     mudar().map_err(|e| e.to_string())
 }
 
-/// Bytes que passaram pelas placas de rede de verdade, somando entrada e saída.
-pub fn bytes_rede() -> u64 {
-    use windows_sys::Win32::NetworkManagement::IpHelper::*;
+/// Bytes que passaram pelas placas de rede de verdade, somando entrada e saída, e o nome da que está em uso.
+pub fn rede() -> (u64, Option<String>) {
+    use windows_sys::Win32::NetworkManagement::{IpHelper::*, Ndis::IfOperStatusUp};
     unsafe {
         let mut t = null_mut();
         if GetIfTable2(&mut t) != 0 {
-            return 0;
+            return (0, None);
         }
         let linhas = std::slice::from_raw_parts((*t).Table.as_ptr(), (*t).NumEntries as usize);
         // O primeiro bit marca placa física: VPN e rede virtual contariam o mesmo tráfego duas vezes.
-        let soma = linhas.iter().filter(|l| l.InterfaceAndOperStatusFlags._bitfield & 1 == 1).map(|l| l.InOctets + l.OutOctets).sum();
+        let fisicas = || linhas.iter().filter(|l| l.InterfaceAndOperStatusFlags._bitfield & 1 == 1);
+        let bytes = |l: &MIB_IF_ROW2| l.InOctets + l.OutOctets;
+        let nome = fisicas().filter(|l| l.OperStatus == IfOperStatusUp).max_by_key(|l| bytes(l)).map(|l| {
+            String::from_utf16_lossy(&l.Description[..l.Description.iter().position(|x| *x == 0).unwrap_or(257)]).replace("(R)", "").replace("(TM)", "")
+        });
+        let soma = fisicas().map(bytes).sum();
         FreeMibTable(t as _);
-        soma
+        (soma, nome)
     }
 }
 
