@@ -410,12 +410,12 @@ impl Leitor {
 #[derive(Debug, PartialEq)]
 pub enum Fechou {
     Sim,
-    /// Continua com a janela aberta: deve estar perguntando se é para salvar.
+    /// Continua aberto: deve estar salvando ou perguntando se é para salvar.
     Esperando,
     Negado,
 }
 
-/// Pede para o programa fechar, como o X da janela, e só encerra o que sobrar sem janela. Demora até alguns segundos.
+/// Pede para o programa fechar, como o X da janela, e só encerra os ajudantes dele, que nunca tiveram janela. Demora até alguns segundos.
 /// `forcar` encerra tudo na hora, mesmo com uma pergunta na tela.
 pub fn fechar(ids: &[Id], forcar: bool) -> Fechou {
     let (mut abertos, mut negado) = (vec![], false);
@@ -439,8 +439,8 @@ pub fn fechar(ids: &[Id], forcar: bool) -> Fechou {
         for (h, _) in &com_janela { unsafe { PostMessageW(*h as HWND, WM_CLOSE, 0, 0); } }
         if !com_janela.is_empty() {
             if !espera(4000, &|| dele().is_empty()) { return Fechou::Esperando; }
-            // Sem janela, ainda pode estar salvando.
-            espera(3000, &|| !abertos.iter().any(|a| vivo(&a.1)));
+            // Quem tinha janela pode ainda estar salvando: encerrar aqui perderia o trabalho da pessoa.
+            if !espera(3000, &|| !abertos.iter().any(|a| com_janela.iter().any(|j| j.1 == a.0) && vivo(&a.1))) { return Fechou::Esperando; }
         }
     }
     for (_, h) in abertos.iter().filter(|a| vivo(&a.1)) { unsafe { TerminateProcess(h.0, 1); } }
@@ -507,6 +507,20 @@ mod testes {
         assert!(filho.try_wait().unwrap().is_none());
         assert_eq!(fechar(&[id], false), Fechou::Sim);
         assert!(filho.try_wait().unwrap().is_some());
+    }
+
+    #[test]
+    fn nao_encerra_quem_ainda_salva_sem_janela() {
+        // Fecha a janela na hora e continua trabalhando.
+        let script = "Add-Type -A System.Windows.Forms; $f = New-Object Windows.Forms.Form; $f.Text = 'Lince teste'; [void]$f.ShowDialog(); Start-Sleep 60";
+        let mut filho = Command::new("powershell").args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", script]).spawn().unwrap();
+        let t = Instant::now();
+        while !janelas().iter().any(|j| j.1 == filho.id()) && t.elapsed().as_secs() < 30 { thread::sleep(Duration::from_millis(200)); }
+        let id = listar().into_iter().find(|p| p.id.0 == filho.id()).unwrap().id;
+        let (r, vivo) = (fechar(&[id], false), filho.try_wait().unwrap().is_none());
+        let forcado = fechar(&[id], true);
+        let _ = filho.kill();
+        assert_eq!((r, vivo, forcado), (Fechou::Esperando, true, Fechou::Sim));
     }
 
     #[test]

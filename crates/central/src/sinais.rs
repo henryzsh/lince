@@ -1,7 +1,6 @@
 //! Resume o histórico de um PC em sinais com nome, para as regras compararem.
 use crate::regras::{Alvo, Explicacao, Nomes, Regras, Sinais, Valor};
 use lince_comum::*;
-use serde::Serialize;
 use std::collections::BTreeMap;
 
 pub const DIAS: i64 = 7;
@@ -25,7 +24,7 @@ pub struct Historico {
 }
 
 /// Uma falha na linha do tempo.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Ocorrencia {
     pub t: i64,
     /// Queda e tela azul só são registradas ao religar: `t` é a última medição antes disso.

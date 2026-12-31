@@ -1,5 +1,5 @@
 //! Lê `regras/*.toml` e compara com os sinais de um PC. O formato está em `regras/LEIA-ME.md`.
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use std::collections::HashMap;
 
 /// Embutidas no executável, para o app nunca obedecer a uma regra vinda de fora.
@@ -12,7 +12,7 @@ const ARQUIVOS: [&str; 5] = [
 ];
 const NOMES: &str = include_str!("../../../regras/nomes.toml");
 
-#[derive(Debug, Clone, PartialEq, Deserialize, Serialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(untagged)]
 pub enum Valor {
     SimNao(bool),
@@ -23,19 +23,19 @@ pub enum Valor {
 /// Um sinal ausente é "não medido".
 pub type Sinais = HashMap<&'static str, Valor>;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Alvo { Pc, Disco, Volume, Programa, Evento }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Nivel { Atencao, Problema }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Quando { Hoje, SemGastar, Comprar }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize, Serialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Confianca { Confirmado, Provavel, SemCausaClara }
 
@@ -287,7 +287,7 @@ impl Regra {
 }
 
 /// O que o técnico vê. `simples` e `faca` são para quem usa o PC; `porque` e `passos`, para o técnico.
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Problema {
     /// `regra` e `alvo` juntos dizem se é o mesmo problema de antes.
     pub regra: String,
@@ -303,11 +303,10 @@ pub struct Problema {
     pub porque: String,
     pub passos: Vec<String>,
     /// Tipo de aviso e gravidade, se este problema merece notificação.
-    #[serde(skip)]
     pub aviso: Option<(&'static str, i64)>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Explicacao {
     pub confianca: Confianca,
     pub titulo: String,

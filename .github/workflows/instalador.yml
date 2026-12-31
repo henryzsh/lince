@@ -13,7 +13,7 @@ env:
 jobs:
   instalador:
     runs-on: windows-2025
-    timeout-minutes: 60
+    timeout-minutes: 120 # duas aprovações de até 25 minutos, além da geração
     steps:
       - uses: actions/checkout@v7
       - run: cargo test --workspace --locked

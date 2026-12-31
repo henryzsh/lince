@@ -123,7 +123,7 @@ Function .onInit
   ${EndIf}
 FunctionEnd
 
-; Dando certo ou não, quem pediu a atualização volta a ter o Lince aberto.
+; Dando certo ou não, quem pediu a atualização volta a ter o Lince aberto. Sem /SD, a mensagem aparece mesmo com /S.
 Function .onInstSuccess
   ${If} $Reabrir == 1
     Call Abrir
@@ -131,6 +131,7 @@ Function .onInstSuccess
 FunctionEnd
 Function .onInstFailed
   ${If} $Reabrir == 1
+    MessageBox MB_OK|MB_ICONEXCLAMATION "O Lince não foi atualizado e continua na versão anterior. Ele pode estar aberto em outra conta deste PC: saia dele por lá e tente de novo."
     Call Abrir
   ${EndIf}
 FunctionEnd

@@ -73,8 +73,12 @@ impl Fila {
         for p in dias {
             let velho = p.file_name().is_some_and(|n| *n.to_string_lossy() < *corte);
             if velho || total > self.limite {
-                total -= fs::metadata(&p)?.len();
-                fs::remove_file(&p)?;
+                let tamanho = fs::metadata(&p).map_or(0, |m| m.len());
+                // Um arquivo preso não pode impedir a limpeza dos outros.
+                match fs::remove_file(&p) {
+                    Ok(()) => total = total.saturating_sub(tamanho),
+                    Err(e) => eprintln!("não apaguei {}: {e}", p.display()),
+                }
             }
         }
         Ok(())

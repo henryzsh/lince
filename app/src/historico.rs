@@ -29,6 +29,15 @@ impl Ponto {
     }
 }
 
+/// Uma parte estragada do arquivo só perde as linhas dela.
+fn ler_arquivo(arquivo: &Path) -> std::io::Result<Vec<Ponto>> {
+    match fs::read(arquivo) {
+        Ok(b) => Ok(String::from_utf8_lossy(&b).lines().filter_map(Ponto::ler).collect()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(vec![]),
+        Err(e) => Err(e),
+    }
+}
+
 /// Junta as medidas em `quantos` trechos iguais até agora. Trecho sem medida é um buraco, nunca zero.
 pub fn trechos(pontos: impl Iterator<Item = (i64, Option<f32>)>, agora: i64, segundos: i64, quantos: usize) -> Vec<Option<f64>> {
     let (inicio, cada) = (agora - segundos, segundos / quantos as i64);
@@ -57,9 +66,9 @@ fn no_limite(pontos: &VecDeque<Ponto>, qual: usize, agora: i64) -> bool {
 fn trava_muito(eventos: &[Evento], agora: i64) -> Option<(String, usize)> {
     let mut m = BTreeMap::new();
     for e in eventos.iter().filter(|e| e.t >= agora - DIAS * 86400 && matches!(e.falha, Falha::ParouDeResponder | Falha::FechouComErro)) {
-        if let Some(p) = e.programas.first().filter(|p| !p.is_empty()) { *m.entry(p.clone()).or_insert(0) += 1; }
+        if let Some(p) = e.programas.first().filter(|p| !p.is_empty()) { m.entry(p.to_lowercase()).or_insert((p.clone(), 0)).1 += 1; }
     }
-    m.into_iter().max_by_key(|x| x.1).filter(|x| x.1 >= 3)
+    m.into_values().max_by_key(|x| x.1).filter(|x| x.1 >= 3)
 }
 
 #[derive(Default)]
@@ -77,14 +86,16 @@ impl Historico {
     pub fn guardar(self: Arc<Self>, pasta: &Path) {
         let arquivo = pasta.join("uso.txt");
         let velho = |t: i64| t < agora() - DIAS * 86400;
+        let lidos = ler_arquivo(&arquivo);
         {
-            let lidos = fs::read_to_string(&arquivo).unwrap_or_default();
-            *self.0.lock().unwrap_or_else(|e| e.into_inner()) = lidos.lines().filter_map(Ponto::ler).filter(|p| !velho(p.t)).collect();
+            *self.0.lock().unwrap_or_else(|e| e.into_inner()) = lidos.iter().flatten().filter(|p| !velho(p.t)).cloned().collect();
         }
+        // Sem conseguir ler, regravar apagaria o que está lá.
+        let leu = lidos.inspect_err(|e| eprintln!("não li o histórico: {e}")).is_ok();
         thread::spawn(move || {
             let (mut m, gpu, mut bytes, mut quando) = (Medidor::novo(), Gpu::nova(), rede().0, Instant::now());
             for minuto in 0u64.. {
-                if minuto % 1440 == 0 {
+                if leu && minuto % 1440 == 0 {
                     let tudo: String = self.ver(|p| p.iter().map(Ponto::linha).collect());
                     // Troca de uma vez: se o PC cair no meio, sobra o arquivo antigo.
                     let novo = arquivo.with_extension("tmp");
@@ -146,6 +157,19 @@ mod testes {
     }
 
     #[test]
+    fn arquivo_estragado_nao_perde_o_resto() {
+        let d = std::env::temp_dir().join(format!("lince-uso-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let (p, a) = (Ponto { t: 1_800_000_000, v: [Some(1.); 5] }, d.join("uso.txt"));
+        assert_eq!(ler_arquivo(&a).unwrap(), []);
+        fs::write(&a, [p.linha().as_bytes(), &[0xFF, 0xFE, b'\n'], p.linha().as_bytes()].concat()).unwrap();
+        assert_eq!(ler_arquivo(&a).unwrap(), [p.clone(), p]);
+        // Uma pasta no lugar do arquivo: existe, mas não dá para ler.
+        assert!(ler_arquivo(&d).is_err());
+        fs::remove_dir_all(d).unwrap();
+    }
+
+    #[test]
     fn sem_medida_e_um_buraco() {
         let l = [(100, Some(10.)), (110, Some(20.)), (330, Some(50.)), (400, None), (5, Some(99.))];
         assert_eq!(trechos(l.into_iter(), 400, 300, 3), [Some(20.), None, Some(50.)]);
@@ -165,7 +189,7 @@ mod testes {
     fn conta_travamentos_por_programa() {
         let e = |t, p: &str| Evento { t, falha: Falha::ParouDeResponder, programas: vec![p.into()], codigo: None, modulo: None, botao: None };
         let t = 10 * 86400;
-        let l = [e(t, "a.exe"), e(t, "b.exe"), e(t, "a.exe"), e(t - 8 * 86400, "b.exe"), e(t - 86400, "a.exe"), e(t, "b.exe")];
+        let l = [e(t, "a.exe"), e(t, "b.exe"), e(t, "A.EXE"), e(t - 8 * 86400, "b.exe"), e(t - 86400, "a.exe"), e(t, "b.exe")];
         assert_eq!(trava_muito(&l, t), Some(("a.exe".into(), 3)));
         assert_eq!(trava_muito(&l[..3], t), None);
     }

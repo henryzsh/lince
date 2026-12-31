@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS avisos(pc INTEGER NOT NULL REFERENCES pcs(id) ON DELE
 CREATE INDEX IF NOT EXISTS registros_pc ON registros(pc, tipo, t);
 ";
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Pc {
     pub id: i64,
     pub nome: String,
@@ -58,14 +58,14 @@ pub struct Aviso {
     pub texto: String,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct TipoDeAviso {
     pub tipo: &'static str,
     pub nome: &'static str,
     pub ligado: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Diagnostico {
     pub problemas: Vec<Problema>,
     /// Falhas dos últimos 30 dias, da mais recente à mais antiga.
@@ -79,10 +79,8 @@ pub struct Diagnostico {
     pub faixa: Vec<[Option<u8>; 3]>,
     pub ultimo: Option<Uso>,
     /// Cada minuto medido em 7 dias, para os gráficos.
-    #[serde(skip)]
     pub usos: Vec<Uso>,
     /// Quem mais usava na última leitura, com os nomes que as pessoas conhecem.
-    #[serde(skip)]
     pub programas: Vec<Programa>,
 }
 

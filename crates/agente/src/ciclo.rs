@@ -37,7 +37,6 @@ impl Agente {
         lote.push(Registro::Uso(uso));
         if seis_horas {
             lote.push(Registro::Saude(saude::ler()));
-            self.fila.limpar(OffsetDateTime::now_utc().date())?;
         }
         self.fila.gravar(&lote)?;
         // Só depois de gravar: se cair no meio, repete um evento em vez de perder.
@@ -46,6 +45,9 @@ impl Agente {
             fs::write(&tmp, serde_json::to_vec(&nova)?)?;
             fs::rename(&tmp, &self.arquivo_posicao)?;
             self.posicao = nova;
+        }
+        if seis_horas {
+            self.fila.limpar(OffsetDateTime::now_utc().date())?;
         }
         Ok(())
     }
@@ -79,6 +81,20 @@ mod testes {
         assert_eq!(tarefas(1), (false, false));
         assert_eq!(tarefas(5), (true, false));
         assert_eq!(tarefas(360), (true, true));
+    }
+
+    #[test]
+    fn limpeza_que_falha_nao_perde_a_medicao() {
+        let p = std::env::temp_dir().join(format!("lince-ciclo-limpeza-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&p);
+        // Uma pasta com nome de dia antigo não sai com remove_file.
+        fs::create_dir_all(p.join("medicoes").join("2020-01-01.jsonl")).unwrap();
+        fs::write(p.join("medicoes").join("2020-01-02.jsonl"), "x").unwrap();
+        let _ = Agente::novo(&p).unwrap().passo();
+        let dias = Fila::nova(p.join("medicoes")).unwrap().dias().unwrap();
+        assert_eq!(dias.len(), 2, "o outro dia antigo sai: {dias:?}");
+        assert!(ler_dia(&dias[1]).unwrap().iter().any(|r| matches!(r, Registro::Saude(_))));
+        fs::remove_dir_all(p).unwrap();
     }
 
     #[test]

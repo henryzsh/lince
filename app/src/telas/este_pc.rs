@@ -482,7 +482,7 @@ impl Tela {
             (_, Pergunta::Fechar) => acoes.child(format!("Fechar {nome}? Salve antes o que estiver fazendo nele. Depois você pode abrir de novo."))
                 .child(h_flex().gap(px(8.)).child(botao(&c, "sim", "Fechar", true).flex_1().on_click(cx.listener(|t, _, _, cx| t.fechar_programa(false, cx)))).child(cancela(cx))),
             (_, Pergunta::Fechando) => acoes.child(div().text_color(c.suave).child(format!("Fechando {nome}…"))),
-            (_, Pergunta::Insistir) => acoes.child(format!("{nome} continua aberto. Veja se a janela dele está perguntando algo, como salvar um arquivo."))
+            (_, Pergunta::Insistir) => acoes.child(format!("{nome} continua aberto. Ele pode estar salvando ou perguntando algo, como salvar um arquivo."))
                 .child(h_flex().flex_wrap().gap(px(8.)).child(botao(&c, "forcar", "Fechar sem salvar", false).on_click(cx.listener(|t, _, _, cx| t.fechar_programa(true, cx)))).child(cancela(cx))),
         };
         v_flex().child(self.topo_do_lado(self.logo(x, 32.), x.nome.clone(), vec![x.exe.clone(), x.editora.clone().unwrap_or_else(|| "Editora não informada".into())], true, Some(cx)))

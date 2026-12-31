@@ -86,6 +86,14 @@ Sem convite, o Lince só mostra os dados do próprio PC e não envia nada.
 - Se o PC do técnico estiver desligado ou com o Lince fechado, cada PC guarda até 14 dias de medições e envia depois, de onde parou.
 - O PC do técnico guarda 90 dias.
 
+### Trocar o PC do técnico
+
+Os outros PCs só reconhecem a chave guardada em `%LOCALAPPDATA%\io.github.lince`. Sem ela, é preciso instalar o agente de novo em cada um. Guarde uma cópia dessa pasta em lugar seguro: quem tem a chave pode se passar pelo PC do técnico.
+
+1. No PC antigo, saia do Lince e copie a pasta inteira.
+2. Dê ao PC novo **o mesmo nome** do antigo, porque é por ele que os agentes procuram.
+3. Instale o Lince no PC novo como **PC do técnico**, saia dele, ponha a pasta no mesmo lugar e abra de novo.
+
 ### Instalar sem janelas
 
 ```
