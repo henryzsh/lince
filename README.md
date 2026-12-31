@@ -29,6 +29,8 @@ Um agente roda como serviço em cada PC e envia as medições, cifradas, para o 
 1. **No PC do técnico:** marque "Este é o PC do técnico". Ele libera a porta 4780 só em redes privadas e de domínio.
 2. **Nos outros PCs:** cole o convite que aparece em **Adicionar PC**, no Lince do técnico. Confira o código e aprove.
 
+Se a rede do PC do técnico estiver marcada como **Pública**, o Windows bloqueia os outros PCs. Na rede da empresa, mude para **Particular** em Configurações > Rede e Internet.
+
 Sem convite, o Lince só mostra os dados do próprio PC e não envia nada.
 
 Para instalar sem janelas: `/S /TECNICO=1` ou `/S /CONVITE="NOME CHAVE"`. O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.

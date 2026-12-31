@@ -25,9 +25,11 @@
 - Memória própria: 12 MB em segundo plano sem ter aberto a janela, de 36 a 49 MB com ela, 39 MB depois de fechar. Abrir e fechar 6 vezes não aumentou.
 - Segunda abertura e endereço `lince:` caem no programa já aberto. Sem o papel de técnico, só existe "Este PC", e fechar encerra.
 - Porta ocupada aparece no rodapé. Página do instalador vista numa cópia sem administrador.
+- Ciclo real do instalador, sem janelas: técnico, por cima com o app aberto (recusa sem mexer em nada), convite errado, convite certo, aprovação, medições chegando em 10 s, atualização mantendo o código e a aprovação, desinstalação sem sobras. Agente: 2,2 MB.
+- Rede marcada como Pública: o Windows pergunta se libera o Lince. Orientação no README.
 
 **Pendente**
-- Instalar, atualizar e desinstalar de verdade com o instalador novo.
+- Clicar pelas páginas do instalador até o fim; o ciclo foi sem janelas.
 - Clicar numa notificação e no ícone perto do relógio, na versão nova.
 - Leitor de tela e telas com escala acima de 100%.
 - Controle Inteligente de Aplicativos: ligado neste PC, bloqueou uma peça da compilação de teste (`cargo check` em debug). Pode bloquear o Lince em outros PCs, porque ele não tem assinatura.

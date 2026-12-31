@@ -62,7 +62,7 @@ pub fn instalar(app: Option<(&str, &str)>) -> Res<()> {
         actions: Some(vec![ServiceAction { action_type: ServiceActionType::Restart, delay: Duration::from_secs(60) }; 3]),
     })?;
     s.start::<&str>(&[])?;
-    println!("Agente instalado e rodando. Para remover: lince-agente remover");
+    println!("Agente instalado e rodando.");
     match envio::Destino::ler(&dados)? {
         None => println!("Sem app configurado: as medições ficam só neste PC."),
         Some(d) => {
