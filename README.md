@@ -234,7 +234,7 @@ A interface usa o [GPUI Kit](https://gpui-kit.com/), e os dados ficam em SQLite.
 
 ## Situação
 
-Versão 0.1.2, em testes. O envio entre PCs foi testado com o app e o agente no mesmo computador; falta usar em uma rede com vários PCs. Os limites das regras ainda precisam de ajuste com máquinas reais.
+Versão 0.1.3, em testes. O envio entre PCs foi testado com o app e o agente no mesmo computador; falta usar em uma rede com vários PCs. Os limites das regras ainda precisam de ajuste com máquinas reais.
 
 ## Licença
 
