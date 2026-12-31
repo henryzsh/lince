@@ -1,75 +1,149 @@
-<img src="docs/marca/lince.svg" width="96" alt="">
+<div align="center">
+
+<img src="docs/marca/lince-atencao.svg" width="112" height="112" alt="Logo do Lince">
 
 # Lince
 
-Monitor de PCs Windows para quem cuida da TI. Mostra a saúde de cada máquina, explica por que ela trava e avisa quando aparece um problema.
+**Mostra a saúde dos PCs Windows e explica por que eles travam**
+
+![Windows 11 de 64 bits](https://img.shields.io/badge/Windows-11_(64_bits)-0078D4)
+![Feito em Rust](https://img.shields.io/badge/Feito_em-Rust-B7410E)
+[![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-47760f)](LICENSE)
+![Situação: beta](https://img.shields.io/badge/Situa%C3%A7%C3%A3o-beta-b26b00)
+
+[Recursos](#recursos) · [Download](#download) · [Acompanhar outros PCs](#acompanhar-outros-pcs) · [Privacidade](#privacidade) · [Problemas comuns](#problemas-comuns) · [Compilar](#compilar)
+
+</div>
 
 ![Tela do próprio PC: o lince avisa que o Word trava muito e, embaixo, os programas abertos com o que cada um usa](docs/imagens/este-pc.png)
 
-![Todos os PCs do técnico, agrupados por gravidade, com cartões no topo que abrem listas e o plano de ação ao lado](docs/imagens/inicio.png)
+<sub>As imagens usam dados inventados. Para ver o app assim, rode `lince.exe --exemplo`.</sub>
+
+Quem usa o PC abre o Lince e entende o que está errado, em português simples, com os passos para resolver. Quem cuida da TI acompanha todos os PCs da empresa em uma tela só. Não há nuvem nem conta: os dados ficam na sua rede.
+
+## Recursos
+
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/imagens/desempenho.png" alt="Desempenho: o gráfico da CPU no último minuto e os números do processador"><br><b>Desempenho</b>: CPU, memória, disco, rede e GPU ao vivo, com o último minuto em gráfico.</td>
+<td width="50%" valign="top"><img src="docs/imagens/historico.png" alt="Histórico: o uso da CPU em 24 horas e os programas mais ativos"><br><b>Histórico</b>: uso das últimas 24 horas ou dos últimos 7 dias, e as falhas de 30 dias.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/imagens/inicializacao.png" alt="Inicialização: a lista de programas, cada um com uma chave"><br><b>Inicialização</b>: todos os programas do PC, com uma chave para abrir ou não junto com o Windows. Desativar não desinstala.</td>
+<td width="50%" valign="top"><img src="docs/imagens/monitores.png" alt="Componentes: as chaves do monitor da área de trabalho e do monitor da barra de tarefas"><br><b>Componentes</b>: a saúde de cada peça, os limites que geram aviso e dois monitores, um na área de trabalho e outro ao lado do relógio.</td>
+</tr>
+</table>
+
+- **Diz o que fazer.** Cada problema conhecido traz os passos do conserto. A causa e os números ficam em "Detalhes técnicos".
+- **Diz o que não sabe.** Cada causa vem marcada como confirmada, provável ou sem causa clara. O que não foi medido aparece como "Não medido".
+- **Avisa pelo Windows.** Disco com defeito, tela azul, pouco espaço, erro em uma peça, programa que trava sempre, memória no limite e PC que apaga sozinho. O mesmo aviso só volta depois de 7 dias, ou antes se piorar muito.
+- **Tem cuidado ao fechar programas.** Ele pergunta antes, e nunca oferece fechar o Windows nem o antivírus da Microsoft.
+
+### Para quem cuida da TI
+
+![Todos os PCs do técnico, agrupados por gravidade, com o plano de ação ao lado](docs/imagens/inicio.png)
+
+- **Todos os PCs em uma lista**, dos piores para os melhores, com o que está acontecendo em cada um.
+- **Plano de ação**: o que fazer hoje, o que se resolve sem gastar e o que precisa comprar.
+- **Cada PC por dentro**: o uso em 24 horas, as falhas, as peças, a causa e o conserto.
 
 ![Um PC aberto pelo técnico: o uso de memória em 24 horas e, ao lado, a causa e o conserto](docs/imagens/pc.png)
 
-As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
+## Download
 
-## O que ele faz
-- **Cada um vê o que é seu.** Quem usa o PC abre o Lince e vê só a própria máquina, ao vivo, com os programas abertos e o que cada um usa. O técnico vê todas.
-- **Explica em duas camadas.** O problema e o que fazer, em português simples. A causa, os números e os passos do conserto ficam em "Detalhes técnicos".
-- **Ajuda a resolver.** Cada problema conhecido traz os passos do conserto. Antes de fechar um programa, o Lince pergunta, e ele nunca oferece fechar o Windows nem o antivírus da Microsoft.
-- **Diz o que não sabe.** Cada causa vem marcada como confirmada, provável ou sem causa clara. O que não foi medido aparece como "não medido".
-- **Controla o que abre com o PC.** Uma lista com todos os programas e uma chave em cada um. Desativar não desinstala.
-- **Mostra o histórico.** Uso das últimas 24 horas ou dos últimos 7 dias, e as falhas de 30 dias.
-- **Fica à vista, se você quiser.** Uma janelinha na área de trabalho ou ao lado do relógio mostra CPU e memória sem abrir o Lince.
-- **Avisa pelo Windows.** Disco com defeito, tela azul, pouco espaço, programa que trava sempre, memória no limite. O mesmo problema não repete por 7 dias.
-- **Pesa pouco.** Nos testes, o agente usou cerca de 2 MB de memória própria. Ele mede uma vez por minuto.
-- **Fica na sua rede.** Não há nuvem, conta nem telemetria.
+O instalador sai em [Lançamentos](https://github.com/henryzsh/lince/releases), com o nome `Lince_x.y.z_x64-setup.exe`. Se ainda não houver nenhum lá, [gere o seu](#compilar).
 
-## Como funciona
-Um agente roda como serviço em cada PC e envia as medições, cifradas, para o app no PC do técnico. O app só aceita os PCs que o técnico aprovou. Se o app estiver fechado, cada PC guarda até 14 dias de medições e envia depois.
+O mesmo arquivo serve para todos os PCs e pede permissão de administrador. No fim, o Lince abre e fica perto do relógio.
 
-## Instalar
-É o mesmo `Lince_x.y.z_x64-setup.exe` em todos os PCs. Ele pede administrador.
+> [!NOTE]
+> O instalador ainda não tem assinatura digital. O Windows pode mostrar um aviso antes de abrir, e um PC com o Controle Inteligente de Aplicativos ligado pode bloquear o Lince.
 
-1. **No PC do técnico:** marque "Este é o PC do técnico". Ele libera a porta 4780 só em redes privadas e de domínio.
-2. **Nos outros PCs:** cole o convite que aparece em **Adicionar PC**, no Lince do técnico. Confira o código e aprove.
+**Para atualizar**, saia do Lince (botão direito no ícone perto do relógio, **Sair**) e rode o instalador novo por cima. Ele mantém o papel do PC e os dados.
 
-Se a rede do PC do técnico estiver marcada como **Pública**, o Windows bloqueia os outros PCs. Na rede da empresa, mude para **Particular** em Configurações > Rede e Internet.
+**Para remover**, use Aplicativos instalados, nas Configurações do Windows. O agente e as medições guardadas naquele PC também são apagados.
+
+### Requisitos
+
+- Windows 11 de 64 bits. No Windows 10 deve funcionar, mas ainda não foi testado.
+- Permissão de administrador para instalar.
+- Para acompanhar outros PCs, todos precisam estar na mesma rede.
+
+## Acompanhar outros PCs
+
+1. **No PC do técnico**, instale marcando **Este é o PC do técnico**.
+2. Abra o Lince, vá em **Todos os PCs**, **Adicionar PC**, e copie o convite.
+3. **No outro PC**, rode o mesmo instalador, deixe a caixa do técnico desmarcada e cole o convite. No fim, ele mostra um código, como `1fb9-770f`.
+4. De volta ao PC do técnico, o pedido aparece em até 1 minuto. Se o código for o mesmo, clique em **Aprovar**.
 
 Sem convite, o Lince só mostra os dados do próprio PC e não envia nada.
 
-Ao fechar a janela, o Lince continua aberto perto do relógio, para guardar o histórico e avisar. Dá para desligar isso em **Configurações**.
+### Como os dados chegam
 
-Para instalar sem janelas: `/S /TECNICO=1` ou `/S /CONVITE="NOME CHAVE"`. O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.
+- Um agente roda como serviço em cada PC, mede uma vez por minuto e envia para o PC do técnico.
+- A conversa é cifrada. O agente só fala com o Lince que criou o convite, e nada é enviado antes da aprovação.
+- Se o PC do técnico estiver desligado ou com o Lince fechado, cada PC guarda até 14 dias de medições e envia depois, de onde parou.
+- O PC do técnico guarda 90 dias.
 
-O instalador não tem assinatura digital. O Windows pode mostrar um aviso, e um PC com o Controle Inteligente de Aplicativos ligado pode bloquear o Lince.
+### Instalar sem janelas
 
-Para remover, use Aplicativos instalados, nas Configurações do Windows. Isso apaga também o agente e as medições guardadas naquele PC.
+```
+Lince_x.y.z_x64-setup.exe /S /TECNICO=1
+Lince_x.y.z_x64-setup.exe /S /CONVITE="NOME CHAVE"
+```
 
-Funciona em Windows 11 de 64 bits. No Windows 10 deve funcionar, mas ainda não foi testado.
+O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.
 
 ## Privacidade
-**Coleta:** uso de memória, disco e processador; nomes dos programas que mais consomem, que travam e que abrem com o Windows; saúde das peças; falhas registradas pelo Windows; nome do PC.
 
-**Fica só no PC:** a lista completa de programas abertos, lida só com a janela do Lince aberta; a lista de programas instalados; e o uso do PC, incluindo rede e placa de vídeo, guardado a cada minuto por 7 dias.
+| | O quê |
+| --- | --- |
+| **Vai para o técnico**, só com convite e aprovação | Uso de memória, disco e processador; nomes dos programas que mais consomem, que travam e que abrem com o Windows; saúde das peças; falhas registradas pelo Windows; nome do PC |
+| **Fica só no PC** | A lista completa de programas abertos e instalados; o uso do PC, com rede e GPU, guardado por 7 dias |
+| **Nunca é coletado** | Sites, títulos de janelas, arquivos, teclas e a tela |
 
-**Não coleta:** sites, títulos de janelas, arquivos, teclas nem a tela.
+Não há telemetria. Instale só com a autorização da empresa e avise quem usa o PC.
 
-Instale só com a autorização da empresa, e avise quem usa o PC.
+## Problemas comuns
+
+| O que acontece | O que fazer |
+| --- | --- |
+| O outro PC não aparece em **Adicionar PC** | Confira se os dois estão na mesma rede e se o Lince está aberto no PC do técnico |
+| Continua sem aparecer | Veja no PC do técnico, em Configurações > Rede e Internet, se a rede está como **Pública**. Na rede da empresa, mude para **Particular**: o instalador só libera a porta 4780 em rede particular ou de domínio |
+| O Lince diz que outro programa usa a porta 4780 | Feche o outro programa e abra o Lince de novo |
+| Fechei a janela e ele continua aberto | É assim para continuar avisando. Desligue em **Configurações**, **Continuar ao fechar a janela** |
+| Não acho o ícone perto do relógio | O Windows pode ter escondido na setinha **^** |
+| Uma medida aparece como "Não medido" | Aquele PC não informou o dado ao Windows |
+
+## Atalhos
+
+| Tecla | O que faz |
+| --- | --- |
+| <kbd>Ctrl</kbd>+<kbd>F</kbd> | Pesquisar |
+| <kbd>Esc</kbd> | Limpar a busca ou voltar |
 
 ## Melhorar as regras
-Os diagnósticos ficam em arquivos de texto na pasta [`regras`](regras/LEIA-ME.md). Dá para criar ou corrigir uma regra sem saber Rust. Cada uma traz exemplos de quando deve e não deve disparar, e os testes conferem.
+
+Os diagnósticos são arquivos de texto na pasta [`regras`](regras/LEIA-ME.md). Dá para corrigir ou criar um sem saber Rust. Cada regra traz exemplos de quando deve e não deve valer, e os testes conferem.
 
 ## Compilar
-Precisa de [Rust](https://rustup.rs), das Build Tools da Microsoft com C++ e, só para o instalador, do [NSIS 3](https://nsis.sourceforge.io).
 
+Precisa de [Rust](https://rustup.rs), das Build Tools da Microsoft com C++ e, para o instalador, do [NSIS 3](https://nsis.sourceforge.io).
+
+```powershell
+cargo run -p lince                  # abre com os dados deste PC
+cargo run -p lince -- --exemplo     # abre com dados inventados
+cargo test --workspace              # roda os testes
+.\instalador.cmd                    # gera o instalador em target\release
 ```
-cargo test --workspace
-cargo run -p lince -- --exemplo
-.\instalador.cmd
-```
+
+A interface usa o [GPUI Kit](https://gpui-kit.com/), e os dados ficam em SQLite.
 
 ## Situação
-Versão 0.1.0. Testado em um PC só. Os limites das regras ainda precisam de ajuste com máquinas reais.
+
+Versão 0.1.0, em testes. O envio entre PCs foi testado com o app e o agente no mesmo computador; falta usar em uma rede com vários PCs. Os limites das regras ainda precisam de ajuste com máquinas reais.
+
+Achou um erro? Conte em [Problemas](https://github.com/henryzsh/lince/issues).
 
 ## Licença
+
 [MIT](LICENSE)
