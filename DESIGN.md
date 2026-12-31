@@ -51,7 +51,8 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: bolinha vermelha em cima do lince e no rodapé, como notificação, pedido do dono: o quadradinho laranja não se entendia. Substitui losango e quadrado.
 - 2026-12-31: cada problema conhecido traz "Como resolver", com passos e botão, pedido do dono. Depois do conserto, o Lince acompanha 7 dias antes de dizer se resolveu (escolha do Claude).
 - 2026-12-31: Inicialização mostra todos os programas do PC, com uma chave em cada, pedido do dono: repetir o Gerenciador de Tarefas não justificava a tela.
-- 2026-12-31: o lince do topo e de Sobre é a marca e nunca muda; só o do recado muda com o problema, pedido do dono.
+- 2026-12-31: o lince padrão é o de "Seu PC pede atenção" (olhos meio abertos). No topo, em Sobre e nas perguntas é ele, sem bolinha e sem mudar; só o do recado muda com o problema. Pedido do dono.
+- 2026-12-31: Sobre mostra site e GitHub em dois cartões com três atalhos cada, como o Argus, pedido do dono.
 
 ## Em aberto
 - O que evitar no visual?
