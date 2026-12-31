@@ -13,14 +13,14 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; até 32 px, usar `lince-pequeno.svg`. Ícones do Windows: `app/icons/gerar.py`.
 - Verde dos olhos: só na marca, nunca nas telas.
 - Cores: `cores()` em `app/src/telas/pecas.rs`, claras e escuras. Títulos em Bahnschrift, texto em Segoe UI.
-- O vermelho e o amarelo só marcam problema. Memória, disco, processador e rede têm cor própria.
+- O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador e rede têm cor própria.
 - Ícones: Lucide, em `app/icons/lucide`.
 - A janela nunca rola inteira: rolam a lista, o painel e as folhas de Adicionar e Ajustes.
 - Estado sempre com forma e texto além da cor: losango = problema, quadrado = atenção, círculo = tudo certo, círculo vazado = juntando dados.
 
 ## Referências
 - Plugged: janela própria, como um app.
-- Argus: a estrutura da janela. Barra de título com busca, medidores com curva, tabela densa em grupos com células coloridas, painel à direita, barra de estado. Evitar: as cores e a marca dele, e qualquer código (AGPL-3.0).
+- Argus: a estrutura da janela. Barra de título com busca, medidores com curva, tabela densa em grupos com células coloridas, painel à direita, barra de estado. O dono pediu o jeito dele também: tema claro neutro e limpo. Evitar: a marca, os textos e qualquer código (AGPL-3.0).
 
 ## Decisões
 - 2026-12-30: logo "Fora da fila" e duas camadas na mesma tela, escolhidos pelo dono.
@@ -41,6 +41,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: Processos mostra a logo do próprio programa e as colunas CPU, Memória, Leitura, Gravação, Rede e GPU. A setinha abre as partes do programa.
 - 2026-12-31: explicação só no clique. O problema aparece em uma linha no painel e no rodapé (escolha do Claude).
 - 2026-12-31: Componentes mostra a saúde das peças, e Histórico junta as falhas (escolha do Claude).
+- 2026-12-31: tema claro no padrão do Argus (cinza bem claro, azul só no escolhido, letras sem negrito), pedido do dono. Substitui as cores e a Bahnschrift nesta tela; `cores()` muda quando for para o Rust. Primeiro fica no padrão, depois melhoramos os detalhes.
 
 ## Em aberto
 - O que evitar no visual?

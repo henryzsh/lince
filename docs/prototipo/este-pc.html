@@ -10,34 +10,41 @@ PARA QUEM VAI FAZER EM RUST
 
 O que é: o desenho da tela do próprio PC. Muda app/src/telas (mod.rs, este_pc.rs) e o que elas usam. "Todos os PCs"
 continua como está. Só #janela é o app; a barra de cima (#mesa) é do protótipo.
-Siga o DESIGN.md. Do Argus vem só a estrutura: não copie código (AGPL-3.0), cores nem marca.
+Só a organização e o jeito vêm do Argus: não copie código (AGPL-3.0), logo nem textos dele.
 
-O que o dono quer: a mesma organização do Argus e bem minimalista. Sem texto sobrando: explicação só no clique.
+O que o dono quer: a tela no padrão do Argus, no tema claro, limpa e minimalista. Os detalhes melhoram depois.
+Abra o protótipo em "Tela cheia" para ver como fica maximizado.
+
+Cores: as de .claro, no começo do estilo, entram no lugar das cores de cores(), em pecas.rs. O claro é o padrão.
+  Fundo cinza bem claro, cartões quase brancos, linhas finas e azul só no que está escolhido ou ligado.
+  Losango, quadrado e círculo continuam sendo os sinais de problema, atenção e tudo certo.
+Letras: Segoe UI Variable, sem negrito. Números grandes em Segoe UI Light.
 
 Cabeçalho em duas linhas:
 1. Marca à esquerda, busca no meio da janela (Ctrl+F), minimizar, maximizar e fechar à direita.
-   A busca filtra a tela aberta e some nas telas sem lista.
-2. Links simples: Processos, Desempenho, Serviços, Inicialização, Conexões, Histórico, Componentes, Configurações e Sobre.
-   O atual tem um traço curto embaixo, sem caixa. Quem é técnico vê também "Todos os PCs", na linha de cima, ao lado de minimizar.
+   A busca filtra a tela aberta e some nas telas sem lista. O técnico vê também "Todos os PCs", ao lado de minimizar.
+2. Links simples, com um traço azul curto embaixo do atual. À direita, os botões da tela aberta.
 
 Processos:
-- Medidores: CPU, Memória, Disco, Rede e GPU. O clique abre Desempenho naquele recurso.
-- Tabela: Nome, CPU, Memória, Leitura, Gravação, Rede e GPU, com o total em cima do nome da coluna. O clique ordena.
-  Por nome, a lista fica em grupos (Aplicativos, Segundo plano, Windows). Por outra coluna, vira uma lista só, do maior ao menor.
-- Cada processo tem a logo do próprio programa (o ícone do .exe) e o nome. Nunca a inicial. Sem ícone, a janela genérica.
-- Não há linhas entre as fileiras. O fundo da célula usa a cor do recurso, e só em quem pesa.
-- A setinha abre as partes do programa. O clique na fileira abre o painel dele: uso, dados e "Encerrar processo".
+- Medidores: CPU, Memória, Disco, Rede e GPU. A linha fina no alto é o teto. O clique abre Desempenho naquele recurso.
+- Colunas: CPU, Memória, Leitura de disco, Gravação de disco, Rede e GPU, com o total em cima do nome.
+  Com 1600 ou mais de largura entram PID, Threads e Identificadores. O clique na coluna ordena.
+- Por nome, a lista fica em grupos (Aplicativos, Segundo plano, Windows). Por outra coluna, vira uma lista só.
+- Cada processo tem a logo do próprio programa (o ícone do .exe), o nome e o .exe em cinza. Sem ícone, a janela genérica.
+- Não há linhas entre as fileiras. O fundo laranja claro aparece só em quem pesa.
+- A setinha abre as partes do programa. O clique na fileira abre o painel dele, com "Encerrar processo".
 - "Encerrar" sempre pergunta antes. O grupo Windows não tem esse botão.
-- O painel começa em "Este PC": os problemas em uma linha cada (o clique explica) e as peças.
+- O painel começa em "Este PC": no quadro tracejado, os problemas em uma linha cada (o clique explica); depois, as peças.
 - Janela com menos de 1050 de largura: o painel começa fechado. Aberto, a tabela mostra só CPU e Memória.
 Desempenho: o ponteiro no gráfico diz quanto era naquele momento.
-Histórico: 24 horas de uso e as falhas de 30 dias; o clique na falha explica.
-Componentes: a saúde de cada peça, piores primeiro. É diferente do Argus de propósito (lá são miniaturas para a área de trabalho).
+Serviços: escolha uma fileira para usar iniciar, parar e reiniciar.
+Histórico: uso em 24 horas ou 7 dias; embaixo, os processos ou as falhas de 30 dias (o clique na falha explica).
+Componentes: a saúde das peças vem primeiro (isso é do Lince); depois os monitores, a bandeja e os limites.
 Configurações: para o técnico, junte aqui o que hoje está em Ajustes.
 A janela não rola: cada lista e cada painel rolam por conta própria.
 
-Medidas em px (1280x820 / menos de 1050 de largura): cabeçalho 52 / 46, links 42 / 36, medidores 132 / 92, painel 340 / 300,
-fileira 36 / 31, colunas de número 94 / 88, rodapé 32 / 28, margem 16 / 12.
+Medidas em px (larga / 1280x820 / menos de 1050 de largura): cabeçalho 52 / 52 / 46, links 42 / 42 / 36,
+medidores 130 / 128 / 96, painel 340 / 340 / 300, fileira 30 / 36 / 29, rodapé 32 / 32 / 30, margem 16 / 16 / 12.
 
 O que já existe: uso de CPU, memória, disco e rede do PC, programas (5 a 8), peças, problemas, falhas e o que inicia com o PC.
 
@@ -47,7 +54,7 @@ O que falta fazer, do mais fácil ao mais difícil. Dá para entregar uma aba po
 3. Nomes de CPU, GPU e rede (WMI: Win32_Processor, Win32_VideoController, Win32_NetworkAdapter).
 4. Leitura e gravação por processo (GetProcessIoCounters, diferença entre duas leituras). O contador soma também o que não
    é disco: confira com o Gerenciador de Tarefas.
-5. Serviços (EnumServicesStatusExW e QueryServiceConfig2W), só para ver. Conexões (GetExtendedTcpTable e GetExtendedUdpTable).
+5. Serviços (EnumServicesStatusExW e QueryServiceConfig2W); iniciar e parar pedem administrador. Conexões (GetExtendedTcpTable e GetExtendedUdpTable).
 6. Ligar e desligar na Inicialização, como o Gerenciador de Tarefas (StartupApproved), e encerrar processo.
    Itens de todos os usuários pedem administrador.
 7. GPU do PC e por processo (contadores "GPU Engine" do PDH).
@@ -55,20 +62,20 @@ O que falta fazer, do mais fácil ao mais difícil. Dá para entregar uma aba po
 Tudo isso é lido só com a janela aberta e fica neste PC. Não envie à central o que ela não recebe hoje: o README promete
 o que é coletado. Por isso a setinha mostra a parte ("Abas abertas", "Vídeo") e nunca o nome do site.
 O app foi reescrito em Rust por causa da memória (cerca de 45 MB): meça de novo depois de cada aba.
---gpu é uma cor nova, para entrar em cores().
+9. Os monitores de Componentes (na área de trabalho e na barra de tarefas) são telas novas. Deixe por último.
 Teclado: links, fileiras, setinhas e chaves recebem foco e respondem a Enter.
 -->
 <style>
-/* Cores de app/src/telas/pecas.rs, função cores(). Só --gpu é nova. */
+/* Tema claro neutro, escolhido pelo dono. Entra no lugar das cores de cores(), em app/src/telas/pecas.rs. */
 .claro {
-  --fundo:#e8eef0; --papel:#ffffff; --tinta:#143039; --suave:#4a626b; --linha:#c5d2d6; --calmo:#c9d8db;
-  --ruim:#b3261e; --medio-texto:#7d4f00; --bom:#1c7464;
-  --mem:#6b54c6; --disco:#0f7c9c; --cpu:#2f62c4; --rede:#a03f93; --gpu:#55742a; color-scheme:light;
+  --fundo:#f3f3f3; --papel:#fbfbfb; --tinta:#1b1b1b; --suave:#5e5e64; --linha:#e2e2e5; --calmo:#e9e9ec; --acento:#0067c0; --sobre-acento:#ffffff;
+  --ruim:#b3261e; --medio-texto:#965300; --bom:#1f8f4e; --calor:#f3b65c;
+  --mem:#6b54d6; --disco:#b07100; --cpu:#0f84ae; --rede:#1c8a4c; --gpu:#cf3268; color-scheme:light;
 }
 .escuro {
-  --fundo:#0e1a1e; --papel:#17272d; --tinta:#e3ecee; --suave:#9fb4bb; --linha:#2d434b; --calmo:#2f4750;
-  --ruim:#ff8478; --medio-texto:#f0be62; --bom:#4fb8a3;
-  --mem:#a594f5; --disco:#4fc0e0; --cpu:#7ea6ff; --rede:#d58fd0; --gpu:#a3bf74; color-scheme:dark;
+  --fundo:#202020; --papel:#2a2a2a; --tinta:#f2f2f2; --suave:#ababb0; --linha:#3b3b3e; --calmo:#3a3a3d; --acento:#4cc2ff; --sobre-acento:#10222c;
+  --ruim:#ff8478; --medio-texto:#f0b35e; --bom:#55c47f; --calor:#c4862a;
+  --mem:#a48cf8; --disco:#e3a63a; --cpu:#45b8de; --rede:#4fca82; --gpu:#f06a98; color-scheme:dark;
 }
 *, *::before, *::after { box-sizing:border-box; }
 body { margin:0; }
@@ -76,8 +83,8 @@ button, input { font:inherit; color:inherit; background:none; border:0; padding:
 button { text-align:left; cursor:pointer; }
 h1, h2, h3, p, ol, ul, dl, dd { margin:0; }
 ol, ul { padding:0; list-style:none; }
-:focus-visible { outline:2px solid var(--tinta); outline-offset:-2px; }
-.t { font-family:Bahnschrift, "DIN Alternate", "Segoe UI", sans-serif; font-weight:600; line-height:1.25; }
+:focus-visible { outline:2px solid var(--acento); outline-offset:-2px; }
+.t { font-family:"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; font-weight:400; line-height:1.25; }
 
 /* ---------- Mesa: controles do protótipo, fora do app ---------- */
 #mesa { min-height:100vh; padding:12px 16px 24px; background:var(--calmo); color:var(--tinta); font:13px/1.45 "Segoe UI", system-ui, sans-serif; }
@@ -109,18 +116,24 @@ ol, ul { padding:0; list-style:none; }
 .links { flex:none; display:flex; align-items:center; height:42px; padding:0 8px; }
 .link { position:relative; height:100%; padding:0 12px; color:var(--suave); white-space:nowrap; }
 .link:hover { color:var(--tinta); }
-.link.atual { color:var(--tinta); font-weight:600; }
-.link.atual::after { content:""; position:absolute; left:50%; bottom:5px; width:20px; height:3px; margin-left:-10px; border-radius:2px; background:var(--tinta); }
+.link.atual { color:var(--tinta); }
+.link.atual::after { content:""; position:absolute; left:50%; bottom:5px; width:20px; height:3px; margin-left:-10px; border-radius:2px; background:var(--acento); }
 .links .fim { display:flex; gap:8px; margin-left:auto; padding-right:8px; }
-.bot { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:32px; padding:0 12px; border:1px solid var(--linha); border-radius:6px; white-space:nowrap; }
-.bot:hover, .bot[aria-pressed=true] { background:var(--calmo); }
+.bot { display:inline-flex; background:var(--papel); align-items:center; justify-content:center; gap:8px; min-height:32px; padding:0 12px; border:1px solid var(--linha); border-radius:6px; white-space:nowrap; }
+.bot:not([disabled]):hover { background:var(--calmo); }
 .bot.so { width:34px; padding:0; }
-.bot.forte { flex:1; border-color:transparent; background:var(--tinta); color:var(--papel); }
+.bot[disabled] { opacity:.4; cursor:default; }
+.bot[aria-pressed=true] { color:var(--acento); background:var(--papel); }
+.bot.forte { flex:1; border-color:transparent; background:var(--acento); color:var(--sobre-acento); }
+.bot.forte:hover { filter:brightness(1.08); }
 #corpo { flex:1; min-height:0; display:flex; flex-direction:column; gap:12px; padding:4px 16px 12px; }
 .rodape { flex:none; display:flex; gap:20px; align-items:center; height:32px; padding:0 16px; font-size:12px; color:var(--suave); }
 .rodape b { font-weight:400; color:var(--tinta); }
 .rodape .estado { font-size:12px; }
 .rodape button:hover { text-decoration:underline; }
+.cap { display:flex; align-items:center; gap:7px; height:24px; padding:0 10px; border:1px solid var(--linha); border-radius:12px; background:var(--papel); }
+.cap .i { width:13px; height:13px; }
+.so-larga { display:none; }
 .rodape .fim { display:flex; align-items:center; gap:8px; margin-left:auto; }
 
 /* ---------- Pedaços comuns ---------- */
@@ -140,6 +153,9 @@ ol, ul { padding:0; list-style:none; }
 .estado { display:flex; align-items:center; gap:8px; font-weight:600; }
 .limite { color:var(--medio-texto) !important; }
 .ponto { width:7px; height:7px; border-radius:50%; flex:none; background:var(--cor); }
+.quad { width:8px; height:8px; border-radius:2px; }
+.pilula { flex:none; padding:0 8px; border-radius:9px; background:var(--calmo); font-size:12px; }
+.tracejada { stroke-dasharray:4 3; }
 .curva { display:block; width:100%; height:100%; }
 .curva .area { fill:var(--cor); opacity:.14; }
 .curva .linha { fill:none; stroke:var(--cor); stroke-width:1.6; vector-effect:non-scaling-stroke; }
@@ -153,17 +169,20 @@ details[open] summary svg { transform:rotate(90deg); }
 details .dentro { display:grid; gap:6px; padding-top:2px; max-width:75ch; }
 details li { display:flex; gap:8px; }
 
-/* ---------- Medidores ---------- */
-.faixa { flex:none; height:132px; display:grid; grid-template:minmax(0,1fr) / repeat(5, minmax(0,1fr)); overflow:hidden; }
-.med { position:relative; min-width:0; padding:12px 16px; }
+/* ---------- Medidores: a linha fina no alto é o teto da escala ---------- */
+.faixa { flex:none; height:128px; display:grid; grid-template:minmax(0,1fr) / 1.25fr repeat(4, minmax(0,1fr)); overflow:hidden; }
+.med { position:relative; min-width:0; padding:10px 16px; }
 .med + .med { border-left:1px solid var(--linha); }
-.med:hover { background:color-mix(in srgb, var(--calmo) 30%, transparent); }
-.med .nome { display:flex; align-items:center; gap:8px; font-size:13px; white-space:nowrap; }
-.med .teto { margin-left:auto; font-size:12px; color:var(--suave); }
-.med .grande { position:relative; margin-top:4px; font-size:34px; font-weight:400; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.med .grande small { font-size:15px; color:var(--suave); }
-.med .palavra { position:relative; font-size:13px; color:var(--suave); white-space:nowrap; }
-.med .graf { position:absolute; inset:38px 0 0 42%; -webkit-mask-image:linear-gradient(90deg, transparent, #000 50%); mask-image:linear-gradient(90deg, transparent, #000 50%); }
+.med:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
+.med::after { content:""; position:absolute; top:24px; left:30%; right:0; height:1px; background:linear-gradient(90deg, transparent, var(--linha) 40%); }
+.med .teto { position:absolute; top:4px; right:16px; font-size:12px; color:var(--suave); }
+.med .nome { display:flex; align-items:center; gap:8px; margin-top:4px; font-size:13px; white-space:nowrap; }
+.med .grande { position:relative; margin-top:3px; font:300 35px/1.25 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", system-ui, sans-serif; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.med .grande small { font-size:16px; color:var(--suave); }
+.med .palavra { position:relative; font-size:12px; color:var(--suave); white-space:nowrap; }
+.med .graf { position:absolute; inset:25px 0 6px 44%; -webkit-mask-image:linear-gradient(90deg, transparent, #000 45%); mask-image:linear-gradient(90deg, transparent, #000 45%); }
+
+.med:nth-child(n+4) .graf { left:58%; }
 
 /* ---------- Tabelas: sem linhas entre as fileiras ---------- */
 .area { flex:1; min-height:0; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); overflow:hidden; }
@@ -176,35 +195,36 @@ details li { display:flex; gap:8px; }
 .simples .lin { gap:16px; padding-right:16px; }
 .lin.clica { cursor:pointer; }
 .lin.clica:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent); }
-.lin.sel { background:var(--calmo); box-shadow:inset 3px 0 0 var(--tinta); }
+.lin.sel { background:color-mix(in srgb, var(--acento) 10%, transparent); box-shadow:inset 3px 0 0 var(--acento); }
 .cabeca { position:sticky; top:0; z-index:1; min-height:40px; background:var(--papel); border-bottom:1px solid var(--linha); font-size:13px; color:var(--suave); }
 .procs .cabeca { min-height:58px; }
 .cabeca button:hover { color:var(--tinta); }
-.cabeca .atual { color:var(--tinta); font-weight:600; }
+.cabeca .atual { color:var(--tinta); }
+.cabeca .nota { font-size:12px; }
+.cabeca.baixa { min-height:32px !important; } .cabeca.baixa .num { flex-direction:row; align-items:center; justify-content:flex-end; }
+.ord { width:12px; height:12px; margin-left:4px; vertical-align:-1px; }
+.tend { width:80px; height:20px; }
 .num { padding-right:16px; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .procs .num { align-self:stretch; display:flex; align-items:center; justify-content:flex-end; }
 .procs .cabeca .num { flex-direction:column; align-items:flex-end; justify-content:center; }
 .cabeca b { font-size:16px; font-weight:400; color:var(--tinta); }
-.calor { background:color-mix(in srgb, var(--cor) calc(var(--f) * 38%), transparent); }
+.calor { background:color-mix(in srgb, var(--calor) calc(var(--f) * 48%), transparent); }
 .zero { color:var(--suave); }
-.titulo-tab { font-size:16px; color:var(--tinta); }
 .nomeia { display:flex; align-items:center; gap:10px; }
 .seta { display:grid; place-items:center; width:20px; height:28px; flex:none; margin-left:-6px; color:var(--suave); }
 .seta .i { width:15px; height:15px; }
 .seta[aria-expanded=true] .i { transform:rotate(90deg); }
 button.seta:hover { color:var(--tinta); }
 .grupo-lin { min-height:34px; background:color-mix(in srgb, var(--calmo) 28%, transparent); }
-.grupo-lin .nomeia { font-weight:600; }
 .grupo-lin .num { color:var(--suave); }
-.conta { font-size:12px; font-weight:400; color:var(--suave); }
 .filho .nomeia { padding-left:44px; color:var(--suave); }
 .etiqueta { flex:none; padding:0 9px; border:1px solid currentColor; border-radius:10px; color:var(--medio-texto); font-size:12px; white-space:nowrap; }
 .pe { flex:none; display:flex; justify-content:space-between; gap:20px; padding:9px 16px; border-top:1px solid var(--linha); font-size:12px; color:var(--suave); }
-.mono { font-family:"Cascadia Mono", Consolas, monospace; font-size:12px; color:var(--suave); }
-.chave { position:relative; width:34px; height:18px; flex:none; border-radius:9px; background:var(--calmo); }
+.mono { font-family:"Cascadia Mono", Consolas, monospace; font-size:12.5px; color:var(--suave); white-space:nowrap; }
+.chave { position:relative; width:38px; height:20px; flex:none; border:1px solid var(--suave); border-radius:10px; }
 .chave::after { content:""; position:absolute; top:3px; left:3px; width:12px; height:12px; border-radius:50%; background:var(--suave); }
-.chave[aria-checked=true] { background:var(--tinta); }
-.chave[aria-checked=true]::after { left:19px; background:var(--papel); }
+.chave[aria-checked=true] { border-color:var(--acento); background:var(--acento); }
+.chave[aria-checked=true]::after { left:21px; background:var(--sobre-acento); }
 
 /* ---------- Painel ---------- */
 .painel { display:flex; flex-direction:column; min-width:0; }
@@ -215,12 +235,13 @@ button.seta:hover { color:var(--tinta); }
 .painel .fechar .i { width:18px; height:18px; }
 .fechar { align-self:flex-start; padding:4px; border-radius:6px; }
 .fechar:hover { background:var(--calmo); }
-.achado { flex:none; display:flex; align-items:center; gap:10px; margin:0 16px 8px; padding:9px 12px; border:1px solid var(--linha); border-radius:6px; font-weight:600; }
-button.achado:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent); }
+.dicas { flex:none; margin:0 16px 10px; padding:4px; border:1px dashed color-mix(in srgb, var(--suave) 45%, transparent); border-radius:6px; }
+.achado { display:flex; align-items:center; gap:10px; width:100%; padding:8px 10px; border-radius:4px; }
+button.achado:hover { background:var(--calmo); }
 .achado .i { width:16px; height:16px; margin-left:auto; color:var(--suave); }
 .item { flex:none; display:grid; grid-template-columns:auto minmax(0,1fr); gap:0 14px; align-items:center; width:100%; padding:9px 18px; }
 button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent); }
-.item strong { font-weight:600; }
+.item strong { font-weight:400; }
 .quadro { --c:var(--cor, var(--suave)); display:grid; place-items:center; width:36px; height:36px; flex:none; border-radius:7px; background:color-mix(in srgb, var(--c) 15%, transparent); color:var(--c); }
 .texto { display:grid; gap:12px; padding:0 18px 16px; }
 .texto h3 { font-size:14px; }
@@ -228,65 +249,90 @@ button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent)
 .mini { position:relative; height:72px; padding:8px 12px; border:1px solid var(--linha); border-radius:6px; overflow:hidden; }
 .mini b { display:block; position:relative; font-size:18px; font-weight:400; }
 .mini .graf { position:absolute; inset:46px 0 0; }
+.painel .fatos { flex:none; }
 .fatos { display:grid; grid-template-columns:auto minmax(0,1fr); gap:8px 20px; padding:0 18px 16px; }
 .fatos dt { color:var(--suave); } .fatos dd { overflow-wrap:anywhere; }
 .acoes { flex:none; position:sticky; bottom:0; display:flex; gap:10px; margin-top:auto; padding:12px 18px; border-top:1px solid var(--linha); background:var(--papel); }
 
 /* ---------- Desempenho ---------- */
-.desemp { flex:1; min-height:0; display:grid; grid-template:minmax(0,1fr) / 250px minmax(0,1fr); gap:12px; }
-.rec { display:grid; grid-template-columns:minmax(0,1fr) 72px; gap:10px; align-items:center; width:100%; padding:10px 12px; border:1px solid transparent; border-radius:8px; }
-.rec:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent); }
-.rec[aria-pressed=true] { background:var(--papel); border-color:var(--linha); box-shadow:inset 3px 0 0 var(--tinta); }
-.rec .graf { height:38px; border:1px solid color-mix(in srgb, var(--cor) 55%, transparent); border-radius:4px; overflow:hidden; }
-.grandao { display:flex; flex-direction:column; min-width:0; padding:18px 20px; }
+.desemp { flex:1; min-height:0; display:grid; grid-template:minmax(0,1fr) / 244px minmax(0,1fr); gap:16px; }
+.rec { display:grid; grid-template-columns:minmax(0,1fr) 76px; gap:12px; align-items:center; width:100%; margin-bottom:4px; padding:9px 12px; border:1px solid transparent; border-radius:6px; }
+.rec:hover { background:var(--calmo); }
+.rec[aria-pressed=true] { background:var(--papel); border-color:var(--linha); box-shadow:inset 3px 0 0 var(--acento); }
+.rec .graf { height:40px; border:1px solid color-mix(in srgb, var(--cor) 55%, transparent); border-radius:3px; overflow:hidden; }
+.grandao { display:flex; flex-direction:column; min-width:0; padding:16px 22px; }
 .linha-t { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
-.linha-t h1 { font-size:24px; }
+.linha-t h1 { font-size:26px; }
 .plano { position:relative; flex:1; min-height:110px; margin:4px 0; border:1px solid color-mix(in srgb, var(--cor) 55%, transparent); border-radius:4px; overflow:hidden;
-  background:linear-gradient(var(--linha) 1px, transparent 1px) 0 -1px / 100% 25%, linear-gradient(90deg, var(--linha) 1px, transparent 1px) -1px 0 / 16.666% 100%; }
-.dados { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:18px 20px; padding-top:20px; }
-.dados dd { font-size:19px; }
+  background:linear-gradient(color-mix(in srgb, var(--cor) 16%, transparent) 1px, transparent 1px) 0 -1px / 100% 25%, linear-gradient(90deg, color-mix(in srgb, var(--cor) 16%, transparent) 1px, transparent 1px) -1px 0 / 16.666% 100%; }
+.legenda { display:flex; gap:20px; padding-top:8px; font-size:12px; color:var(--suave); }
+.legenda span { display:flex; align-items:center; gap:7px; } .legenda i { width:16px; border-top:2px solid var(--cor); } .legenda .tracos { border-top-style:dashed; }
+.dados { flex:none; display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:32px; padding-top:18px; }
+.grandes { display:grid; grid-template-columns:repeat(auto-fill, minmax(130px, 1fr)); align-content:start; gap:14px 20px; }
+.grandes dd { font-size:20px; }
+.dados .fatos { align-content:start; gap:5px 24px; padding:0; }
 
 /* ---------- Histórico ---------- */
-.fichas { display:flex; gap:6px; }
-.ficha { display:flex; align-items:center; gap:8px; padding:6px 12px; border-radius:6px; }
-.ficha:hover { background:color-mix(in srgb, var(--calmo) 50%, transparent); } .ficha[aria-pressed=true] { background:var(--calmo); font-weight:600; }
-.dia { flex:none; height:236px; display:flex; flex-direction:column; padding:12px 16px 8px; }
-.dia .plano { min-height:0; border-color:var(--linha); background-size:100% 25%, 25% 100%; }
+.fichas { flex:none; display:flex; align-items:center; gap:6px; }
+.ficha { display:flex; align-items:center; gap:9px; padding:5px 12px; border-radius:6px; color:var(--suave); }
+.ficha b { min-width:38px; font-weight:400; color:var(--tinta); }
+.ficha:hover { background:var(--calmo); } .ficha[aria-pressed=true] { background:color-mix(in srgb, var(--cor) 18%, transparent); color:var(--tinta); }
+.dia { flex:1.35; min-height:0; display:flex; flex-direction:column; padding:14px 18px 8px; }
+.com-eixo { flex:1; min-height:0; display:grid; grid-template-columns:42px minmax(0,1fr); }
+.eixo-y { display:flex; flex-direction:column; justify-content:space-between; font-size:11px; color:var(--suave); }
+.dia .plano { min-height:0; margin:6px 0; border-color:var(--linha); } .dia > .eixo { padding-left:42px; }
 .eixo { display:flex; justify-content:space-between; font-size:12px; color:var(--suave); }
-.trinta { flex:none; display:grid; grid-template-columns:repeat(30, 1fr); gap:3px; padding:0 16px; }
-.trinta div { display:flex; flex-direction:column; justify-content:flex-end; gap:2px; height:40px; border-bottom:2px solid var(--calmo); }
-.trinta i { flex:0 0 7px; margin-bottom:1px; border-radius:2px; background:var(--suave); }
-.porque { display:grid; gap:6px; padding:2px 20px 14px 146px; max-width:90ch; color:var(--suave); }
+.porque { display:grid; gap:6px; padding:2px 20px 14px 162px; max-width:90ch; color:var(--suave); }
 
-/* ---------- Ajustes e Sobre ---------- */
-.folha { width:100%; max-width:760px; margin:0 auto; padding:8px 0; }
-.folha h2 { margin:18px 0 8px; font-size:15px; } .folha h2:first-child { margin-top:4px; }
-.ajuste { display:flex; align-items:center; gap:14px; min-height:62px; margin-bottom:6px; padding:10px 18px; }
-.ajuste > div:nth-child(2) { flex:1; }
-.troca { display:flex; gap:2px; padding:3px; border:1px solid var(--linha); border-radius:7px; }
-.troca button { padding:4px 12px; border-radius:5px; color:var(--suave); }
-.troca button[aria-pressed=true] { background:var(--calmo); color:var(--tinta); }
-.capa { display:flex; align-items:center; gap:24px; margin-bottom:14px; padding:24px 28px; }
-.capa svg { width:80px; height:80px; flex:none; } .capa h1 { font-size:26px; } .capa .nota { margin-top:6px; }
+/* ---------- Componentes, Configurações e Sobre ---------- */
+.com-menu > .rola { position:relative; } .com-menu .folha > div { margin-bottom:22px; } .com-menu .cartao { margin-bottom:6px; }
+.com-menu { flex:1; min-height:0; display:grid; grid-template:minmax(0,1fr) / 220px minmax(0,780px); gap:32px; justify-content:center; padding-top:8px; }
+.parte { position:relative; display:flex; align-items:center; gap:12px; width:100%; min-height:36px; margin-bottom:4px; padding:0 14px; border:1px solid transparent; border-radius:6px; }
+.parte .i { color:var(--suave); } .parte:hover { background:var(--calmo); }
+.parte[aria-current] { background:var(--papel); border-color:var(--linha); box-shadow:inset 3px 0 0 var(--acento); }
+.folha { width:100%; max-width:780px; margin:0 auto; padding:4px 0 12px; }
+.folha h2 { margin:4px 0 12px; font-size:16px; } .cartao + h2 { margin-top:24px; }
+.folha > .cartao { margin-bottom:6px; }
+.ajuste { display:flex; align-items:center; gap:16px; width:100%; min-height:66px; padding:10px 18px; }
+.ajuste > div:nth-child(2) { flex:1; min-width:0; }
+.limpo:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); } .limpo + .texto { padding-left:72px; }
+.troca { display:flex; gap:2px; padding:2px; border:1px solid var(--linha); border-radius:6px; }
+.troca button { display:grid; place-items:center; min-height:26px; padding:0 12px; border:1px solid transparent; border-radius:5px; color:var(--suave); white-space:nowrap; }
+.troca button[aria-pressed=true] { background:var(--papel); border-color:var(--linha); color:var(--tinta); }
+.links .troca button { padding:0 8px; }
+.capa { display:flex; align-items:center; gap:26px; padding:24px; } .capa > svg { width:84px; height:84px; flex:none; } .capa > div:nth-child(2) { flex:1; }
+.capa h1 { font-size:26px; } .capa p { margin-top:6px; } .pilha { display:grid; gap:8px; width:180px; }
+.site { display:flex; align-items:center; gap:12px; padding:18px; } .site > .i { width:30px; height:30px; } .site > div { flex:1; margin-left:6px; }
+.miniatura { display:grid; grid-template-columns:minmax(0,1fr) 300px; overflow:hidden; } .miniatura > div:first-child { padding:18px; } .miniatura p { margin-top:8px; max-width:44ch; }
+.previa { display:flex; min-height:150px; background:linear-gradient(170deg, color-mix(in srgb, var(--cpu) 22%, var(--papel)), color-mix(in srgb, var(--mem) 20%, var(--papel))); }
+.janelinha { display:grid; gap:4px; width:210px; margin:auto; } .medidor { display:grid; grid-template-columns:58px minmax(0,1fr) 38px; align-items:center; gap:8px; padding:7px 10px; border-radius:5px; background:color-mix(in srgb, var(--papel) 75%, transparent); font-size:12px; } .medidor b { font-weight:400; font-size:15px; text-align:right; }
+.trilho { height:4px; border-radius:2px; background:var(--linha); } .trilho i { display:block; height:100%; border-radius:2px; background:var(--cor); }
+.tarefas { display:flex; gap:18px; width:100%; align-self:flex-end; padding:12px 14px; background:#1f1f1f; color:#f2f2f2; font-size:12px; } .tarefas > :last-child { margin-left:auto; }
 .mira { position:absolute; inset:0 auto; width:1px; background:var(--suave); pointer-events:none; } .mira[hidden] { display:none; }
 .dica { position:absolute; top:10px; left:10px; padding:4px 10px; border:1px solid var(--linha); border-radius:6px; background:var(--papel); font-size:13px; white-space:nowrap; }
 .vira .dica { left:auto; right:10px; }
 .exe { flex:0 1 auto; min-width:0; }
+.prende { flex:0 1 auto; } .prende ~ .exe { flex-shrink:99; }
 
+/* Janela larga, como a maximizada em Full HD. */
+@container janela (min-width:1600px) {
+  .barra { grid-template-columns:1fr 480px 1fr; } .link { padding:0 14px; } .so-larga { display:flex; }
+  .lin { min-height:30px; } .procs .cabeca { min-height:54px; } .faixa { height:130px; }
+}
 /* Janela com menos de 1050 de largura, até a mínima: 900×560. */
 @container janela (max-width:1050px) {
   .barra { height:46px; grid-template-columns:1fr 320px 1fr; } .busca { height:30px; }
-  .links { height:36px; font-size:13px; } .link { padding:0 9px; } .bot { min-height:28px; } .bot.so { width:30px; }
-  #corpo { gap:10px; padding:2px 12px 8px; } .rodape { height:28px; }
-  .faixa { height:92px; } .med { padding:7px 12px; } .med .grande { margin-top:0; font-size:25px; } .med .grande small { font-size:12px; } .med .palavra { font-size:12px; } .med .graf { inset:28px 0 0 48%; }
-  .lin { min-height:31px; font-size:13px; } .grupo-lin { min-height:29px; } .cabeca { min-height:34px; font-size:12px; } .procs .cabeca { min-height:48px; }
+  .links { height:36px; font-size:13px; } .link { padding:0 8px; } .links .fim { gap:5px; } .bot { min-height:28px; } .bot.so { width:28px; } .links .troca button { min-height:22px; padding:0 4px; }
+  #corpo { gap:10px; padding:2px 12px 6px; } .rodape { height:30px; padding:0 12px; } .cap { height:22px; }
+  .faixa { height:96px; } .med { padding:4px 12px; } .med .teto { top:3px; right:12px; font-size:11px; } .med::after { top:20px; } .med .nome { font-size:12px; } .med .grande { margin-top:0; font-size:26px; } .med .grande small { font-size:12px; } .med .palavra { font-size:11px; } .med .graf { inset:21px 0 4px 48%; } .med:nth-child(n+4) .graf { left:66%; }
+  .lin { min-height:29px; font-size:13px; } .simples .lin { gap:12px; } .cabeca { min-height:34px; font-size:12px; } .procs .cabeca { min-height:48px; } .num { padding-right:10px; } .mono { font-size:12px; }
   .area.dois { grid-template-columns:minmax(0,1fr) 300px; }
-  .painel { font-size:13px; } .painel .topo { padding:12px 14px 10px; } .item { padding:7px 14px; } .achado { margin:0 12px 6px; }
-  .texto, .fatos, .minis { padding-inline:14px; } .mini { height:62px; padding:5px 10px; } .mini .graf { inset:42px 0 0; } .acoes { padding:8px 14px; }
-  .desemp { grid-template-columns:210px minmax(0,1fr); } .rec { padding:6px 10px; font-size:13px; grid-template-columns:minmax(0,1fr) 60px; } .rec .graf { height:32px; }
-  .grandao { padding:12px 16px; } .dados { gap:10px 16px; padding-top:10px; grid-template-columns:repeat(auto-fill, minmax(140px, 1fr)); } .dados dd { font-size:16px; }
-  .dia { height:160px; padding:8px 14px 6px; } .trinta div { height:28px; } .trinta i { flex-basis:5px; }
-  .larga { display:none; }
+  .painel { font-size:13px; } .painel .topo { padding:12px 14px 10px; } .item { padding:7px 14px; } .dicas { margin:0 12px 6px; } .achado { padding:6px 8px; }
+  .texto, .painel .fatos, .minis { padding-inline:14px; } .mini { height:62px; padding:5px 10px; } .mini .graf { inset:42px 0 0; } .acoes { padding:8px 14px; }
+  .desemp { grid-template-columns:206px minmax(0,1fr); gap:12px; } .rec { padding:5px 10px; font-size:13px; grid-template-columns:minmax(0,1fr) 58px; } .rec .graf { height:32px; }
+  .grandao { padding:10px 16px; } .linha-t h1 { font-size:21px; } .dados { gap:20px; padding-top:10px; font-size:13px; } .grandes { grid-template-columns:repeat(auto-fill, minmax(96px, 1fr)); gap:6px 14px; } .grandes dd { font-size:16px; } .dados .fatos { gap:2px 16px; }
+  .fichas { font-size:13px; } .ficha { padding:4px 8px; gap:7px; } .ficha b { min-width:0; } .dia { flex:1; padding:8px 14px 4px; }
+  .com-menu { grid-template-columns:186px minmax(0,1fr); gap:18px; } .parte { padding:0 10px; gap:10px; font-size:13px; } .miniatura { grid-template-columns:minmax(0,1fr) 240px; } .previa { min-height:128px; } .janelinha { width:200px; } .ajuste { min-height:58px; }
 }
 </style>
 </head>
@@ -314,7 +360,20 @@ button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent)
 <g id="timer"><line x1="10" x2="14" y1="2" y2="2" /> <line x1="12" x2="15" y1="14" y2="11" /> <circle cx="12" cy="14" r="8" /></g>
 <g id="shield"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></g>
 <g id="file-text"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z" /> <path d="M14 2v5a1 1 0 0 0 1 1h5" /> <path d="M10 9H8" /> <path d="M16 13H8" /> <path d="M16 17H8" /></g>
+<g id="cima"><path d="m18 15-6-6-6 6"/></g>
+<g id="baixo"><path d="m6 9 6 6 6-6"/></g>
+<g id="grade"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></g>
+<g id="lista"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></g>
+<g id="parar"><rect x="5" y="5" width="14" height="14" rx="1.500"/></g>
+<g id="repetir"><path d="M21 12a9 9 0 1 1-2.640-6.360L21 8M21 3v5h-5"/></g>
+<g id="olho"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></g>
+<g id="bandeja"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 15h18"/></g>
+<g id="aviso"><path d="m21.700 18-8-14a2 2 0 0 0-3.400 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.700-3M12 9v4M12 17h.01"/></g>
+<g id="olho-fechado"><path d="M10.700 5.100A10 10 0 0 1 12 5c6.500 0 10 7 10 7a17 17 0 0 1-2.500 3.400M6.600 6.600A17 17 0 0 0 2 12s3.500 7 10 7a10 10 0 0 0 5.400-1.600M9.900 9.900a3 3 0 0 0 4.200 4.200M3 3l18 18"/></g>
 <g id="github"><path d="M15 22v-4a4.800 4.800 0 0 0-1-3.500c3 0 6-2 6-5.500.080-1.250-.270-2.480-1-3.500.280-1.150.280-2.350 0-3.500 0 0-1 0-3 1.500-2.640-.500-5.360-.500-8 0C6 2 5 2 5 2c-.300 1.150-.300 2.350 0 3.500A5.400 5.400 0 0 0 4 9c0 3.500 3 5.500 6 5.500-.390.490-.680 1.050-.850 1.650-.170.600-.220 1.230-.150 1.850v4M9 18c-4.510 2-5-2-7-2"/></g>
+<symbol id="p-edge" viewBox="0 0 256 256"><defs><radialGradient id="edge-SVGHFrboeCQ" cx="161.83" cy="788.401" r="95.38" gradientTransform="matrix(.9999 0 0 .9498 -4.622 -570.387)" gradientUnits="userSpaceOnUse"><stop offset=".72" stop-opacity="0"/><stop offset=".95" stop-opacity=".53"/><stop offset="1"/></radialGradient><radialGradient id="edge-SVGVG94vbPK" cx="-773.636" cy="746.715" r="143.24" gradientTransform="matrix(.15 -.9898 .8 .12 -410.718 -656.341)" gradientUnits="userSpaceOnUse"><stop offset=".76" stop-opacity="0"/><stop offset=".95" stop-opacity=".5"/><stop offset="1"/></radialGradient><radialGradient id="edge-SVGw2d8JdCl" cx="230.593" cy="-106.038" r="202.43" gradientTransform="matrix(-.04 .9998 -2.1299 -.07998 -190.775 -191.635)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#35c1f1"/><stop offset=".11" stop-color="#34c1ed"/><stop offset=".23" stop-color="#2fc2df"/><stop offset=".31" stop-color="#2bc3d2"/><stop offset=".67" stop-color="#36c752"/></radialGradient><radialGradient id="edge-SVGIqWItcPR" cx="536.357" cy="-117.703" r="97.34" gradientTransform="matrix(.28 .9598 -.78 .23 -1.928 -410.318)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#66eb6e"/><stop offset="1" stop-color="#66eb6e" stop-opacity="0"/></radialGradient><linearGradient id="edge-SVGktZSUcGK" x1="63.334" x2="241.617" y1="757.83" y2="757.83" gradientTransform="translate(-4.63 -580.81)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#0c59a4"/><stop offset="1" stop-color="#114a8b"/></linearGradient><linearGradient id="edge-SVGaPqZBebW" x1="157.401" x2="46.028" y1="680.556" y2="801.868" gradientTransform="translate(-4.63 -580.81)" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#1b9de2"/><stop offset=".16" stop-color="#1595df"/><stop offset=".67" stop-color="#0680d7"/><stop offset="1" stop-color="#0078d4"/></linearGradient></defs><path fill="url(#edge-SVGktZSUcGK)" d="M231 190.5c-3.4 1.8-6.9 3.4-10.5 4.7c-11.5 4.3-23.6 6.5-35.9 6.5c-47.3 0-88.5-32.5-88.5-74.3c.1-11.4 6.4-21.9 16.4-27.3c-42.8 1.8-53.8 46.4-53.8 72.5c0 73.9 68.1 81.4 82.8 81.4c7.9 0 19.8-2.3 27-4.6l1.3-.4c27.6-9.5 51-28.1 66.6-52.8c1.2-1.9.6-4.3-1.2-5.5c-1.3-.8-2.9-.9-4.2-.2"/><path fill="url(#edge-SVGHFrboeCQ)" d="M231 190.5c-3.4 1.8-6.9 3.4-10.5 4.7c-11.5 4.3-23.6 6.5-35.9 6.5c-47.3 0-88.5-32.5-88.5-74.3c.1-11.4 6.4-21.9 16.4-27.3c-42.8 1.8-53.8 46.4-53.8 72.5c0 73.9 68.1 81.4 82.8 81.4c7.9 0 19.8-2.3 27-4.6l1.3-.4c27.6-9.5 51-28.1 66.6-52.8c1.2-1.9.6-4.3-1.2-5.5c-1.3-.8-2.9-.9-4.2-.2" opacity=".35"/><path fill="url(#edge-SVGaPqZBebW)" d="M105.7 241.4c-8.9-5.5-16.6-12.8-22.7-21.3c-26.3-36-18.4-86.5 17.6-112.8c3.8-2.7 7.7-5.2 11.9-7.2c3.1-1.5 8.4-4.1 15.5-4c10.1.1 19.6 4.9 25.7 13c4 5.4 6.3 11.9 6.4 18.7c0-.2 24.5-79.6-80-79.6c-43.9 0-80 41.7-80 78.2c-.2 19.3 4 38.5 12.1 56c27.6 58.8 94.8 87.6 156.4 67.1c-21.1 6.6-44.1 3.7-62.9-8.1"/><path fill="url(#edge-SVGVG94vbPK)" d="M105.7 241.4c-8.9-5.5-16.6-12.8-22.7-21.3c-26.3-36-18.4-86.5 17.6-112.8c3.8-2.7 7.7-5.2 11.9-7.2c3.1-1.5 8.4-4.1 15.5-4c10.1.1 19.6 4.9 25.7 13c4 5.4 6.3 11.9 6.4 18.7c0-.2 24.5-79.6-80-79.6c-43.9 0-80 41.7-80 78.2c-.2 19.3 4 38.5 12.1 56c27.6 58.8 94.8 87.6 156.4 67.1c-21.1 6.6-44.1 3.7-62.9-8.1" opacity=".41"/><path fill="url(#edge-SVGw2d8JdCl)" d="M152.3 148.9c-.8 1-3.3 2.5-3.3 5.7c0 2.6 1.7 5.1 4.7 7.2c14.4 10 41.5 8.7 41.6 8.7c10.7 0 21.1-2.9 30.3-8.3c18.8-11 30.4-31.1 30.4-52.9c.3-22.4-8-37.3-11.3-43.9C223.5 23.9 177.7 0 128 0C58 0 1 56.2 0 126.2c.5-36.5 36.8-66 80-66c3.5 0 23.5.3 42 10.1c16.3 8.6 24.9 18.9 30.8 29.2c6.2 10.7 7.3 24.1 7.3 29.5c0 5.3-2.7 13.3-7.8 19.9"/><path fill="url(#edge-SVGIqWItcPR)" d="M152.3 148.9c-.8 1-3.3 2.5-3.3 5.7c0 2.6 1.7 5.1 4.7 7.2c14.4 10 41.5 8.7 41.6 8.7c10.7 0 21.1-2.9 30.3-8.3c18.8-11 30.4-31.1 30.4-52.9c.3-22.4-8-37.3-11.3-43.9C223.5 23.9 177.7 0 128 0C58 0 1 56.2 0 126.2c.5-36.5 36.8-66 80-66c3.5 0 23.5.3 42 10.1c16.3 8.6 24.9 18.9 30.8 29.2c6.2 10.7 7.3 24.1 7.3 29.5c0 5.3-2.7 13.3-7.8 19.9"/></symbol>
+<symbol id="p-generico" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="1.5" fill="#fff" stroke="#8a96a3" stroke-width="1.4"/><path fill="#c9d3dc" d="M2.700 4.700h18.600V8H2.700z"/><path fill="#1277cf" d="M7.500 10h9v7.500h-9z"/></symbol>
+<symbol id="p-servico" viewBox="0 0 24 24"><g fill="none" stroke="#5f7f9c" stroke-width="1.8"><circle cx="12" cy="12" r="7.200"/><circle cx="12" cy="12" r="2.600"/><path stroke-linecap="round" d="M12 2v2.600M12 19.400V22M2 12h2.600M19.400 12H22M4.900 4.900l1.900 1.900M17.200 17.200l1.900 1.900M4.900 19.100l1.900-1.900M17.200 6.800l1.900-1.900"/></g></symbol>
 <symbol id="p-chrome" viewBox="0 0 256 256"><path fill="#fff" d="M128.003 199.216c39.335 0 71.221-31.888 71.221-71.223S167.338 56.77 128.003 56.77S56.78 88.658 56.78 127.993s31.887 71.223 71.222 71.223"/><path fill="#229342" d="M35.89 92.997Q27.92 79.192 17.154 64.02a127.98 127.98 0 0 0 110.857 191.981q17.671-24.785 23.996-35.74q12.148-21.042 31.423-60.251v-.015a63.993 63.993 0 0 1-110.857.017Q46.395 111.19 35.89 92.998"/><path fill="#fbc116" d="M128.008 255.996A127.97 127.97 0 0 0 256 127.997A128 128 0 0 0 238.837 64q-36.372-3.585-53.686-3.585q-19.632 0-57.152 3.585l-.014.01a63.99 63.99 0 0 1 55.444 31.987a63.99 63.99 0 0 1-.001 64.01z"/><path fill="#1a73e8" d="M128.003 178.677c27.984 0 50.669-22.685 50.669-50.67s-22.685-50.67-50.67-50.67c-27.983 0-50.669 22.686-50.669 50.67s22.686 50.67 50.67 50.67"/><path fill="#e33b2e" d="M128.003 64.004H238.84a127.973 127.973 0 0 0-221.685.015l55.419 95.99l.015.008a63.993 63.993 0 0 1 55.415-96.014z"/></symbol>
 <symbol id="p-teams" viewBox="0 -8.5 256 256"><defs><linearGradient id="teams-SVGCo9xpmZW" x1="17.372%" x2="82.628%" y1="-6.51%" y2="106.51%"><stop offset="0%" stop-color="#5a62c3"/><stop offset="50%" stop-color="#4d55bd"/><stop offset="100%" stop-color="#3940ab"/></linearGradient><path id="teams-SVGhJCUgeMn" d="M136.93 64.476v12.8a32.7 32.7 0 0 1-5.953-.952a38.7 38.7 0 0 1-26.79-22.742h21.848c6.008.022 10.872 4.887 10.895 10.894"/></defs><path fill="#5059c9" d="M178.563 89.302h66.125c6.248 0 11.312 5.065 11.312 11.312v60.231c0 22.96-18.613 41.574-41.573 41.574h-.197c-22.96.003-41.576-18.607-41.579-41.568V95.215a5.91 5.91 0 0 1 5.912-5.913"/><circle cx="223.256" cy="50.605" r="26.791" fill="#5059c9"/><circle cx="139.907" cy="38.698" r="38.698" fill="#7b83eb"/><path fill="#7b83eb" d="M191.506 89.302H82.355c-6.173.153-11.056 5.276-10.913 11.449v68.697c-.862 37.044 28.445 67.785 65.488 68.692c37.043-.907 66.35-31.648 65.489-68.692v-68.697c.143-6.173-4.74-11.296-10.913-11.449"/><path d="M142.884 89.302v96.268a10.96 10.96 0 0 1-6.787 10.062c-1.3.55-2.697.833-4.108.833H76.68c-.774-1.965-1.488-3.93-2.084-5.953a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".1"/><path d="M136.93 89.302v102.222c0 1.411-.283 2.808-.833 4.108a10.96 10.96 0 0 1-10.062 6.787H79.48c-1.012-1.965-1.965-3.93-2.798-5.954a59 59 0 0 1-2.084-5.953a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".2"/><path d="M136.93 89.302v90.315c-.045 5.998-4.896 10.85-10.895 10.895H74.597a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".2"/><path d="M130.977 89.302v90.315c-.046 5.998-4.897 10.85-10.895 10.895H74.597a72.5 72.5 0 0 1-3.155-21.076v-68.703c-.143-6.163 4.732-11.278 10.895-11.43z" opacity=".2"/><path d="M142.884 58.523v18.753c-1.012.06-1.965.12-2.977.12s-1.965-.06-2.977-.12a32.7 32.7 0 0 1-5.953-.952a38.7 38.7 0 0 1-26.791-22.742a33 33 0 0 1-1.905-5.954h29.708c6.007.023 10.872 4.887 10.895 10.895" opacity=".1"/><use href="#teams-SVGhJCUgeMn" opacity=".2"/><use href="#teams-SVGhJCUgeMn" opacity=".2"/><path d="M130.977 64.476v11.848a38.7 38.7 0 0 1-26.791-22.743h15.896c6.008.023 10.872 4.888 10.895 10.895" opacity=".2"/><path fill="url(#teams-SVGCo9xpmZW)" d="M10.913 53.581h109.15c6.028 0 10.914 4.886 10.914 10.913v109.151c0 6.027-4.886 10.913-10.913 10.913H10.913C4.886 184.558 0 179.672 0 173.645V64.495C0 58.466 4.886 53.58 10.913 53.58"/><path fill="#fff" d="M94.208 95.125h-21.82v59.416H58.487V95.125H36.769V83.599h57.439z"/></symbol>
 <symbol id="p-onedrive" viewBox="0 -45.5 256 256"><path fill="#0364b8" d="m154.66 110.682l52.842-50.534c-10.976-42.8-54.57-68.597-97.37-57.62a80 80 0 0 0-46.952 33.51c.817-.02 91.48 74.644 91.48 74.644"/><path fill="#0078d4" d="m97.618 45.552l-.002.009a63.7 63.7 0 0 0-33.619-9.543c-.274 0-.544.017-.818.02C27.852 36.476-.432 65.47.005 100.798a63.97 63.97 0 0 0 11.493 35.798l79.165-9.915l60.694-48.94z"/><path fill="#1490df" d="M207.502 60.148a53 53 0 0 0-3.51-.131a51.8 51.8 0 0 0-20.61 4.254l-.002-.005l-32.022 13.475l35.302 43.607l63.11 15.341c13.62-25.283 4.164-56.82-21.12-70.44a52 52 0 0 0-21.148-6.1"/><path fill="#28a8ea" d="M11.498 136.596a63.91 63.91 0 0 0 52.5 27.417h139.994a51.99 51.99 0 0 0 45.778-27.323l-98.413-58.95z"/></symbol>
@@ -384,6 +443,10 @@ const APPS = {
   sistema: ['Sistema da loja', 'loja.exe', 'não informada', 0], onedrive: ['OneDrive', 'OneDrive.exe', 'Microsoft Corporation', 1],
   defender: ['Antivírus do Windows', 'MsMpEng.exe', 'Microsoft Corporation', 1], pesquisa: ['Pesquisa do Windows', 'SearchHost.exe', 'Microsoft Corporation', 1],
   explorer: ['Explorador de Arquivos', 'explorer.exe', 'Microsoft Corporation', 2], svchost: ['Serviços do Windows', 'svchost.exe', 'Microsoft Corporation', 2], dwm: ['Janelas do Windows', 'dwm.exe', 'Microsoft Corporation', 2],
+  lince: ['Lince', 'lince.exe', 'Lince', 1], impressao: ['Fila de impressão', 'spoolsv.exe', 'Microsoft Corporation', 1], seguranca: ['Segurança do Windows', 'SecurityHealthSystray.exe', 'Microsoft Corporation', 1],
+  runtime: ['Agente de Runtime', 'RuntimeBroker.exe', 'Microsoft Corporation', 1], texto: ['Entrada de texto', 'ctfmon.exe', 'Microsoft Corporation', 1],
+  system: ['System', 'ntoskrnl.exe', 'Microsoft Corporation', 2], audio: ['Áudio do Windows', 'audiodg.exe', 'Microsoft Corporation', 2], csrss: ['Processo do Servidor do Cliente', 'csrss.exe', 'Microsoft Corporation', 2],
+  logon: ['Logon do Windows', 'winlogon.exe', 'Microsoft Corporation', 2], inicial: ['Inicialização do Windows', 'wininit.exe', 'Microsoft Corporation', 2], lsass: ['Segurança local', 'lsass.exe', 'Microsoft Corporation', 2], tarefas: ['Tarefas do Windows', 'taskhostw.exe', 'Microsoft Corporation', 2],
 };
 const GRUPOS = ['Aplicativos', 'Segundo plano', 'Windows'];
 // id: [quantos, memória MB, CPU, leitura, gravação, rede (MB/s), GPU %]
@@ -392,35 +455,42 @@ const USO = {
   problema: { chrome: [19, 1290, 21, 5.2, 3.2, .4, 8], outlook: [1, 420, 4, .4, .2, .1, 0], excel: [1, 380, 3, 0, 0, 0, 0], teams: [5, 310, 2, 0, 0, .1, 2], sistema: [1, 90, 1, 0, 0, 0, 0], onedrive: [1, 120, 3, .9, 2.2, .1, 0], defender: [1, 240, 9, 11.8, .3, 0, 0], pesquisa: [3, 70, 0, 3.9, .3, 0, 0], explorer: [1, 160, 0, 0, 0, 0, 0], svchost: [62, 390, 2, .7, .2, 0, 0], dwm: [1, 52, 2, 0, 0, 0, 7] },
   bom: { chrome: [11, 1420, 4, .2, .1, .7, 4], teams: [5, 590, 2, 0, 0, .1, 1], outlook: [1, 480, 1, 0, 0, .1, 0], excel: [1, 350, 1, 0, 0, 0, 0], sistema: [1, 140, 1, .1, 0, 0, 0], onedrive: [1, 280, 0, 0, .6, 0, 0], defender: [1, 250, 1, 0, 0, 0, 0], pesquisa: [3, 110, 0, 0, 0, 0, 0], explorer: [1, 190, 0, 0, 0, 0, 0], svchost: [62, 640, 1, .1, 0, 0, 0], dwm: [1, 81, 1, 0, 0, 0, 3] },
 };
+for (const uso of Object.values(USO)) {
+  Object.assign(uso, { lince: [2, 48, 0, 0, 0, 0, 0], impressao: [1, 9, 0, 0, 0, 0, 0], seguranca: [1, 6, 0, 0, 0, 0, 0], runtime: [4, 31, 0, 0, 0, 0, 0], texto: [1, 14, 0, 0, 0, 0, 0], system: [1, 1, 1, 0, .1, 0, 0], audio: [1, 17, 0, 0, 0, 0, 0], csrss: [2, 5, 0, 0, 0, 0, 0], logon: [1, 7, 0, 0, 0, 0, 0], inicial: [1, 3, 0, 0, 0, 0, 0], lsass: [1, 21, 0, 0, 0, 0, 0], tarefas: [1, 10, 0, 0, 0, 0, 0] });
+  for (const u of Object.values(uso)) u.push(Math.round(u[0] * 8 + u[1] / 12 + 3), Math.round(u[0] * 190 + u[1] * 2.3 + 90)); // threads e identificadores
+}
 // O que a setinha mostra: [parte, quantos (0 = o que sobrar), fatia do uso]
 const PARTES = {
   chrome: [['Abas abertas', 0, .58], ['Janela principal', 1, .18], ['Vídeo', 1, .14], ['Extensões', 2, .07], ['Rede', 1, .03]],
   teams: [['Janela principal', 1, .5], ['Reuniões', 1, .3], ['Vídeo', 1, .15], ['Outros', 0, .05]], spotify: [['Janela principal', 1, .6], ['Vídeo', 1, .25], ['Outros', 0, .15]],
   pesquisa: [['Índice de arquivos', 1, .7], ['Outros', 0, .3]], svchost: [['Atualizações', 1, .25], ['Áudio', 1, .1], ['Internet', 3, .15], ['Impressora', 1, .05], ['Outros serviços', 0, .45]],
 };
-const COLUNAS = [['cpu', 'CPU', 2], ['mem', 'Memória', 1], ['disco', 'Leitura', 3], ['disco', 'Gravação', 4], ['rede', 'Rede', 5], ['gpu', 'GPU', 6]];
+// nome, posição em USO, largura, só na janela larga
+const COLUNAS = [['PID', 'pid', 80, 1], ['CPU', 2, 76], ['Memória', 1, 92], ['Leitura de disco', 3, 120], ['Gravação de disco', 4, 134], ['Rede', 5, 88], ['GPU', 6, 70], ['Threads', 7, 84, 1], ['Identificadores', 8, 124, 1]];
 // nome, nome técnico, rodando, inicialização, para que serve
-const SERVICOS = [['Atualizações do Windows', 'wuauserv', 1, 'Automático', 'Baixa e instala as atualizações do Windows.'], ['Áudio do Windows', 'Audiosrv', 1, 'Automático', 'Faz o som funcionar.'], ['Agendador de Tarefas', 'Schedule', 1, 'Automático', 'Executa tarefas na hora marcada.'], ['Antivírus do Windows', 'WinDefend', 1, 'Automático', 'Protege contra vírus.'], ['Bluetooth', 'bthserv', 0, 'Manual', 'Conecta fones, mouses e outros aparelhos.'], ['Cliente DNS', 'Dnscache', 1, 'Automático', 'Encontra os endereços da internet.'], ['Fila de impressão', 'Spooler', 1, 'Automático', 'Manda os trabalhos para a impressora.'], ['Lince', 'lince-agente', 1, 'Automático', 'Mede este PC para o Lince.'], ['Pesquisa do Windows', 'WSearch', 1, 'Automático', 'Mantém o índice da busca.'], ['Registro remoto', 'RemoteRegistry', 0, 'Desativado', 'Permite mudar o registro pela rede.'], ['Wi-Fi', 'WlanSvc', 1, 'Automático', 'Conecta às redes sem fio.']];
-const INICIO = [['chrome', 'Chrome', 'Google LLC', 0, 'Registro', '"C:\\Program Files\\Google\\Chrome\\chrome.exe" --no-startup-window'], ['onedrive', 'OneDrive', 'Microsoft Corporation', 1, 'Registro', '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background'], ['defender', 'Segurança do Windows', 'Microsoft Corporation', 1, 'Registro', 'C:\\Windows\\System32\\SecurityHealthSystray.exe'], ['sistema', 'Sistema da loja', 'não informada', 1, 'Pasta Inicializar', '"C:\\Loja\\loja.exe"'], ['spotify', 'Spotify', 'Spotify AB', 1, 'Registro', '"C:\\Users\\ana\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart'], ['teams', 'Teams', 'Microsoft Corporation', 1, 'Aplicativo', 'ms-teams.exe']];
-// Endereços reservados para exemplos (RFC 5737).
-const CONEXOES = [['chrome', 'TCP', 50037, '198.51.100.92', 443, 1], ['chrome', 'TCP', 50111, '203.0.113.42', 443, 1], ['chrome', 'TCP', 50148, '198.51.100.69', 443, 1], ['onedrive', 'TCP', 50222, '192.0.2.18', 443, 1], ['outlook', 'TCP', 50185, '203.0.113.14', 443, 1], ['outlook', 'TCP', 50190, '203.0.113.15', 443, 1], ['spotify', 'TCP', 50407, '198.51.100.30', 443, 1], ['svchost', 'TCP', 135, '', '', 0], ['svchost', 'UDP', 5353, '', '', 0], ['teams', 'TCP', 50296, '192.0.2.7', 443, 1], ['teams', 'UDP', 50320, '192.0.2.9', 3478, 1]];
+const SERVICOS = [['Adaptador de Desempenho WMI', 'wmiApSrv', 0, 'Manual', 'Fornece informações de desempenho para outros programas.'], ['Agendador de Tarefas', 'Schedule', 1, 'Automático', 'Executa tarefas na hora marcada.'], ['Agente de Conexão de Rede', 'NcbService', 1, 'Manual', 'Permite que aplicativos recebam avisos da internet.'], ['Antivírus do Windows', 'WinDefend', 1, 'Automático', 'Protege contra vírus.'], ['Arquivos Offline', 'CscService', 0, 'Manual', 'Guarda cópias de arquivos da rede.'], ['Atualizações do Windows', 'wuauserv', 1, 'Automático', 'Baixa e instala as atualizações do Windows.'], ['Áudio do Windows', 'Audiosrv', 1, 'Automático', 'Faz o som funcionar.'], ['Backup do Windows', 'SDRSVC', 0, 'Manual', 'Faz e restaura cópias de segurança.'], ['Biometria do Windows', 'WbioSrvc', 0, 'Manual', 'Permite entrar com digital ou rosto.'], ['Bluetooth', 'bthserv', 0, 'Manual', 'Conecta fones, mouses e outros aparelhos.'], ['Cartão inteligente', 'SCardSvr', 0, 'Manual', 'Lê cartões ligados a este PC.'], ['Cliente DHCP', 'Dhcp', 1, 'Automático', 'Recebe o endereço deste PC na rede.'], ['Cliente DNS', 'Dnscache', 1, 'Automático', 'Encontra os endereços da internet.'], ['Fila de impressão', 'Spooler', 1, 'Automático', 'Manda os trabalhos para a impressora.'], ['Firewall do Windows', 'mpssvc', 1, 'Automático', 'Bloqueia conexões não permitidas.'], ['Fuso horário automático', 'tzautoupdate', 0, 'Desabilitado', 'Ajusta o fuso horário sozinho.'], ['Hora do Windows', 'W32Time', 1, 'Manual', 'Mantém o relógio certo.'], ['Lince', 'lince-agente', 1, 'Automático', 'Mede este PC para o Lince.'], ['Log de eventos do Windows', 'EventLog', 1, 'Automático', 'Registra o que acontece no Windows.'], ['Pesquisa do Windows', 'WSearch', 1, 'Automático', 'Mantém o índice da busca.'], ['Plug and Play', 'PlugPlay', 1, 'Manual', 'Reconhece aparelhos ligados ao PC.'], ['Registro remoto', 'RemoteRegistry', 0, 'Desabilitado', 'Permite mudar o registro pela rede.'], ['Servidor', 'LanmanServer', 1, 'Automático', 'Compartilha arquivos e impressoras na rede.'], ['SysMain', 'SysMain', 1, 'Automático', 'Deixa os programas mais usados prontos para abrir.'], ['Temas', 'Themes', 1, 'Automático', 'Cuida das cores e do papel de parede.'], ['Wi-Fi', 'WlanSvc', 1, 'Automático', 'Conecta às redes sem fio.']];
+// logo, nome, editor, ativado, local, gatilho, comando
+const INICIO = [['chrome', 'Chrome', 'Google LLC', 0, 'Registro (usuário atual)', '', '"C:\\Program Files\\Google\\Chrome\\chrome.exe" --no-startup-window'], ['lince', 'Lince', 'Lince', 1, 'Registro (usuário atual)', '', '"C:\\Program Files\\Lince\\lince.exe" --perto-do-relogio'], ['onedrive', 'OneDrive', 'Microsoft Corporation', 1, 'Registro (usuário atual)', '', '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background'], ['seguranca', 'Segurança do Windows', 'Microsoft Corporation', 1, 'Registro (todos os usuários)', '', 'C:\\Windows\\System32\\SecurityHealthSystray.exe'], ['sistema', 'Sistema da loja', 'não informado', 1, 'Pasta de inicialização', '', '"C:\\Loja\\loja.exe"'], ['spotify', 'Spotify', 'Spotify AB', 1, 'Registro (usuário atual)', '', '"C:\\Users\\ana\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart'], ['teams', 'Teams', 'Microsoft Corporation', 1, 'Pacote de aplicativo', '', 'ms-teams.exe'], ['generico', 'Terminal', 'Microsoft Corporation', 0, 'Pacote de aplicativo', '', 'WindowsTerminal.exe'], ['edge', 'Microsoft Edge', 'Microsoft Corporation', 1, 'Tarefa agendada', 'Diário', '"C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe" --update']];
+// Endereços reservados para exemplos (RFC 5737). processo, protocolo, v6, endereço local, porta, remoto, porta, estado
+const CONEXOES = [['svchost', 'UDP', 0, '0.0.0.0', 53], ['svchost', 'TCP', 0, '0.0.0.0', 135, '', '', 'Escutando'], ['svchost', 'TCP', 1, '::', 135, '', '', 'Escutando'], ['system', 'UDP', 0, '192.168.0.14', 137], ['system', 'UDP', 0, '192.168.0.14', 138], ['system', 'TCP', 0, '192.168.0.14', 139, '', '', 'Escutando'], ['system', 'TCP', 0, '0.0.0.0', 445, '', '', 'Escutando'], ['system', 'TCP', 1, '::', 445, '', '', 'Escutando'], ['svchost', 'UDP', 0, '0.0.0.0', 500], ['svchost', 'UDP', 1, '::', 500], ['svchost', 'UDP', 0, '127.0.0.1', 1900], ['svchost', 'UDP', 0, '192.168.0.14', 1900], ['chrome', 'UDP', 0, '0.0.0.0', 5353],
+  ...[['chrome', '198.51.100.92'], ['chrome', '203.0.113.42'], ['chrome', '198.51.100.69'], ['outlook', '203.0.113.14'], ['outlook', '203.0.113.15'], ['onedrive', '192.0.2.18'], ['teams', '192.0.2.7'], ['chrome', '198.51.100.20'], ['spotify', '198.51.100.30'], ['chrome', '203.0.113.77'], ['teams', '192.0.2.9'], ['chrome', '198.51.100.93'], ['lince', '192.168.0.2']].map(([id, ip], i) => [id, 'TCP', 0, '192.168.0.14', 50037 + i * 41, ip, id == 'lince' ? 8787 : 443, 'Estabelecida'])];
 
 const FRASES = { problema: 'Seu PC está com problema', atencao: 'Seu PC pede atenção', bom: 'Seu PC está bem' };
 const ESTADO = { problema: 'Problema', atencao: 'Atenção', bom: 'Tudo certo', juntando: 'Não medido' };
-const ABAS = [['processos', 'Processos', 'Buscar processo'], ['desempenho', 'Desempenho'], ['servicos', 'Serviços', 'Buscar serviço'], ['inicio', 'Inicialização', 'Buscar programa'], ['conexoes', 'Conexões', 'Buscar processo ou porta'], ['historico', 'Histórico'], ['componentes', 'Componentes', 'Buscar peça'], ['configuracoes', 'Configurações'], ['sobre', 'Sobre']];
+const ABAS = [['processos', 'Processos', 'Pesquisar nome, PID ou .exe'], ['desempenho', 'Desempenho'], ['servicos', 'Serviços', 'Pesquisar nome ou descrição'], ['inicio', 'Inicialização', 'Pesquisar nome, editor ou comando'], ['conexoes', 'Conexões', 'Porta, endereço ou processo'], ['historico', 'Histórico'], ['componentes', 'Componentes'], ['configuracoes', 'Configurações'], ['sobre', 'Sobre']];
 const RECURSOS = [['cpu', 'CPU'], ['mem', 'Memória'], ['disco', 'Disco'], ['rede', 'Rede'], ['gpu', 'GPU']];
 
-const q = { pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', tema: matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro', quem: 'pessoa', aba: 'processos', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
-const grande = () => q.tam == '1280x820';
+const q = { pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', tema: 'claro', quem: 'pessoa', aba: 'processos', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+const largura = () => parseInt(q.tam), grande = () => largura() >= 1050, larga = () => largura() >= 1600;
 let v, curvas, volta; // v: o que está aberto na janela
-const zerar = () => { v = { painel: grande(), sel: null, problema: null, abertos: new Set(), fechados: new Set(), ordem: 0, sobe: true, encerrar: false, fora: new Set(), rec: 0, hist: 1, falha: null, peca: 0, busca: '', inicio: INICIO.map(x => !!x[3]), abrir: true, continua: true, tema: v?.tema || q.tema, cada: 1, parado: false }; };
+const zerar = () => { v = { painel: grande(), sel: null, problema: null, abertos: new Set(), fechados: new Set(), ordem: 0, sobe: true, visao: 'grupo', semWin: false, encerrar: false, fora: new Set(), rec: 0, hist: 0, periodo: '24', baixo: 'processos', falha: null, peca: null, busca: '', inicio: INICIO.map(x => !!x[3]), servico: null, servicos: SERVICOS.map(x => !!x[2]), sec: { componentes: 'pecas', configuracoes: 'aparencia' }, liga: { abrir: true, continua: true, icone: true, cartao: true, memoria: true, disco: true, falhas: true }, tema: v?.tema || q.tema, cada: 1, dias: 30, copiado: false, parado: false }; };
 
 // ---------- Textos ----------
 const n = (x, um, varios) => `${x} ${x == 1 ? um : varios}`;
 const virgula = (x, casas = 1) => x.toFixed(casas).replace('.', ',');
 const tamanho = mb => mb >= 1024 ? virgula(mb / 1024) + ' GB' : Math.round(mb) + ' MB';
-const taxa = x => x >= .05 ? virgula(x) + ' MB/s' : '0';
-const emPalavras = x => x > 90 ? 'No limite' : x >= 70 ? 'Alto' : 'Tranquilo';
+const taxa = x => x >= 1 ? virgula(x) + ' MB/s' : x >= .005 ? Math.round(x * 1024) + ' KB/s' : '0';
+const inteiro = x => x.toLocaleString('pt-BR');
 const doDia = atras => { const d = new Date(HOJE); d.setDate(d.getDate() - atras); return d; };
 const dois = x => String(x).padStart(2, '0');
 const curta = atras => { const d = doDia(atras); return `${dois(d.getDate())}/${dois(d.getMonth() + 1)}`; };
@@ -444,6 +514,7 @@ const media = i => Math.round(curvas[i].slice(-10).reduce((a, b) => a + b) / 10)
 const tetoRede = () => Math.ceil(Math.max(1, ...curvas[3]));
 const medida = i => i == 1 ? [virgula(pc().memGB * ultimo(1) / 100), ` / ${virgula(pc().memGB)} GB`] : i == 3 ? [virgula(ultimo(3)), ' MB/s'] : [ultimo(i), ' %'];
 const desenho = (l, teto) => { const d = l.map((y, x) => `${x ? 'L' : 'M'}${(x / (l.length - 1) * 100).toFixed(2)} ${(100 - y / teto * 100).toFixed(2)}`).join(''); return [d + 'L100 100L0 100Z', d]; };
+const kernel = () => curvas[0].map((x, i) => x * (.36 + .1 * Math.sin(i * 1.3)));
 function atualizar() {
   const cada = (nome, f) => janela.querySelectorAll(`[data-${nome}]`).forEach(e => f(e, +e.dataset[nome]));
   cada('numero', (e, i) => { e.textContent = medida(i)[0]; e.classList.toggle('limite', i < 3 && ultimo(i) > 90); });
@@ -451,31 +522,40 @@ function atualizar() {
   cada('teto', (e, i) => e.textContent = i == 3 ? tetoRede() + ' MB/s' : i == 1 && q.aba == 'processos' ? virgula(pc().memGB) + ' GB' : '100%');
   cada('pct', (e, i) => e.textContent = ultimo(i) + '%');
   cada('parte', (e, x) => { e.textContent = Math.round(x * ultimo(0)) + '%'; });
-  cada('palavra', (e, i) => { const p = emPalavras(media(i)); e.textContent = p; e.classList.toggle('limite', p == 'No limite'); });
-  cada('curva', (e, i) => desenho(curvas[i], i == 3 ? tetoRede() : 100).forEach((d, k) => e.children[k].setAttribute('d', d)));
+  const uso = Object.values(USO[q.pc]), notas = [virgula(1.8 + ultimo(0) / 40, 2) + ' GHz', ultimo(1) + '%', taxa((soma(uso, 3) + soma(uso, 4)) * ultimo(2) / pc().base[2]), `R: ${taxa(ultimo(3) * .78)} E: ${taxa(ultimo(3) * .22)}`, '0,4 GB de memória'];
+  cada('nota', (e, i) => { const cheio = i < 3 && media(i) > 90; e.textContent = cheio ? 'No limite' : notas[i]; e.classList.toggle('limite', cheio); });
+  cada('larga', (e, i) => e.style.width = ultimo(i) + '%');
+  cada('curva', (e, i) => {
+    desenho(curvas[i], i == 3 ? tetoRede() : 100).forEach((d, k) => e.children[k].setAttribute('d', d));
+    if (e.children[2]) e.children[2].setAttribute('d', desenho(kernel(), 100)[1]);
+  });
 }
 
 // ---------- Pedaços ----------
 const icone = (nome, classe = 'i') => `<svg class="${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#${nome}"/></svg>`;
-const logo = id => id == 'sistema' ? icone('app', 'logo traco') : `<svg class="logo" aria-hidden="true"><use href="#p-${['svchost', 'dwm'].includes(id) ? 'windows' : id}"/></svg>`;
+const GENERICO = ['dwm', 'impressao', 'runtime', 'texto', 'audio', 'csrss', 'logon', 'inicial', 'lsass', 'tarefas'];
+const logo = id => id == 'lince' ? MARCA.replace('<svg', '<svg class="logo"') : id == 'sistema' ? icone('app', 'logo traco') : `<svg class="logo" aria-hidden="true"><use href="#p-${GENERICO.includes(id) ? 'generico' : id == 'seguranca' ? 'defender' : ['svchost', 'system'].includes(id) ? 'servico' : id}"/></svg>`;
 const sinal = s => `<span class="sinal ${s}" aria-hidden="true"></span>`;
-const curva = (i, fixa) => `<svg class="curva" ${fixa ? '' : `data-curva="${i}"`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" ${fixa ? `d="${fixa[0]}"` : ''}/><path class="linha" ${fixa ? `d="${fixa[1]}"` : ''}/></svg>`;
+const curva = (i, fixa, comKernel) => `<svg class="curva" ${fixa ? '' : `data-curva="${i}"`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" ${fixa ? `d="${fixa[0]}"` : ''}/><path class="linha" ${fixa ? `d="${fixa[1]}"` : ''}/>${comKernel ? '<path class="linha tracejada"/>' : ''}</svg>`;
 const quadro = p => `<span class="quadro" ${p.cor ? `style="--cor:var(--${p.cor})"` : ''}>${icone(p.icone)}</span>`;
 const vazio = (texto, s) => `<div class="vazio">${s ? sinal(s) : ''}${texto}</div>`;
 const tecnico = p => `<details><summary>${icone('direita')}Detalhes técnicos</summary><div class="dentro"><p>${p.porque}</p>${p.passos ? `<ol>${p.passos.map((x, i) => `<li><span>${i + 1}.</span><span>${x}</span></li>`).join('')}</ol>` : ''}</div></details>`;
 const explica = p => `<div class="texto"><p>${p.simples}</p><div><h3 class="t">O que fazer</h3><p>${p.faca}</p></div>${tecnico(p)}</div>`;
 const fechar = acao => `<button class="fechar" data-k="fechar" data-a="${acao}" aria-label="Fechar">${icone('x')}</button>`;
-const tabela = (classe, cols, dentro, pe) => `<section class="cartao area"><div class="quadro-tab"><div class="tab rola ${classe}" style="--cols:${cols}">${dentro}</div>${pe ? `<div class="pe">${pe}</div>` : ''}</div></section>`;
+const tabela = (cols, dentro, esq, dir) => `<section class="cartao area"><div class="quadro-tab"><div class="tab rola simples" style="--cols:${cols}">${dentro}</div><div class="pe"><span>${esq}</span><span>${dir}</span></div></div></section>`;
+const chave = (id, liga, nome, dado = 'liga') => `<span class="nomeia"><button class="chave" role="switch" data-k="c-${id}" data-${dado}="${id}" aria-checked="${liga}" aria-label="${nome}"></button>${liga ? 'Ativado' : 'Desativado'}</span>`;
+const troca = (dado, atual, l, nome = '') => `<div class="troca" role="group" aria-label="${nome}">${l.map(([x, t, ic]) => `<button data-k="${dado}-${x}" data-${dado}="${x}" aria-pressed="${atual == x}" ${ic ? `aria-label="${t}" title="${t}"` : ''}>${ic ? icone(ic) : t}</button>`).join('')}</div>`;
+const linha = (ic, t, sub, c = '') => `<section class="cartao ajuste">${icone(ic)}<div>${t}${sub ? `<div class="nota">${sub}</div>` : ''}</div>${c}</section>`;
 
 /** Peças. Piores primeiro. */
 function pecas() {
   const p = pc(), com = (alvo, resto) => { const x = p.problemas.find(y => y.alvo == alvo); return { s: x ? x.s : 'bom', texto: x ? x.titulo : ESTADO.bom, problema: x, ...resto }; }, [disco, tipo, ...saude] = p.disco;
   return [
-    com('', { cor: 'cpu', icone: 'cpu', nome: 'CPU', valor: p.cpuNome, sub: `${p.nucleos} núcleos lógicos` }),
+    com('', { cor: 'cpu', icone: 'cpu', nome: 'Processador', valor: p.cpuNome, sub: `${p.nucleos} núcleos lógicos` }),
     com('memoria', { cor: 'mem', icone: 'memory-stick', nome: 'Memória', valor: p.memoria, sub: '1 encaixe livre' }),
-    com('disco', { cor: 'disco', icone: 'hard-drive', nome: 'Disco do Windows', valor: `${disco}, ${tipo}`, sub: (saude[0][0].toUpperCase() + saude.join(', ').slice(1)) }),
+    com('disco', { cor: 'disco', icone: 'hard-drive', nome: 'Armazenamento', valor: `${disco}, ${tipo}`, sub: (saude[0][0].toUpperCase() + saude.join(', ').slice(1)) }),
     com('', { cor: 'disco', icone: 'folder', nome: 'Espaço em C:', valor: p.livre, sub: 'de ' + p.espaco.split(' de ')[1] }),
-    com('', { cor: 'gpu', icone: 'monitor', nome: 'GPU', valor: p.video, sub: 'Nenhuma falha em 7 dias' }),
+    com('', { cor: 'gpu', icone: 'monitor', nome: 'Gráficos', valor: p.video, sub: 'Nenhuma falha em 7 dias' }),
     p.notebook ? com('', { icone: 'battery', nome: 'Bateria', valor: 'Guarda 82% da carga de fábrica', sub: '' })
       : { icone: 'battery', nome: 'Bateria', s: 'juntando', texto: 'Não medido', valor: 'Não informada', sub: 'PC de mesa ou não medida' },
     com('', { icone: 'zap', nome: 'Energia', valor: 'Nenhum desligamento sozinho', sub: 'em 7 dias' }),
@@ -485,8 +565,8 @@ function pecas() {
 const ORDEM = ['problema', 'atencao', 'juntando', 'bom'];
 
 // ---------- Processos ----------
-const faixa = () => `<section class="cartao faixa" aria-label="Agora">${RECURSOS.map(([cor, nome], i) => `<button class="med" style="--cor:var(--${cor})" data-k="m${i}" data-rec="${i}"><div class="graf">${curva(i)}</div><div class="nome"><span class="ponto"></span>${nome}<span class="teto" data-teto="${i}"></span></div>
-  <div class="t grande"><span data-numero="${i}"></span><small data-unidade="${i}"></small></div><div class="palavra" ${i == 3 ? '' : `data-palavra="${i}"`}>Entrada e saída</div></button>`).join('')}</section>`;
+const faixa = () => `<section class="cartao faixa" aria-label="Agora">${RECURSOS.map(([cor, nome], i) => `<button class="med" style="--cor:var(--${cor})" data-k="m${i}" data-rec="${i}"><div class="graf">${curva(i)}</div><span class="teto" data-teto="${i}"></span><div class="nome"><span class="ponto"></span>${nome}</div>
+  <div class="grande"><span data-numero="${i}"></span><small data-unidade="${i}"></small></div><div class="palavra" data-nota="${i}"></div></button>`).join('')}</section>`;
 
 function painel() {
   const p = pc();
@@ -494,108 +574,117 @@ function painel() {
   if (v.sel) {
     const [nome, exe, editora, grupo] = APPS[v.sel], u = USO[q.pc][v.sel], tudo = soma(Object.values(USO[q.pc]), 2), x = doPrograma(v.sel);
     const mini = (i, titulo, valor, f) => `<div class="mini" style="--cor:var(--${RECURSOS[i][0]})"><span class="nota">${titulo}</span><b ${i ? '' : `data-parte="${u[2] / tudo}"`}>${valor}</b><div class="graf">${curva(i, desenho(curvas[i].map(f), i ? 200 : 100))}</div></div>`;
-    return `<aside class="painel rola"><div class="topo">${logo(v.sel)}<div><h2 class="t">${nome}</h2><span class="nota">${exe}</span></div>${fechar('voltar')}</div>
+    return `<aside class="painel rola"><div class="topo">${logo(v.sel)}<div><h2 class="t">${nome}</h2><span class="nota">${exe}<br>${editora}</span></div>${fechar('voltar')}</div>
       <div class="minis">${mini(0, 'CPU', '', y => Math.min(100, y * 2.4 * u[2] / tudo))}${mini(1, 'Memória', tamanho(u[1]), y => y * .9)}</div>
       ${x ? `<div class="texto"><div class="estado">${sinal(x.s)}${x.titulo}</div></div>${explica(x)}` : ''}
-      <dl class="fatos"><dt>Processos</dt><dd>${u[0]}</dd><dt>PID</dt><dd>${pid(v.sel)}</dd><dt>Editora</dt><dd>${editora}</dd><dt>Aberto</dt><dd>hoje, ${grupo ? '07:58' : '08:12'}</dd></dl>
+      <dl class="fatos"><dt>PID</dt><dd>${pid(v.sel)}</dd><dt>Processos</dt><dd>${u[0]}</dd><dt>Iniciado</dt><dd>hoje, ${grupo ? '07:58' : '08:12'}</dd><dt>Threads</dt><dd>${u[7]}</dd><dt>Identificadores</dt><dd>${inteiro(u[8])}</dd></dl>
       ${grupo == 2 ? '' : v.encerrar ? `<div class="acoes" style="flex-wrap:wrap"><p style="flex:1 0 100%">Encerrar ${nome}? O que não foi salvo se perde.</p><button class="bot forte" data-k="sim" data-a="encerrar">Encerrar</button><button class="bot" data-k="nao" data-a="desistir">Cancelar</button></div>`
         : `<div class="acoes"><button class="bot forte" data-k="enc" data-a="perguntar">Encerrar processo</button></div>`}</aside>`;
   }
   const item = x => `<button class="item" data-k="i-${x.nome}" data-peca="${x.nome}">${quadro(x)}<span><span class="nota">${x.nome}</span><br><strong>${x.valor}</strong><br><span class="nota">${x.sub}</span></span></button>`, l = pecas();
-  return `<aside class="painel rola"><div class="topo">${icone('monitor')}<div><h2 class="t">Este PC</h2><span class="nota">${p.nome}</span></div>${fechar('painel')}</div>
-    ${p.problemas.map((x, i) => `<button class="achado" data-k="a${i}" data-problema="${i}">${sinal(x.s)}${x.titulo}${icone('direita')}</button>`).join('') || `<div class="achado">${sinal('bom')}Seu PC está bem</div>`}
-    ${['CPU', 'Memória', 'Disco do Windows', 'Espaço em C:', 'GPU'].map(nome => item(l.find(x => x.nome == nome))).join('')}
-    <div class="item">${quadro({ cor: 'rede', icone: 'rede' })}<span><span class="nota">Rede</span><br><strong>${p.redeNome}</strong></span></div></aside>`;
+  return `<aside class="painel rola"><div class="topo">${icone('monitor')}<div><h2 class="t">Este PC</h2></div></div>
+    <div class="dicas">${p.problemas.map((x, i) => `<button class="achado" data-k="a${i}" data-problema="${i}">${sinal(x.s)}${x.titulo}${icone('direita')}</button>`).join('') || `<div class="achado">${sinal('bom')}Seu PC está bem</div>`}</div>
+    ${['Processador', 'Memória', 'Armazenamento', 'Espaço em C:', 'Gráficos'].map(nome => item(l.find(x => x.nome == nome))).join('')}
+    <div class="item">${quadro({ cor: 'rede', icone: 'rede' })}<span><span class="nota">Rede</span><br><strong>${p.redeNome}</strong><br><span class="nota">Nome deste PC: ${p.nome}</span></span></div></aside>`;
 }
 const soma = (l, i) => l.reduce((a, x) => a + x[i], 0);
-const pid = id => 1200 + Object.keys(APPS).indexOf(id) * 1318;
+const pid = id => id == 'system' ? 4 : 1200 + Object.keys(APPS).indexOf(id) * 1318;
 
 function processos() {
-  const uso = USO[q.pc], ids = Object.keys(uso).filter(id => !v.fora.has(id)), todos = ids.map(id => uso[id]), tudo = soma(todos, 2), aperto = v.painel && !grande();
-  const cols = aperto ? COLUNAS.slice(0, 2) : COLUNAS, maior = i => Math.max(i == 1 ? 300 : i > 2 && i < 6 ? .5 : 4, ...todos.map(x => x[i]));
-  const texto = (i, x) => i == 1 ? tamanho(x) : i == 6 ? Math.round(x) + '%' : taxa(x);
-  const celulas = (u, calor) => cols.map(([cor, , i]) => `<span class="num ${calor ? 'calor' : ''} ${u[i] < .05 ? 'zero' : ''}" style="--cor:var(--${cor});--f:${calor ? Math.max(0, u[i] / maior(i) * 1.3 - .3).toFixed(2) : 0}" ${i == 2 ? `data-parte="${u[2] / tudo}"` : ''}>${i == 2 ? '' : texto(i, u[i])}</span>`).join('');
-  const linha = id => {
+  const uso = USO[q.pc], ids = Object.keys(uso).filter(id => !v.fora.has(id) && !(v.semWin && APPS[id][3] == 2)), todos = ids.map(id => uso[id]), tudo = soma(Object.values(uso), 2), aperto = v.painel && !grande();
+  const cols = COLUNAS.filter(c => (larga() || !c[3]) && (!aperto || c[1] == 1 || c[1] == 2)), folga = larga() ? 1.18 : grande() ? .94 : 1;
+  const maior = i => Math.max(i == 1 ? 300 : i > 2 && i < 6 ? .5 : 4, ...todos.map(x => x[i]));
+  const texto = (i, x) => i == 1 ? tamanho(x) : i == 6 ? Math.round(x) + '%' : i > 6 ? inteiro(Math.round(x)) : taxa(x);
+  // O fundo só aparece em quem pesa.
+  const celulas = (u, id) => cols.map(([, i]) => i == 'pid' ? `<span class="num">${id && u[0] == 1 ? pid(id) : ''}</span>` : `<span class="num ${id && i < 7 ? 'calor' : ''} ${u[i] < .005 ? 'zero' : ''}" style="--f:${id && i < 7 ? Math.max(0, u[i] / maior(i) * 1.3 - .3).toFixed(2) : 0}" ${i == 2 ? `data-parte="${u[2] / tudo}"` : ''}>${i == 2 ? '' : texto(i, u[i])}</span>`).join('');
+  const fileira = id => {
     const [nome, exe] = APPS[id], u = uso[id], aberto = v.abertos.has(id), f = falhou(id);
     const partes = PARTES[id] || [], resto = u[0] - partes.reduce((a, x) => a + x[1], 0);
-    return `<div class="lin clica ${v.sel == id ? 'sel' : ''}" data-k="l-${id}" data-sel="${id}" tabindex="0" role="button" aria-pressed="${v.sel == id}"><span class="nomeia">${partes.length ? `<button class="seta" data-k="s-${id}" data-abre="${id}" aria-expanded="${aberto}" aria-label="Mostrar o que há dentro de ${nome}">${icone('direita')}</button>` : '<span class="seta"></span>'}${logo(id)}<span class="corta">${nome}</span>${u[0] > 1 ? `<span class="conta">${u[0]}</span>` : ''}${grande() ? `<span class="nota corta exe">${exe}</span>` : ''}${f > 2 ? `<span class="etiqueta">${f} falhas</span>` : ''}</span>${celulas(u, true)}</div>
-      ${aberto ? partes.map(([p, qtd, fatia]) => `<div class="lin filho"><span class="nomeia"><span class="corta">${p}</span>${(qtd || resto) > 1 ? `<span class="conta">${qtd || resto}</span>` : ''}</span>${celulas(u.map(x => x * fatia))}</div>`).join('') : ''}`;
+    return `<div class="lin clica ${v.sel == id ? 'sel' : ''}" data-k="l-${id}" data-sel="${id}" tabindex="0" role="button" aria-pressed="${v.sel == id}"><span class="nomeia">${partes.length ? `<button class="seta" data-k="s-${id}" data-abre="${id}" aria-expanded="${aberto}" aria-label="Mostrar o que há dentro de ${nome}">${icone('direita')}</button>` : '<span class="seta"></span>'}${logo(id)}<span class="corta prende">${nome}</span>${u[0] > 1 ? `<span class="pilula">${u[0]}</span>` : ''}${grande() ? `<span class="suave corta exe">${exe}</span>` : ''}${f > 2 ? `<span class="etiqueta">${f} falhas</span>` : ''}</span>${celulas(u, id)}</div>
+      ${aberto ? partes.map(([p, qtd, fatia]) => `<div class="lin filho"><span class="nomeia"><span class="corta">${p}</span>${(qtd || resto) > 1 ? `<span class="pilula">${qtd || resto}</span>` : ''}</span>${celulas(u.map(x => x * fatia))}</div>`).join('') : ''}`;
   };
-  const ordena = (a, b) => (v.ordem == 0 ? APPS[b][0].localeCompare(APPS[a][0]) : uso[b][v.ordem] - uso[a][v.ordem]) * (v.sobe ? -1 : 1), acha = id => bate(APPS[id][0], APPS[id][1], pid(id));
-  const lista = v.ordem ? ids.filter(acha).sort(ordena).map(linha).join('') : GRUPOS.map((g, k) => {
+  const ordena = (a, b) => (v.ordem == 0 ? APPS[b][0].localeCompare(APPS[a][0]) : v.ordem == 'pid' ? pid(b) - pid(a) : uso[b][v.ordem] - uso[a][v.ordem]) * (v.sobe ? -1 : 1), acha = id => bate(APPS[id][0], APPS[id][1], pid(id));
+  const lista = v.ordem || v.visao == 'lista' ? ids.filter(acha).sort(ordena).map(fileira).join('') : GRUPOS.map((g, k) => {
     const l = ids.filter(id => APPS[id][3] == k && acha(id)).sort(ordena); if (!l.length) return '';
-    const fechado = v.fechados.has(k), us = l.map(id => uso[id]), total = COLUNAS.reduce((a, [, , i]) => (a[i] = soma(us, i), a), []);
-    return `<div class="lin grupo-lin"><span class="nomeia"><button class="seta" data-k="g${k}" data-grupo="${k}" aria-expanded="${!fechado}" aria-label="${g}">${icone('direita')}</button>${g}<span class="conta">${soma(us, 0)}</span></span>${celulas(total)}</div>${fechado ? '' : l.map(linha).join('')}`;
+    const fechado = v.fechados.has(k), us = l.map(id => uso[id]), total = Array.from({ length: 9 }, (_, i) => soma(us, i));
+    return `<div class="lin grupo-lin"><span class="nomeia"><button class="seta" data-k="g${k}" data-grupo="${k}" aria-expanded="${!fechado}" aria-label="${g}">${icone('direita')}</button>${g}<span class="pilula">${n(total[0], 'processo', 'processos')}</span></span>${celulas(total)}</div>${fechado ? '' : l.map(fileira).join('')}`;
   }).join('');
-  const seta = i => v.ordem == i ? (v.sobe ? ' ↑' : ' ↓') : '';
-  const totalDe = i => i == 2 ? '<b data-pct="0"></b>' : i == 1 ? '<b data-pct="1"></b>' : i == 6 ? '<b data-pct="4"></b>' : `<b>${taxa(soma(todos, i))}</b>`;
-  return `${faixa()}<section class="cartao area ${v.painel ? 'dois' : ''}"><div class="quadro-tab"><div class="tab rola procs" style="--cols:minmax(0,1fr) repeat(${cols.length}, ${grande() ? 94 : 88}px)">
-    <div class="lin cabeca"><button data-k="o0" data-ordem="0" class="${v.ordem == 0 ? 'atual' : ''}"><span class="t titulo-tab">${soma(todos, 0)} processos</span><br>Nome${seta(0)}</button>${cols.map(([, nome, i]) => `<button class="num ${v.ordem == i ? 'atual' : ''}" data-k="o${i}" data-ordem="${i}">${totalDe(i)}<span>${nome}${seta(i)}</span></button>`).join('')}</div>
+  const seta = i => v.ordem == i ? icone(v.sobe ? 'cima' : 'baixo', 'ord') : '';
+  const totalDe = i => i == 'pid' ? '<b>&nbsp;</b>' : `<b ${{ 1: 'data-pct="1"', 2: 'data-pct="0"', 6: 'data-pct="4"' }[i] || ''}>${i > 6 ? inteiro(soma(todos, i)) : [3, 4, 5].includes(i) ? taxa(soma(todos, i)) : ''}</b>`;
+  return `${faixa()}<section class="cartao area ${v.painel ? 'dois' : ''}"><div class="quadro-tab"><div class="tab rola procs" style="--cols:minmax(0,1fr) ${cols.map(c => Math.round(c[2] * folga) + 'px').join(' ')}">
+    <div class="lin cabeca"><button data-k="o0" data-ordem="0" class="${v.ordem == 0 ? 'atual' : ''}"><b>${soma(todos, 0)} processos</b> <span class="nota">· ${todos.length} itens</span><br>Nome${seta(0)}</button>${cols.map(([nome, i]) => `<button class="num ${v.ordem == i ? 'atual' : ''}" data-k="o${i}" data-ordem="${i}">${totalDe(i)}<span>${nome}${seta(i)}</span></button>`).join('')}</div>
     ${lista || vazio('Nenhum processo com esse nome.')}</div></div>${v.painel ? painel() : ''}</section>`;
 }
 
-// ---------- As outras abas ----------
+// ---------- As outras telas ----------
+/** Lista à esquerda; o clique leva até a parte, na página à direita. */
+const comMenu = (itens, dentro) => `<div class="com-menu"><nav aria-label="Partes desta tela">${itens.map(([id, nome, ic]) => `<button class="parte" data-k="z-${id}" data-sec="${id}" ${v.sec[q.aba] == id ? 'aria-current="true"' : ''}>${icone(ic)}${nome}</button>`).join('')}</nav><div class="rola"><div class="folha">${itens.map(([id, nome]) => `<div id="s-${id}"><h2 class="t">${nome}</h2>${dentro[id]()}</div>`).join('')}</div></div></div>`;
 const TELAS = {
   processos,
   desempenho() {
-    const p = pc(), sub = [p.cpuNome, p.memoria, p.disco.slice(0, 2).join(', '), p.redeNome, p.video], [cor, nome] = RECURSOS[v.rec], us = Object.values(USO[q.pc]);
-    const dados = [
-      [['Uso', '<span data-pct="0"></span>'], ['Processos', soma(us, 0)], ['Núcleos lógicos', p.nucleos], ['Ligado há', p.ligado.slice(9)]],
-      [['Em uso', '<span data-numero="1"></span> GB'], ['Total', virgula(p.memGB) + ' GB'], ['Tipo', p.memoria.split(' ')[2]], ['Encaixes livres', 1]],
-      [['Uso', '<span data-pct="2"></span>'], ['Leitura', taxa(soma(us, 3))], ['Gravação', taxa(soma(us, 4))], ['Livre em C:', parseInt(p.livre) + ' GB'], ['Temperatura', '36 °C'], ['Desgaste', p.disco[3].includes('%') ? p.disco[3].split(' ')[0] : 'Não medido']],
-      [['Agora', '<span data-numero="3"></span> MB/s'], ['Ligação', p.redeNome.startsWith('Wi') ? 'Wi-Fi' : 'Cabo']],
-      [['Uso', '<span data-pct="4"></span>'], ['Falhas em 7 dias', 'Nenhuma']],
+    const p = pc(), sub = [p.cpuNome, p.memoria, p.disco.slice(0, 2).join(', '), p.redeNome, p.video], us = Object.values(USO[q.pc]), nomes = ['CPU', 'Memória', 'Disco 0 (C:)', p.redeNome.startsWith('Wi') ? 'Wi-Fi' : 'Ethernet', 'GPU 0'], cor = RECURSOS[v.rec][0];
+    const [grandes, lista] = [
+      [[['Utilização', '<span data-pct="0"></span>'], ['Velocidade', '<span data-nota="0"></span>'], ['Processos', soma(us, 0)], ['Threads', inteiro(soma(us, 7))], ['Identificadores', inteiro(soma(us, 8))], ['Tempo de atividade', p.ligado.slice(9)]], [['Processadores lógicos', p.nucleos], ['Núcleos', p.nucleos / 2], ['Soquetes', 1], ['Virtualização', 'Ativada']]],
+      [[['Em uso', '<span data-numero="1"></span> GB'], ['Disponível', virgula(p.memGB * (1 - p.base[1] / 100)) + ' GB']], [['Total', virgula(p.memGB) + ' GB'], ['Tipo', p.memoria.split(' ')[2]], ['Encaixes livres', 1]]],
+      [[['Tempo ativo', '<span data-pct="2"></span>'], ['Leitura', taxa(soma(us, 3))], ['Gravação', taxa(soma(us, 4))]], [['Livre em C:', parseInt(p.livre) + ' GB'], ['Saúde', 'Saudável'], ['Desgaste', p.disco[3].includes('%') ? p.disco[3].split(' ')[0] : 'Não medido'], ['Temperatura', '36 °C']]],
+      [[['Entrada e saída', '<span data-numero="3"></span> MB/s']], [['Adaptador', p.redeNome], ['Endereço', '192.168.0.14']]],
+      [[['Utilização', '<span data-pct="4"></span>'], ['Memória em uso', '0,4 GB']], [['Falhas em 7 dias', 'Nenhuma']]],
     ][v.rec];
-    return `<div class="desemp"><div class="rola">${RECURSOS.map(([c, nm], i) => `<button class="rec" style="--cor:var(--${c})" data-k="r${i}" data-rec="${i}" aria-pressed="${v.rec == i}"><span><strong class="t">${nm}</strong><br><span class="nota corta" style="display:block">${sub[i]}</span><span class="nota"><span data-numero="${i}"></span><span data-unidade="${i}"></span></span></span><span class="graf">${curva(i)}</span></button>`).join('')}</div>
-      <section class="cartao grandao rola" style="--cor:var(--${cor})"><div class="linha-t"><h1 class="t">${nome}</h1><span class="suave corta">${sub[v.rec]}</span></div><div class="linha-t nota" style="margin-top:14px"><span>${v.rec == 3 ? 'Entrada e saída' : 'Uso'}</span><span data-teto="${v.rec}"></span></div><div class="plano" id="plano">${curva(v.rec)}<div class="mira" hidden><span class="dica"></span></div></div><div class="eixo"><span>60 segundos</span><span>agora</span></div>
-      <dl class="dados">${dados.map(([a, b]) => `<div><dt class="nota">${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section></div>`;
+    return `<div class="desemp"><div class="rola">${RECURSOS.map(([c], i) => `<button class="rec" style="--cor:var(--${c})" data-k="r${i}" data-rec="${i}" aria-pressed="${v.rec == i}"><span>${nomes[i]}<br><span class="nota">${sub[i]}<br><span data-numero="${i}"></span><span data-unidade="${i}"></span></span></span><span class="graf">${curva(i)}</span></button>`).join('')}</div>
+      <section class="cartao grandao rola" style="--cor:var(--${cor})"><div class="linha-t"><h1 class="t">${nomes[v.rec]}</h1><span class="suave corta">${sub[v.rec]}</span></div><div class="linha-t nota" style="margin-top:12px"><span>${v.rec == 3 ? 'Entrada e saída' : '% de utilização'}</span><span data-teto="${v.rec}"></span></div><div class="plano" id="plano">${curva(v.rec, 0, v.rec == 0)}<div class="mira" hidden><span class="dica"></span></div></div><div class="eixo"><span>60 segundos</span><span>0</span></div>
+      ${v.rec ? '' : '<div class="legenda"><span><i></i>Total</span><span><i class="tracos"></i>Tempo de kernel</span></div>'}
+      <div class="dados"><dl class="grandes">${grandes.map(([a, b]) => `<div><dt class="nota">${a}</dt><dd>${b}</dd></div>`).join('')}</dl><dl class="fatos">${lista.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div></section></div>`;
   },
   servicos() {
-    const l = SERVICOS.filter(x => bate(x[0], x[1], x[4]));
-    return tabela('simples', grande() ? '260px 130px 110px 120px minmax(0,1fr)' : '176px 112px 112px 86px minmax(0,1fr)', `<div class="lin cabeca"><span>Serviço</span><span>Nome</span><span>Estado</span><span>Inicialização</span><span>Para que serve</span></div>${l.map(x => `<div class="lin"><span class="corta">${x[0]}</span><span class="corta suave">${x[1]}</span><span class="nomeia"><span class="ponto" style="--cor:var(--${x[2] ? 'bom' : 'calmo'})"></span>${x[2] ? 'Em execução' : 'Parado'}</span><span>${x[3]}</span><span class="corta suave">${x[4]}</span></div>`).join('') || vazio('Nenhum serviço com esse nome.')}`, `<span>${SERVICOS.filter(x => x[2]).length} de ${SERVICOS.length} em execução</span>`);
+    const l = SERVICOS.map((x, i) => [x, i]).filter(([x]) => bate(x[0], x[1], x[4]));
+    return tabela(larga() ? '340px 200px 70px 130px 290px minmax(0,1fr)' : grande() ? '240px 130px 60px 120px 130px minmax(0,1fr)' : '184px 112px 48px 112px 96px minmax(0,1fr)', `<div class="lin cabeca"><span class="atual">Serviço</span><span>Nome</span><span>PID</span><span>Status</span><span>${grande() ? 'Tipo de inicialização' : 'Inicialização'}</span><span>Descrição</span></div>${l.map(([x, i]) => `<div class="lin clica ${v.servico == i ? 'sel' : ''}" data-k="v${i}" data-servico="${i}" tabindex="0" role="button" aria-pressed="${v.servico == i}"><span class="corta">${x[0]}</span><span class="corta">${x[1]}</span><span>${v.servicos[i] ? 1048 + i * 316 : ''}</span><span class="nomeia"><span class="ponto" style="--cor:var(--${v.servicos[i] ? 'bom' : 'suave'})"></span>${v.servicos[i] ? 'Em execução' : 'Parado'}</span><span class="${x[3] == 'Desabilitado' ? 'limite' : ''}">${x[3]}</span><span class="corta suave">${x[4]}</span></div>`).join('') || vazio('Nenhum serviço com esse nome.')}`,
+      `${v.servicos.filter(Boolean).length} de ${SERVICOS.length} em execução`, 'Iniciar ou parar um serviço pede permissão de administrador.');
   },
   inicio() {
-    const l = INICIO.map((x, i) => [x, i]).filter(([x]) => bate(x[1], x[2], x[5]));
-    return tabela('simples', grande() ? '220px 190px 140px 130px minmax(0,1fr)' : '180px 155px 130px 115px minmax(0,1fr)', `<div class="lin cabeca"><span>Nome</span><span>Editora</span><span>Estado</span><span>Local</span><span>Comando</span></div>${l.map(([x, i]) => `<div class="lin"><span class="nomeia">${logo(x[0])}<span class="corta">${x[1]}</span></span><span class="corta suave">${x[2]}</span><span class="nomeia"><button class="chave" role="switch" data-k="c${i}" data-chave="${i}" aria-checked="${v.inicio[i]}" aria-label="${x[1]} abre com o PC"></button>${v.inicio[i] ? 'Ativado' : 'Desativado'}</span><span>${x[4]}</span><span class="corta mono">${x[5].replace(/"/g, '')}</span></div>`).join('') || vazio('Nenhum programa com esse nome.')}`, `<span>${v.inicio.filter(Boolean).length} de ${INICIO.length} ativados</span><span>Quanto menos programas, mais rápido o PC liga.</span>`);
+    const l = INICIO.map((x, i) => [x, i]).filter(([x]) => bate(x[1], x[2], x[6]));
+    return tabela(larga() ? '290px 200px 130px 270px 90px minmax(0,1fr)' : grande() ? '200px 170px 128px 210px 66px minmax(0,1fr)' : '176px 142px 124px 184px 54px minmax(0,1fr)', `<div class="lin cabeca"><span class="atual">Nome</span><span>Editor</span><span>Status</span><span>Local</span><span>Gatilho</span><span>Comando</span></div>${l.map(([x, i]) => `<div class="lin"><span class="nomeia">${logo(x[0])}<span class="corta">${x[1]}</span></span><span class="corta">${x[2]}</span>${chave(i, v.inicio[i], x[1], 'chave')}<span class="corta">${x[4]}</span><span>${x[5]}</span><span class="corta mono">${x[6]}</span></div>`).join('') || vazio('Nenhum programa com esse nome.')}`,
+      `${v.inicio.filter(Boolean).length} de ${INICIO.length} ativados`, 'Itens desativados podem ser reativados.');
   },
   conexoes() {
-    const tem = CONEXOES.filter(x => USO[q.pc][x[0]]), l = tem.filter(x => bate(APPS[x[0]][0], x[2], x[3], x[4]));
-    return tabela('simples', grande() ? 'minmax(0,1.4fr) 90px 140px 100px minmax(0,1fr) 110px 130px' : 'minmax(0,1.4fr) 80px 90px minmax(0,1fr) 100px 110px', `<div class="lin cabeca"><span>Processo</span><span>Protocolo</span>${grande() ? '<span>Endereço local</span>' : ''}<span>Porta local</span><span>Endereço remoto</span><span>Porta remota</span><span>Estado</span></div>${l.map(x => `<div class="lin"><span class="nomeia">${logo(x[0])}<span class="corta">${APPS[x[0]][0]}</span></span><span class="suave">${x[1]}</span>${grande() ? `<span>${x[3] ? '192.168.0.14' : '0.0.0.0'}</span>` : ''}<span>${x[2]}</span><span>${x[3]}</span><span>${x[4]}</span><span class="nomeia"><span class="ponto" style="--cor:var(--${x[5] ? 'bom' : 'suave'})"></span>${x[5] ? 'Conectado' : 'Esperando'}</span></div>`).join('') || vazio('Nenhuma conexão encontrada.')}`, `<span>${tem.filter(x => x[5]).length} conectadas</span><span>Fica só nesta tela. O Lince não guarda nem envia as conexões.</span>`);
+    const tem = CONEXOES.filter(x => USO[q.pc][x[0]]), l = tem.filter(x => bate(APPS[x[0]][0], x[3], x[4], x[5] || '')), conta = e => tem.filter(x => x[7] == e).length;
+    return tabela(larga() ? 'minmax(0,1.5fr) 70px 110px 260px 110px minmax(0,1fr) 110px 150px' : grande() ? 'minmax(0,1fr) 60px 90px 150px 80px 160px 100px 120px' : 'minmax(0,1fr) 48px 84px 104px 70px 116px 82px 108px', `<div class="lin cabeca"><span>Processo</span><span>PID</span><span>Protocolo</span><span>Endereço local</span><span class="atual">Porta local</span><span>Endereço remoto</span><span>${grande() ? 'Porta remota' : 'Porta rem.'}</span><span>Status</span></div>${l.map(x => `<div class="lin"><span class="nomeia">${logo(x[0])}<span class="corta">${APPS[x[0]][0]}</span></span><span>${pid(x[0])}</span><span class="nomeia">${x[1]}${x[2] ? '<span class="pilula">v6</span>' : ''}</span><span class="mono">${x[3]}</span><span class="mono">${x[4]}</span><span class="mono">${x[5] || ''}</span><span class="mono">${x[6] || ''}</span><span class="nomeia"><span class="ponto" style="--cor:var(--${{ Escutando: 'cpu', Estabelecida: 'bom' }[x[7]] || 'suave'})"></span>${x[7] || ''}</span></div>`).join('') || vazio('Nenhuma conexão encontrada.')}`,
+      `Escutando ${conta('Escutando')} · Estabelecidas ${conta('Estabelecida')} · UDP ${tem.filter(x => x[1] == 'UDP').length}`, 'O Lince não guarda nem envia as conexões.');
   },
   historico() {
-    const p = pc(), [cor] = RECURSOS[v.hist], b = p.base[v.hist], l = p.falhas;
-    // 24 horas, uma medida a cada 5 minutos.
-    const dia = Array.from({ length: 288 }, (_, i) => { const h = i / 12, cheio = h > 8 && h < 18 ? 1 : v.hist == 1 ? .45 : .15; return Math.min(98, Math.max(2, b * cheio * (.9 + .12 * Math.sin(i * .21) + .1 * Math.sin(i * 1.7) + .08 * Math.cos(i * .67)))); });
-    return `<div class="fichas" role="group" aria-label="O que mostrar">${RECURSOS.slice(0, 3).map(([c, nome], i) => `<button class="ficha" data-k="h${i}" data-hist="${i}" aria-pressed="${v.hist == i}"><span class="ponto" style="--cor:var(--${c})"></span>${nome}<span class="suave" data-pct="${i}"></span></button>`).join('')}</div>
-      <section class="cartao dia" style="--cor:var(--${cor})"><div class="linha-t nota"><span>Uso em 24 horas</span><span>100%</span></div><div class="plano">${curva(0, desenho(dia, 100))}</div><div class="eixo"><span>0h</span><span>6h</span><span>12h</span><span>18h</span><span>24h</span></div></section>
-      <section class="cartao area"><div class="quadro-tab"><div class="linha-t" style="padding:12px 16px 4px"><h2 class="t" style="font-size:16px">Falhas em 30 dias</h2><span class="nota">${l.length ? n(l.length, 'falha', 'falhas') : ''}</span></div>
-      ${l.length ? `<div class="trinta" aria-hidden="true">${Array.from({ length: 30 }, (_, i) => `<div>${'<i></i>'.repeat(l.filter(f => f.dia == 29 - i).length)}</div>`).join('')}</div><div class="eixo" style="padding:2px 16px 6px"><span>${curta(29)}</span><span>hoje</span></div>
-      <div class="tab rola simples" style="--cols:20px 94px minmax(0,1fr)">${l.map((f, i) => `<div class="lin clica" data-k="f${i}" data-falha="${i}" tabindex="0" role="button" aria-expanded="${v.falha == i}"><span class="seta" aria-expanded="${v.falha == i}">${icone('direita')}</span><span class="suave">${curta(f.dia)} ${f.hora}</span><span>${f.titulo}</span></div>${v.falha == i ? `<div class="porque"><p>${f.simples}</p>${tecnico(f)}</div>` : ''}`).join('')}</div>` : vazio('Nenhuma falha registrada pelo Windows.', 'bom')}</div></section>`;
+    const p = pc(), b = p.base[v.hist] || 12, l = p.falhas, semana = v.periodo == '7', teto = v.hist == 3 ? tetoRede() : 100, un = x => v.hist == 3 ? virgula(x) : x + '%';
+    // 24 horas a cada 5 minutos, ou 7 dias a cada meia hora.
+    const dados = Array.from({ length: semana ? 336 : 288 }, (_, i) => { const h = semana ? i / 2 % 24 : i / 12, cheio = h > 8 && h < 18 && !(semana && i / 48 >= 2 && i / 48 < 4) ? 1 : v.hist == 1 ? .45 : .15; return Math.min(teto * .98, Math.max(teto * .01, b * cheio * (.9 + .16 * Math.sin(i * .21) + .14 * Math.sin(i * 1.7) + .12 * Math.cos(i * .67)))); });
+    const topo = Object.entries(USO[q.pc]).sort((a, c) => c[1][2] - a[1][2] || c[1][1] - a[1][1]).slice(0, 10), tudo = soma(Object.values(USO[q.pc]), 2);
+    const embaixo = v.baixo == 'falhas' ? (l.length ? `<div class="tab rola simples" style="--cols:20px 94px minmax(0,1fr)">${l.map((f, i) => `<div class="lin clica" data-k="f${i}" data-falha="${i}" tabindex="0" role="button" aria-expanded="${v.falha == i}"><span class="seta" aria-expanded="${v.falha == i}">${icone('direita')}</span><span class="suave">${curta(f.dia)} ${f.hora}</span><span>${f.titulo}</span></div>${v.falha == i ? `<div class="porque"><p>${f.simples}</p>${tecnico(f)}</div>` : ''}`).join('')}</div>` : vazio('Nenhuma falha registrada pelo Windows.', 'bom'))
+      : `<div class="tab rola procs" style="--cols:minmax(0,1fr) 120px 80px 100px 100px 90px 70px"><div class="lin cabeca baixa"><span>Nome</span><span class="num">Tend. · CPU</span><span class="num atual">CPU${icone('baixo', 'ord')}</span><span class="num">Memória</span><span class="num">Disco</span><span class="num">Rede</span><span class="num">GPU</span></div>${topo.map(([id, u], k) => `<div class="lin"><span class="nomeia">${logo(id)}<span class="corta">${APPS[id][1]}</span><span class="nota corta">${APPS[id][2]}</span></span><span class="num"><span class="tend" style="--cor:var(--cpu)">${curva(0, desenho(curvas[0].map((x, i) => 45 + 25 * Math.sin(i / (3 + k % 4) + k) + 12 * Math.sin(i / 1.9 + k * 2)), 100))}</span></span>${[[2, `data-parte="${u[2] / tudo}"`, ''], [1, '', tamanho(u[1])], [3, '', taxa(u[3] + u[4])], [5, '', taxa(u[5])], [6, '', u[6] + '%']].map(([i, d, t]) => `<span class="num calor" style="--f:${Math.max(0, u[i] / Math.max(.5, ...topo.map(x => x[1][i])) * 1.3 - .3).toFixed(2)}" ${d}>${t}</span>`).join('')}</div>`).join('')}</div>`;
+    return `<div class="fichas" role="group" aria-label="O que mostrar">${RECURSOS.map(([c, nome], i) => `<button class="ficha" style="--cor:var(--${c})" data-k="h${i}" data-hist="${i}" aria-pressed="${v.hist == i}"><span class="ponto quad"></span>${nome}<b><span data-numero="${i}"></span>${['%', ' GB', '%', ' MB/s', '%'][i]}</b></button>`).join('')}<span style="margin-left:auto">${troca('periodo', v.periodo, [['24', '24 horas'], ['7', '7 dias']], 'Período')}</span></div>
+      <section class="cartao dia" style="--cor:var(--${RECURSOS[v.hist][0]})"><div class="com-eixo"><div class="eixo-y">${[1, .75, .5, .25, 0].map(x => `<span>${un(x * teto)}</span>`).join('')}</div><div class="plano">${curva(0, desenho(dados, teto))}</div></div><div class="eixo">${(semana ? [6, 5, 4, 3, 2, 1, 0].map(curta) : ['0h', '4h', '8h', '12h', '16h', '20h', '24h']).map(x => `<span>${x}</span>`).join('')}</div></section>
+      <section class="cartao area"><div class="quadro-tab"><div class="linha-t" style="padding:10px 16px 8px;justify-content:flex-start;align-items:center">${troca('baixo', v.baixo, [['processos', 'Processos mais recentes'], ['falhas', 'Falhas em 30 dias']], 'O que ver')}${v.baixo == 'falhas' && l.length ? `<span class="nota">${n(l.length, 'falha', 'falhas')}</span>` : ''}</div>${embaixo}</div></section>`;
   },
   componentes() {
-    const l = pecas().filter(x => bate(x.nome, x.valor, x.texto)), p = l[Math.min(v.peca, l.length - 1)];
-    return `<section class="cartao area dois"><div class="quadro-tab"><div class="tab rola simples" style="--cols:minmax(0,1.15fr) minmax(0,1.2fr) minmax(0,.95fr)"><div class="lin cabeca"><span>Peça</span><span>Modelo</span><span>Estado</span></div>
-      ${l.map((x, i) => `<div class="lin clica ${x == p ? 'sel' : ''}" style="min-height:${grande() ? 54 : 44}px" data-k="x${i}" data-qual="${i}" tabindex="0" role="button" aria-pressed="${x == p}"><span class="nomeia">${quadro(x)}<span class="corta">${x.nome}</span></span><span class="corta">${x.valor}</span><span class="nomeia">${sinal(x.s)}<span class="corta">${x.texto}</span></span></div>`).join('') || vazio('Nenhuma peça com esse nome.')}</div></div>
-      <aside class="painel rola">${p ? `<div class="topo">${quadro(p)}<div><h2 class="t">${p.nome}</h2><span class="nota">${p.valor}</span></div></div><div class="texto"><div class="estado">${sinal(p.s)}${p.texto}</div>${p.sub ? `<p class="suave">${p.sub[0].toUpperCase() + p.sub.slice(1)}</p>` : ''}</div>${p.problema ? explica(p.problema) : ''}` : ''}</aside></section>`;
+    const amostra = (nome, i, cor) => `<div class="medidor" style="--cor:var(--${cor})"><span>${nome}</span><span class="trilho"><i data-larga="${i}"></i></span><b data-pct="${i}"></b></div>`;
+    const cartao = (id, t, sub, foto) => `<section class="cartao miniatura"><div><div class="linha-t"><span>${t}</span>${chave(id, v.liga[id], t)}</div><p class="nota">${sub}</p></div><div class="previa" aria-hidden="true">${foto}</div></section>`;
+    return comMenu([['pecas', 'Saúde das peças', 'cpu'], ['monitores', 'Monitores', 'monitor'], ['bandeja', 'Bandeja do sistema', 'bandeja'], ['limites', 'Limites', 'aviso']], {
+      pecas: () => pecas().map((x, i) => `<section class="cartao"><button class="ajuste limpo" data-k="x${i}" data-qual="${i}" aria-expanded="${v.peca == i}">${quadro(x)}<div>${x.nome}<div class="nota">${x.valor}${x.sub ? ' · ' + x.sub : ''}</div></div><span class="nomeia">${sinal(x.s)}${x.texto}</span></button>${v.peca == i && x.problema ? explica(x.problema) : ''}</section>`).join(''),
+      monitores: () => cartao('mesa', 'Monitor da área de trabalho', 'Mostra as medidas em uma pequena janela na área de trabalho.', `<div class="janelinha">${amostra('CPU', 0, 'cpu')}${amostra('Memória', 1, 'mem')}${amostra('GPU', 4, 'gpu')}</div>`) + cartao('barra', 'Monitor da barra de tarefas', 'Mostra as medidas na barra de tarefas. Clique nelas para abrir o Lince.', '<div class="tarefas"><span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span><span>10:24</span></div>'),
+      bandeja: () => linha('olho', 'Mostrar o ícone perto do relógio', '', chave('icone', v.liga.icone, 'Mostrar o ícone')) + linha('app', 'Cartão ao passar o cursor', 'Mostra CPU, memória e rede sem abrir o Lince.', chave('cartao', v.liga.cartao, 'Cartão ao passar o cursor')) + linha('x', 'Continuar ao fechar a janela', 'Para encerrar, use o ícone perto do relógio.', chave('continua', v.liga.continua, 'Continuar ao fechar a janela')),
+      limites: () => linha('memory-stick', 'Avisar quando faltar memória', 'Acima de 90% por um bom tempo.', chave('memoria', v.liga.memoria, 'Avisar quando faltar memória')) + linha('hard-drive', 'Avisar quando o disco não der conta', 'Acima de 90% por um bom tempo.', chave('disco', v.liga.disco, 'Avisar quando o disco não der conta')) + linha('aviso', 'Avisar quando um programa travar muito', '3 vezes ou mais em 7 dias.', chave('falhas', v.liga.falhas, 'Avisar quando um programa travar muito')),
+    });
   },
   configuracoes() {
-    const linha = (ic, t, sub, c) => `<section class="cartao ajuste">${icone(ic)}<div>${t}${sub ? `<div class="nota">${sub}</div>` : ''}</div>${c}</section>`;
-    const chave = (a, liga, nome) => `<span class="nota">${liga ? 'Ativado' : 'Desativado'}</span><button class="chave" role="switch" data-k="${a}" data-a="${a}" aria-checked="${liga}" aria-label="${nome}"></button>`;
-    const troca = (l, atual, dado) => `<div class="troca">${l.map(([x, t]) => `<button data-k="t-${x}" data-${dado}="${x}" aria-pressed="${atual == x}">${t}</button>`).join('')}</div>`;
-    return `<div class="rola" style="flex:1"><div class="folha"><h2 class="t">Aparência</h2>
-      ${linha('contrast', 'Tema', '', troca([['windows', 'Seguir o Windows'], ['claro', 'Claro'], ['escuro', 'Escuro']], v.tema, 'tema'))}
-      <h2 class="t">Funcionamento</h2>
-      ${linha('power', 'Abrir com o Windows', 'Abre sem janela, perto do relógio.', chave('abrir', v.abrir, 'Abrir com o Windows'))}
-      ${linha('app', 'Continuar ao fechar a janela', 'Para encerrar, use o ícone perto do relógio.', chave('continua', v.continua, 'Continuar ao fechar a janela'))}
-      ${linha('timer', 'Atualizar a tela', '', troca([[1, '1 s'], [2, '2 s'], [5, '5 s']], v.cada, 'cada'))}</div></div>`;
+    return comMenu([['aparencia', 'Aparência', 'contrast'], ['inicializacao', 'Inicialização e bandeja', 'power'], ['dados', 'Dados e histórico', 'timer'], ['permissoes', 'Permissões', 'shield']], {
+      aparencia: () => linha('contrast', 'Tema', '', troca('tema', v.tema, [['windows', 'Seguir o Windows'], ['claro', 'Claro'], ['escuro', 'Escuro']], 'Tema')),
+      inicializacao: () => linha('power', 'Abrir com o Windows', 'Abre sem janela, perto do relógio.', chave('abrir', v.liga.abrir, 'Abrir com o Windows')) + linha('app', 'Continuar ao fechar a janela', 'Para encerrar, use o ícone perto do relógio.', chave('continua', v.liga.continua, 'Continuar ao fechar a janela')),
+      dados: () => linha('timer', 'Atualizar a tela', '', troca('cada', v.cada, [[1, '1 s'], [2, '2 s'], [5, '5 s']], 'Atualizar a tela')) + linha('file-text', 'Guardar o histórico', 'Fica só neste PC.', troca('dias', v.dias, [[7, '7 dias'], [30, '30 dias'], [90, '90 dias']], 'Guardar o histórico')),
+      permissoes: () => linha('shield', 'Usuário padrão', 'Parar serviços e medir a rede de cada processo pedem permissão de administrador.', '<span class="bot">Abrir como administrador</span>') + linha('olho', 'Privacidade', 'Não coleta sites, títulos de janelas, arquivos, teclas nem a tela.'),
+    });
   },
-  sobre() {
-    const linha = (ic, t, sub, b) => `<section class="cartao ajuste">${icone(ic)}<div>${t}<div class="nota">${sub}</div></div>${b ? `<span class="bot">${b}</span>` : ''}</section>`;
-    return `<div class="rola" style="flex:1"><div class="folha"><section class="cartao capa">${MARCA}<div><h1 class="t">Lince</h1><p>Mostra a saúde do seu PC e explica por que ele trava.</p><p class="nota">Versão 0.1.0</p></div></section>
-      ${linha('github', 'Código aberto', 'github.com/henryzsh/lince', 'Abrir no GitHub')}
+  sobre: () => `<div class="rola" style="flex:1"><div class="folha"><section class="cartao capa">${MARCA}<div><h1 class="t">Lince <span class="nota">0.1.0</span></h1><p>Mostra a saúde do seu PC e explica por que ele trava.</p><p class="nota">Rodando como usuário padrão. Algumas informações do Windows ficam limitadas.</p></div><div class="pilha"><span class="bot">Novidades</span><span class="bot">Verificar atualizações</span><span class="bot">Sair do Lince</span></div></section>
+      <section class="cartao site">${icone('github')}<div>Repositório no GitHub<div class="nota">github.com/henryzsh/lince</div></div><span class="bot">Problemas</span><span class="bot">Lançamentos</span></section>
+      <h2 class="t">Projeto e suporte</h2>
+      ${linha('file-text', 'Informações de diagnóstico', 'Copia a versão, as peças e os ajustes para colar em um relato de problema.', `<button class="bot" data-k="copiar" data-a="copiar">${v.copiado ? 'Copiado' : 'Copiar informações'}</button>`)}
       ${linha('shield', 'Privacidade', 'Não coleta sites, títulos de janelas, arquivos, teclas nem a tela.')}
-      ${linha('file-text', 'Licença', LICENCA, 'Ver licença')}</div></div>`;
-  },
+      ${linha('file-text', 'Licença', `O Lince é um software livre, com licença ${LICENCA}.`, '<span class="bot">Ver licença</span>')}</div></div>`,
 };
 
 // ---------- Montagem ----------
@@ -607,7 +696,7 @@ janela.innerHTML = `<header class="barra"><div class="marca t">${MARCA}Lince</di
 const campo = document.getElementById('busca');
 function controles() {
   const grupo = (nome, chave, itens) => `<div class="grupo" role="group" aria-label="${nome}"><span>${nome}</span>${itens.map(([x, t]) => `<button data-k="${chave}-${x}" data-q="${chave}" data-v="${x}" aria-pressed="${q[chave] == x}">${t}</button>`).join('')}</div>`;
-  document.getElementById('controles').innerHTML = grupo('Quem vê', 'quem', [['pessoa', 'Quem usa o PC'], ['tecnico', 'Técnico']]) + grupo('PC inventado', 'pc', [['atencao', 'Atenção'], ['problema', 'Problema'], ['bom', 'Tudo certo']]) + grupo('Janela', 'tam', [['1280x820', '1280×820'], ['900x560', '900×560']]) + grupo('Tema', 'tema', [['claro', 'Claro'], ['escuro', 'Escuro']]);
+  document.getElementById('controles').innerHTML = grupo('Quem vê', 'quem', [['pessoa', 'Quem usa o PC'], ['tecnico', 'Técnico']]) + grupo('PC inventado', 'pc', [['atencao', 'Atenção'], ['problema', 'Problema'], ['bom', 'Tudo certo']]) + grupo('Janela', 'tam', [['1920x1030', 'Tela cheia'], ['1280x820', '1280×820'], ['900x560', '900×560']]) + grupo('Tema', 'tema', [['claro', 'Claro'], ['escuro', 'Escuro']]);
 }
 function encaixar() {
   const [w, h] = q.tam.split('x').map(Number), e = Math.min(1, Math.max(.6, (mesa.clientWidth - 32) / w)), caixa = document.getElementById('caixa');
@@ -615,14 +704,20 @@ function encaixar() {
   Object.assign(caixa.style, { width: w * e + 'px', height: h * e + 'px' });
   document.getElementById('ideia').textContent = 'Protótipo com dados inventados.' + (e < .995 ? ` A janela aparece em ${Math.round(e * 100)}% do tamanho para caber aqui.${w * e > mesa.clientWidth ? ' Arraste para o lado para ver o resto.' : ''}` : '');
 }
+const botao = (a, ic, nome, extra = '') => `<button class="bot so" data-k="${a}" data-a="${a}" aria-label="${nome}" title="${nome}" ${extra}>${icone(ic)}</button>`;
+function ferramentas() {
+  if (q.aba == 'processos') return troca('visao', v.visao, [['grupo', 'Em grupos', 'grade'], ['lista', 'Lista única', 'lista']], 'Como ver') + botao('semWin', 'olho-fechado', 'Esconder os processos do Windows', `aria-pressed="${v.semWin}"`) + botao('painel', 'painel', 'Painel deste PC', `aria-pressed="${v.painel}"`);
+  if (q.aba == 'servicos') { const i = v.servico, off = x => x ? 'disabled' : ''; return botao('iniciar', 'play', 'Iniciar', off(i == null || v.servicos[i])) + botao('pararServico', 'parar', 'Parar', off(i == null || !v.servicos[i])) + botao('reiniciar', 'repetir', 'Reiniciar', off(i == null || !v.servicos[i])); }
+  return '';
+}
 let antes;
 function mostrar() {
   const foco = document.activeElement?.dataset?.k, rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), onde = [q.aba, q.pc].join(), aba = ABAS.find(a => a[0] == q.aba), p = pc();
   mesa.className = q.tema; controles(); document.getElementById('todos').hidden = q.quem != 'tecnico';
   campo.parentElement.style.visibility = aba[2] ? '' : 'hidden'; campo.placeholder = aba[2] || ''; campo.setAttribute('aria-label', aba[2] || 'Buscar'); if (campo.value != v.busca) campo.value = v.busca;
-  document.getElementById('links').innerHTML = ABAS.map(([id, nome]) => `<button class="link ${q.aba == id ? 'atual' : ''}" ${q.aba == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('') + `<div class="fim">${q.aba == 'processos' ? `<button class="bot so" data-k="painel" data-a="painel" aria-pressed="${v.painel}" aria-label="Painel deste PC" title="Painel deste PC">${icone('painel')}</button>` : ''}</div>`;
+  document.getElementById('links').innerHTML = ABAS.map(([id, nome]) => `<button class="link ${q.aba == id ? 'atual' : ''}" ${q.aba == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('') + `<div class="fim">${ferramentas()}</div>`;
   document.getElementById('corpo').innerHTML = TELAS[q.aba]();
-  document.getElementById('rodape').innerHTML = `<span>v0.1.0</span><span>Ligado há <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? '' : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado ${p.situacao == 'atencao' ? 'limite' : ''}" ${p.situacao == 'problema' ? 'style="color:var(--ruim)"' : ''} data-k="aviso" data-a="aviso">${sinal(p.situacao)}${n(p.problemas.length, 'problema', 'problemas')}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}<button class="fim" data-k="parar" data-a="parar">${icone(v.parado ? 'play' : 'pause')}${v.parado ? 'Pausado' : `Atualiza a cada ${v.cada} s`}</button>`;
+  document.getElementById('rodape').innerHTML = `<span class="cap">v0.1.0</span><span>Tempo de atividade <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? `<span>Memória disponível <b>${virgula(p.memGB * (1 - p.base[1] / 100))} GB</b></span>` : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado ${p.situacao == 'atencao' ? 'limite' : ''}" ${p.situacao == 'problema' ? 'style="color:var(--ruim)"' : ''} data-k="aviso" data-a="aviso">${sinal(p.situacao)}${n(p.problemas.length, 'problema', 'problemas')}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}<button class="fim cap" data-k="parar" data-a="parar"><span class="ponto" style="--cor:var(--${v.parado ? 'suave' : 'acento'})"></span>${v.parado ? 'Pausado' : `Atualiza a cada ${v.cada} s`}${icone(v.parado ? 'play' : 'pause')}</button><span class="cap so-larga">${icone('shield')}Usuário padrão</span>`;
   if (antes == onde) janela.querySelectorAll('.rola').forEach((e, i) => e.scrollTop = rolagem[i] || 0);
   antes = onde; encaixar(); atualizar();
   if (foco) document.querySelector(`[data-k="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
@@ -630,31 +725,41 @@ function mostrar() {
 const alterna = (s, x) => s.has(x) ? s.delete(x) : s.add(x);
 const ACOES = {
   painel() { v.painel = !v.painel; v.sel = v.problema = null; }, voltar() { v.sel = v.problema = null; if (!grande()) v.painel = false; }, perguntar() { v.encerrar = true; }, desistir() { v.encerrar = false; },
-  encerrar() { v.fora.add(v.sel); v.sel = null; v.encerrar = false; if (!grande()) v.painel = false; }, abrir() { v.abrir = !v.abrir; }, continua() { v.continua = !v.continua; }, parar() { v.parado = !v.parado; },
+  encerrar() { v.fora.add(v.sel); v.sel = null; v.encerrar = false; if (!grande()) v.painel = false; }, semWin() { v.semWin = !v.semWin; v.sel = null; }, copiar() { v.copiado = true; },
+  iniciar() { v.servicos[v.servico] = true; }, pararServico() { v.servicos[v.servico] = false; }, reiniciar() {},
+  parar() { v.parado = !v.parado; },
   aviso() { q.aba = 'processos'; v.busca = ''; v.painel = true; v.sel = null; v.problema = pc().problemas.length == 1 ? 0 : null; },
 };
 function agir(b) {
   const d = b.dataset;
   if (d.tema) { v.tema = d.tema; q.tema = d.tema == 'windows' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro') : d.tema; }
   else if (d.cada) v.cada = +d.cada;
+  else if (d.dias) v.dias = +d.dias;
+  else if (d.liga) v.liga[d.liga] = !v.liga[d.liga];
+  else if (d.sec) v.sec[q.aba] = d.sec;
+  else if (d.visao) { v.visao = d.visao; v.ordem = 0; v.sobe = true; }
+  else if (d.periodo) v.periodo = d.periodo;
+  else if (d.baixo) v.baixo = d.baixo;
+  else if (d.servico) v.servico = v.servico == +d.servico ? null : +d.servico;
   else if (d.q) { q[d.q] = d.v; if (d.q == 'tema') v.tema = d.v; if (d.q == 'pc') recomecar(); if (d.q == 'tam') v.painel = grande(); }
-  else if (d.ir) { q.aba = d.ir; v.busca = ''; v.peca = 0; }
+  else if (d.ir) { q.aba = d.ir; v.busca = ''; v.copiado = false; }
   else if (d.a) ACOES[d.a]();
   else if (d.abre) alterna(v.abertos, d.abre);
   else if (d.grupo) alterna(v.fechados, +d.grupo);
-  else if (d.ordem) { const o = +d.ordem; v.sobe = v.ordem == o ? !v.sobe : o == 0; v.ordem = o; }
+  else if (d.ordem) { const o = d.ordem == 'pid' ? 'pid' : +d.ordem; v.sobe = v.ordem == o ? !v.sobe : o == 0; v.ordem = o; }
   else if (d.sel) { const igual = v.sel == d.sel; v.problema = null; v.encerrar = false; v.sel = igual ? null : d.sel; v.painel = !igual || grande(); }
   else if (d.problema) v.problema = +d.problema;
   else if (d.rec) { q.aba = 'desempenho'; v.busca = ''; v.rec = +d.rec; }
   else if (d.hist) v.hist = +d.hist;
   else if (d.falha) v.falha = v.falha == +d.falha ? null : +d.falha;
-  else if (d.qual) v.peca = +d.qual;
-  else if (d.peca) { q.aba = 'componentes'; v.busca = ''; v.peca = pecas().findIndex(p => p.nome == d.peca); }
+  else if (d.qual) v.peca = v.peca == +d.qual ? null : +d.qual;
+  else if (d.peca) { q.aba = 'componentes'; v.busca = ''; v.sec.componentes = 'pecas'; v.peca = pecas().findIndex(p => p.nome == d.peca); }
   else if (d.chave) v.inicio[+d.chave] = !v.inicio[+d.chave];
   else return;
   mostrar();
+  if (d.sec) { const e = document.getElementById('s-' + d.sec); e.closest('.rola').scrollTop = e.offsetTop; }
 }
-document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) agir(b); });
+document.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) agir(b); });
 document.addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() == 'f' && ABAS.find(a => a[0] == q.aba)[2]) { e.preventDefault(); campo.focus(); }
   else if ((e.key == 'Enter' || e.key == ' ') && e.target.getAttribute?.('role') == 'button') { e.preventDefault(); agir(e.target); }
