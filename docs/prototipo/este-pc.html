@@ -3,8 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Lince: protótipo de Este PC, 3 opções</title>
-<meta name="claude:search" content="Protótipo clicável da tela Este PC do Lince, um app de Windows que mostra a saúde do computador. Compara 3 opções de layout (faixa no topo, menu lateral e desenho do PC) com as partes Resumo, Uso agora, Peças e Falhas. Botões trocam a opção, o tamanho da janela, o tema claro ou escuro e o PC de exemplo. Todos os dados são inventados.">
+<title>Lince: Este PC</title>
+<meta name="claude:search" content="Protótipo clicável da tela inicial do Lince, um app de Windows que mostra como está o computador, parecido com um gerenciador de tarefas. Tem medidores em cima, uma tabela à esquerda e um painel à direita, com as partes Uso agora, Peças e Falhas. Botões trocam o tamanho da janela, o tema claro ou escuro, quem está vendo e o PC de exemplo. Todos os dados são inventados.">
+<!--
+PARA QUEM VAI FAZER EM RUST
+
+O que é: o desenho final da tela do próprio PC. Muda app/src/telas/este_pc.rs, mod.rs (barra de título e rodapé) e o que
+eles usam. "Todos os PCs" fica como está. Só #janela é o app; a barra de cima (#mesa) é do protótipo.
+Siga o DESIGN.md. Do Argus vem só a estrutura: não copie código (AGPL-3.0), cores nem marca.
+
+Decisões do dono:
+- Não existe mais "Resumo". As partes são Uso agora, Peças e Falhas. Abre em Uso agora.
+- Quem só usa o PC não vê a aba "Este PC": as três partes vão para a barra de título, ao lado da marca.
+- O técnico (nucleo.central existe) continua com Este PC, Todos os PCs, Adicionar PC, Ajustes e a busca na barra de título.
+  Para ele, as três partes ficam numa segunda linha. Veja com "Quem vê: Técnico".
+- O nome da máquina sai do topo e fica no painel, embaixo de "Este PC".
+
+Uso agora:
+- Faixa: um cartao() dividido por linhas, com Processador, Memória, Disco, Rede e Espaço para arquivos. Número grande,
+  o teto da escala no canto e a palavra de em_palavras() embaixo (média de 10 segundos). A curva fica à direita do número.
+  O esmaecer da ponta esquerda da curva é opcional: se der trabalho em GPUI, deixe sem.
+- Embaixo: um cartao() só, com a tabela à esquerda, uma linha vertical e o painel à direita.
+- Tabela: o total de cada coluna fica em cima do nome dela. O fundo da célula usa a cor do recurso (c.mem, c.cpu), mais forte
+  para quem usa mais. Não use amarelo no fundo: amarelo é só problema. O programa que falhou 3 vezes ou mais em 7 dias
+  ganha a etiqueta "5 falhas em 7 dias", e o clique nela abre Falhas.
+- Painel "Este PC": primeiro o aviso (como está, o problema, o efeito e "O que fazer", sempre à vista; detalhes fechados).
+  Com mais de um problema, o primeiro vem aberto e os outros abrem no clique. Depois, os dados da máquina; o clique abre Peças.
+  Rede só mostra o nome e não abre nada: o Lince não verifica a saúde dela, então não diga "Tudo certo".
+Peças: lista em grupos, piores primeiro, e a peça escolhida no painel. Começa na primeira.
+Falhas: 30 dias (um quadrado por falha, como o resto da tela, sem vermelho nem amarelo), lista em dois grupos e a falha escolhida no painel.
+  Sem falha: "Nenhuma falha registrada pelo Windows." no lugar da lista e do painel.
+Enquanto o diagnóstico não chega: a faixa e a tabela já funcionam, e o painel mostra "Lendo os registros e as peças deste PC…".
+
+Medidas em px (janela 1280x820 / janela com menos de 1050 de largura, até 900x560):
+- faixa 150 / 104; painel 360 / 280; linha da tabela 36 / 30; linha em Peças 58 / 38 e em Falhas 46 / 34; faixa de grupo 34 / 26; número da faixa 32 / 23
+- margem da janela 14; espaço entre a faixa e a área de baixo 12 / 10
+A janela não rola: a tabela e o painel rolam cada um por conta própria.
+este_pc() precisa receber a largura da janela, como todos(largura, cx) já recebe.
+
+O que já existe: uso, rede e programas (Local::Medida), memória, encaixes, discos, volumes, bateria e ligado_ha_s (Saude),
+problemas e linha_do_tempo (Diagnostico).
+
+O que falta ler ou calcular:
+1. Nome do processador, do vídeo e da rede (WMI: Win32_Processor, Win32_VideoController, Win32_NetworkAdapter).
+   Leia só para esta tela, uma vez ao abrir. Não mande para a central sem o dono pedir. Se não vier, mostre "não medido".
+2. A lista inteira de programas. Hoje Medidor::programas() devolve de 5 a 8. Faça uma versão sem corte só para a tela;
+   o que o agente envia fica como está. Junte por nome, com a quantidade de processos (o número ao lado do nome).
+3. O grupo de cada programa: "Do Windows" é o que roda de dentro da pasta do Windows, o resto é "Programas".
+4. O estado de cada peça, a partir dos problemas que já existem (confira os ids e os alvos em regras/*.toml):
+   os de disco vão para Disco do Windows, os de espaço para Espaço, os de memória para Memória, e assim por diante.
+   Problema de programa não marca peça. Peça sem leitura é "Não medido", com círculo vazado, nunca "Tudo certo".
+5. Falhas por dia em 30 dias: conte linha_do_tempo pelo dia local, com dados::fuso().
+6. "O que fazer" no painel de uma falha: só quando ela é do programa que tem problema aberto.
+
+Textos novos: "Programas", "Do Windows", "Antes disso", "O que encontrei", "Por quê" e "Ligado há". O resto já existe em
+app/src/telas e em regras.
+Teclado: abas, linhas, etiquetas e detalhes recebem foco e abrem com Enter. A linha escolhida usa c.calmo.
+-->
 <style>
 /* Cores de app/src/telas/pecas.rs, função cores(). */
 .claro {
@@ -48,11 +103,14 @@ ol, ul { padding:0; list-style:none; }
 .aba { display:flex; align-items:center; height:30px; padding:0 10px; border-radius:6px; font-size:13px; color:var(--suave); white-space:nowrap; }
 button.aba:hover { background:color-mix(in srgb, var(--calmo) 50%, transparent); }
 .aba.atual { background:var(--calmo); color:var(--tinta); font-weight:600; }
-.rodape { display:flex; justify-content:space-between; align-items:center; height:28px; flex:none; padding:0 14px; border-top:1px solid var(--linha); font-size:12px; color:var(--suave); }
-.topo { display:flex; align-items:center; gap:18px; flex:none; padding:4px 14px 10px; }
-.topo h1 { font-size:20px; }
+.rodape { display:flex; gap:18px; align-items:center; height:28px; flex:none; padding:0 14px; border-top:1px solid var(--linha); font-size:12px; color:var(--suave); }
+.topo { flex:none; padding:4px 14px 10px; }
+.busca { display:flex; align-items:center; width:260px; height:26px; margin-left:auto; padding:0 10px; border:1px solid var(--linha); border-radius:6px; font-size:13px; color:var(--suave); white-space:nowrap; overflow:hidden; }
+.busca + .controle { margin-left:0 !important; }
 .partes { display:flex; gap:4px; }
-.corpo { flex:1; min-height:0; padding:0 14px 14px; }
+.rodape .estado { color:var(--tinta); }
+.rodape > :last-child { margin-left:auto; }
+.corpo { flex:1; min-height:0; padding:4px 14px 14px; }
 
 /* ---------- Pedaços comuns ---------- */
 .cartao { background:var(--papel); border:1px solid var(--linha); border-radius:8px; }
@@ -76,18 +134,11 @@ summary { display:inline-flex; align-items:center; gap:4px; padding:4px 0; color
 summary::-webkit-details-marker { display:none; }
 summary:hover { color:var(--tinta); }
 summary svg { width:16px; height:16px; }
-details[open] summary svg { transform:rotate(90deg); }
-details .dentro { display:grid; gap:6px; padding-top:2px; max-width:75ch; }
+details .dentro { display:grid; gap:6px; padding-top:2px; max-width:75ch; font-size:13px; }
 details li { display:flex; gap:8px; }
 .curva { display:block; width:100%; height:100%; }
 .curva .area { fill:var(--cor); opacity:.16; }
 .curva .linha { fill:none; stroke:var(--cor); stroke-width:2; vector-effect:non-scaling-stroke; }
-/* Três degraus: Tranquilo, Alto, No limite. */
-.nivel { display:flex; gap:3px; }
-.nivel i { width:18px; height:8px; border-radius:2px; background:var(--calmo); }
-.nivel[data-n="1"] i:nth-child(-n+1), .nivel[data-n="2"] i:nth-child(-n+2) { background:var(--suave); }
-.nivel[data-n="3"] i { background:var(--medio); }
-
 /* 30 dias: um quadradinho por falha. */
 .trinta { display:grid; grid-template-columns:repeat(30, 1fr); gap:3px; }
 .trinta div { display:flex; flex-direction:column; justify-content:flex-end; align-items:stretch; gap:2px; height:var(--alto, 52px); border-bottom:2px solid var(--calmo); }
@@ -97,216 +148,113 @@ details li { display:flex; gap:8px; }
 .trinta-dias span { position:absolute; transform:translateX(-50%); white-space:nowrap; }
 .trinta-dias span:last-child { transform:none; right:0; left:auto !important; }
 
-.programas { width:100%; border-collapse:collapse; font-size:13px; }
-.programas th { padding:6px 12px; font-size:12px; font-weight:400; color:var(--suave); text-align:right; }
-.programas td { height:36px; padding:0 12px; border-top:1px solid var(--linha); text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.programas :is(th, td):first-child { text-align:left; }
-.trilho { height:6px; border-radius:3px; background:var(--calmo); }
-.trilho i { display:block; height:100%; border-radius:3px; background:var(--mem); }
+/* ---------- Faixa ---------- */
+.dentro-parte { height:100%; display:flex; flex-direction:column; gap:12px; }
+.faixa { flex:none; height:150px; display:grid; grid-template:minmax(0,1fr) / repeat(5, minmax(0,1fr)); overflow:hidden; }
+.med { position:relative; display:flex; flex-direction:column; min-width:0; padding:14px 18px; }
+.med + .med { border-left:1px solid var(--linha); }
+.med:hover, .item:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
+.med .nome { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--suave); white-space:nowrap; }
+.med .teto { margin-left:auto; font-size:12px; }
+.med .grande { position:relative; margin:8px 0 2px; font-size:32px; font-weight:400; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.med .grande small { font-size:15px; color:var(--suave); }
+.med .palavra { position:relative; font-size:15px; font-weight:600; white-space:nowrap; }
+.med .palavra.leve { font-weight:400; color:var(--suave); }
+.med .graf { position:absolute; inset:40px 0 0 46%; -webkit-mask-image:linear-gradient(90deg, transparent, #000 45%); mask-image:linear-gradient(90deg, transparent, #000 45%); }
+.cheio { height:10px; margin-top:auto; border-radius:3px; background:var(--calmo); overflow:hidden; }
+.cheio i { display:block; height:100%; background:var(--suave); }
 
-/* ================= Opção 1: faixa no topo ================= */
-.a { height:100%; display:flex; flex-direction:column; gap:12px; }
-.a-faixa { display:grid; grid-template:minmax(0,1fr) / repeat(4, minmax(0,1fr)); overflow:hidden; flex:none; }
-.a-faixa > * { display:flex; flex-direction:column; min-width:0; min-height:0; text-align:left; }
-.a-faixa > * + * { border-left:1px solid var(--linha); }
-.a-faixa button:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
-.a-faixa .texto { padding:12px 16px 4px; }
-.a-faixa .nome { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--suave); white-space:nowrap; }
-.a-faixa .nome > :nth-child(3) { margin-left:auto; font-size:12px; }
-.a-faixa .palavra { font-size:26px; white-space:nowrap; }
-.a-faixa .graf { flex:1; min-height:0; }
-.a-faixa.resumo { height:148px; }
-.a-faixa.uso { flex:1 1 170px; min-height:150px; }
-.a-faixa .cheio { margin:auto 16px 18px; height:10px; border-radius:3px; background:var(--calmo); overflow:hidden; }
-.a-faixa .cheio i { display:block; height:100%; background:var(--suave); }
-.a-meio { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 400px; gap:12px; }
-.a-esq { display:flex; flex-direction:column; gap:12px; }
-.a-frase { flex:1 0 auto; display:flex; align-items:center; gap:22px; padding:18px 28px; }
-.a-frase .sinal { font-size:42px; }
-.a-frase h2 { font-size:32px; }
-.a-frase p { font-size:16px; color:var(--suave); }
-.a-causa { flex:1 0 auto; padding:16px 18px 10px; }
-.a-causa h3 { display:flex; align-items:center; gap:10px; font-size:18px; margin-bottom:10px; }
-.a-causa h3 .sinal { font-size:14px; }
-.a-duas { display:grid; grid-template-columns:1fr 1fr; gap:18px; font-size:15px; margin-bottom:8px; }
-.a-duas > div + div { padding-left:18px; border-left:1px solid var(--linha); }
-.a-lado { display:flex; flex-direction:column; }
-.a-lado .f-lista { flex:1; border-top:1px solid var(--linha); }
-.liga { display:block; flex:none; width:100%; padding:14px 18px 8px; }
-button.liga:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
-.liga .cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
-.a-prog { flex:0 1 auto; }
-.a-prog h2 { padding:12px 12px 2px; }
-.a-pecas { min-height:100%; display:grid; grid-template-columns:1fr 1fr; grid-auto-rows:minmax(max-content,1fr); gap:12px; }
-.a-peca { display:grid; grid-template-columns:auto 1fr; column-gap:16px; align-content:center; align-items:center; padding:10px 18px; }
-.cab { display:flex; justify-content:space-between; gap:12px; color:var(--suave); }
-.cab h2.t { color:var(--tinta); }
-.a-peca .estado, .linha-peca .estado { font-size:13px; color:var(--tinta); }
-.a-peca .valor { font-size:17px; }
-.valor::first-letter { text-transform:uppercase; }
-/* Quadrado com a cor da peça, como no painel do Argus. */
-.quadro { --c:var(--cor, var(--suave)); display:grid; place-items:center; width:48px; height:48px; flex:none; border-radius:8px; background:color-mix(in srgb, var(--c) 16%, transparent); }
-.quadro .i { width:24px; height:24px; color:var(--c); }
-.a-falhas { height:100%; display:grid; grid-template:auto minmax(0,1fr) / minmax(0,1fr) minmax(0,1fr); gap:12px; }
-.a-falhas .liga { grid-column:1 / -1; }
-.f-lista { display:flex; flex-direction:column; min-height:100%; }
-.a-lado .f-lista { min-height:0; }
-.f-lista li { flex:1 0 auto; max-height:76px; display:flex; }
-.f-lista button { display:grid; grid-template-columns:84px 1fr 16px; gap:10px; align-items:center; width:100%; min-height:46px; padding:6px 14px; }
-.f-lista li + li { border-top:1px solid var(--linha); }
-.f-lista li:last-child { border-bottom:1px solid var(--linha); }
-.f-lista button:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
-.f-lista button[aria-pressed=true] { background:var(--calmo); }
-.f-aberta { padding:22px 26px; display:flex; flex-direction:column; gap:10px; }
-.f-aberta h2 { font-size:24px; }
-.f-aberta > p { font-size:16px; max-width:60ch; }
-.f-aberta .acao { font-size:16px; max-width:60ch; padding-top:12px; border-top:1px solid var(--linha); }
+/* ---------- Área de baixo: lista e painel no mesmo cartão ---------- */
+.area { flex:1; min-height:0; display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr) 360px; overflow:hidden; }
+.area > .painel { border-left:1px solid var(--linha); }
+.lista { display:flex; flex-direction:column; }
+.vazio { flex:1; grid-column:1 / -1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; padding:24px; text-align:center; font-size:22px; }
+.vazio .sinal { font-size:44px; }
 
-/* ================= Opção 2: menu que responde ================= */
-.b { flex:1; min-height:0; display:grid; grid-template-columns:270px minmax(0,1fr); }
-.b-menu { display:flex; flex-direction:column; gap:6px; padding:4px 14px 14px; border-right:1px solid var(--linha); }
-.b-menu h1 { font-size:20px; padding:0 12px 8px; }
-.b-menu button { display:grid; grid-template-columns:20px 1fr; column-gap:14px; align-items:center; padding:12px; border-radius:8px; }
-.b-menu button:hover { background:color-mix(in srgb, var(--calmo) 50%, transparent); }
-.b-menu button.atual { background:var(--calmo); }
-.b-menu button.atual .suave, .b-menu button.atual .i { color:var(--tinta); }
-.b-menu .nome { font-size:16px; }
-.b-menu .estado { grid-column:2; font-size:13px; font-weight:400; }
-.b-corpo { min-width:0; min-height:0; padding:4px 14px 14px 18px; }
-.b-resumo { height:100%; display:flex; flex-direction:column; gap:14px; }
-.b-frase { display:flex; align-items:baseline; gap:16px; padding:10px 0 4px; }
-.b-frase .sinal { font-size:28px; }
-.b-frase h2 { font-size:34px; }
-.b-frase p { font-size:16px; color:var(--suave); }
-.b-causas { flex:1 1 auto; display:flex; flex-direction:column; gap:12px; }
-.b-causa { flex:1 0 auto; display:grid; grid-template:1fr auto / 1fr 1fr; overflow:hidden; }
-.b-causa > div { padding:18px 22px 12px; }
-.b-causa > div + div { border-left:1px solid var(--linha); }
-.b-causa .rotulo { color:var(--suave); font-size:13px; }
-.b-causa h3 { display:flex; align-items:center; gap:10px; font-size:20px; margin:2px 0 8px; }
-.b-causa h3 .sinal { font-size:14px; }
-.b-causa p { font-size:15px; }
-.b-causa .acao { font-size:17px; margin-top:4px; }
-.b-causa > details { grid-column:1 / -1; border-left:0; padding:6px 22px 8px; border-top:1px solid var(--linha); }
-.b-agora { flex:none; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); overflow:hidden; }
-.b-agora button { padding:14px 16px; }
-.b-agora button + button { border-left:1px solid var(--linha); }
-.b-agora button:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
-.b-agora .nome { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--suave); white-space:nowrap; }
-.b-agora b { display:block; font-size:19px; margin:4px 0 8px; white-space:nowrap; }
-.b-nada { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:14px; text-align:center; }
-.b-nada .sinal { font-size:56px; }
-.a-lado .b-nada { padding:0 24px 40px; } .a-lado .b-nada .sinal { font-size:28px; }
-.b-uso { height:100%; display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:14px; }
-.b-raias { display:grid; grid-template-rows:repeat(4, minmax(0,1fr)); overflow:hidden; }
-.b-raia { display:grid; grid-template-columns:150px minmax(0,1fr); min-height:0; }
-.b-raia + .b-raia { border-top:1px solid var(--linha); }
-.b-raia .texto { align-self:center; padding:6px 0 6px 18px; }
-.b-raia .nome { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--suave); }
-.b-raia .palavra { font-size:22px; }
-.b-raia .graf { min-height:0; padding-top:10px; }
-.b-prog { display:flex; flex-direction:column; }
-.b-prog h2 { padding:14px 12px 6px; }
-.b-prog table { flex:1; max-height:480px; }
-.b-prog td:first-child { max-width:0; width:60%; overflow:hidden; text-overflow:ellipsis; }
-.linhas { height:100%; display:flex; flex-direction:column; }
-.linha-peca { flex:1 0 auto; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 16px; align-items:center; padding:7px 20px; width:100%; }
-.linha-peca + .linha-peca { border-top:1px solid var(--linha); }
-.linha-peca .valor { font-size:16px; }
-.linha-peca .tec { grid-column:2 / -1; }
-.linha-peca.atual { background:color-mix(in srgb, var(--calmo) 60%, transparent); }
-.b-falhas { height:100%; display:flex; flex-direction:column; gap:14px; }
-.b-dias { flex:1; }
-.b-dia { display:grid; grid-template-columns:92px 1fr; }
-.b-dia + .b-dia { border-top:1px solid var(--linha); }
-.b-dia > h3 { padding:14px 0 0 18px; font-size:16px; }
-.b-dia li { display:grid; grid-template-columns:52px minmax(0,1fr) minmax(0,1fr); gap:4px 16px; padding:12px 18px 8px 0; }
-.b-dia li + li { border-top:1px solid var(--linha); }
+.dias { --alto:84px; flex:none; display:block; width:100%; padding:14px 26px 8px; border-top:1px solid var(--linha); }
+.lista > .dias:first-child { border-top:0; }
+button.dias:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
+.cab { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; color:var(--suave); }
+.cab h2 { color:var(--tinta); }
 
-/* ================= Opção 3: desenho do PC ================= */
-.c { height:100%; display:grid; grid-template-columns:minmax(0,11fr) minmax(0,9fr); gap:18px; }
-.pc { min-height:0; display:flex; flex-direction:column; }
-.tela { flex:1.1; min-height:0; margin:0 9%; border:8px solid var(--suave); border-bottom-width:12px; border-radius:14px 14px 4px 4px; background:var(--papel); overflow:hidden; display:flex; flex-direction:column; }
-.tela-frase { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; padding:12px 20px; text-align:center; }
-.tela-frase .sinal { font-size:34px; margin-bottom:4px; }
-.tela-frase h2 { font-size:28px; text-wrap:balance; }
-.tela-frase p { color:var(--suave); }
-.tela-uso { flex:1; min-height:0; display:flex; flex-direction:column; }
-.tela-uso .texto { padding:14px 18px 0; }
-.tela-uso .palavra { font-size:28px; }
-.tela-uso .graf { flex:1; min-height:0; }
-.dobra { flex:none; height:8px; margin:0 14%; background:var(--linha); }
-.base { flex:1; min-height:0; display:grid; grid-template-columns:repeat(12, minmax(0,1fr)); grid-template-rows:repeat(3, minmax(0,1fr)); gap:12px; padding:16px; border:3px solid var(--suave); border-radius:8px 8px 22px 22px; background:color-mix(in srgb, var(--calmo) 40%, var(--fundo)); }
-.peca { position:relative; display:flex; flex-direction:column; justify-content:center; min-width:0; padding:4px 12px; border:1.5px solid var(--suave); border-radius:6px; background:var(--papel); overflow:hidden; line-height:1.3; }
-.peca .rot { font-size:12px; color:var(--suave); white-space:nowrap; position:relative; }
-.peca .val { font-size:14px; font-weight:600; white-space:nowrap; display:flex; align-items:center; gap:6px; position:relative; }
-.peca .val .sinal { font-size:11px; }
-.peca .agua { position:absolute; inset:auto 0 0 0; background:var(--cor); opacity:.24; }
-.peca.quieta { background:none; border-style:dashed; border-color:var(--linha); }
-button.peca:hover { border-color:var(--tinta); }
-.peca[aria-pressed=true] { border-color:var(--tinta); box-shadow:0 0 0 1.5px var(--tinta); }
-.p-cpu { grid-area:1/1/2/5; } .p-mem { grid-area:1/5/2/13; } .p-disco { grid-area:2/1/3/7; } .p-internas { grid-area:2/7/3/10; } .p-video { grid-area:2/10/3/13; }
-.p-bateria { grid-area:3/1/4/6; } .p-energia { grid-area:3/6/4/10; } .p-rede { grid-area:3/10/4/13; }
-/* Pente de memória com os contatos, bateria com o polo. */
-.p-mem { border-bottom:7px dotted var(--suave); }
-.p-disco { border-radius:14px; }
-.p-bateria { border-right-width:7px; }
-.p-cpu { border-style:double; border-width:5px; }
-.p-cpu.quieta { border-width:1.5px; }
-.p-mem.quieta { border-bottom-width:1.5px; }
-.mesa-pc { flex-direction:row; gap:18px; align-items:stretch; }
-.mesa-pc .monitor { flex:1.55; min-width:0; display:flex; flex-direction:column; justify-content:center; }
-.mesa-pc .tela { flex:0 1 68%; margin:0; border-radius:10px; border-bottom-width:8px; }
-.mesa-pc .pe { flex:none; align-self:center; width:22%; height:44px; background:var(--linha); }
-.mesa-pc .pe + .pe { width:46%; height:8px; background:var(--suave); border-radius:4px 4px 0 0; }
-.mesa-pc .base { flex:1; min-width:0; grid-template:repeat(7, minmax(0,1fr)) / 1fr; border-radius:10px; gap:10px; padding:12px; }
-.mesa-pc .peca { grid-area:auto; }
-.c-lado { min-height:0; display:flex; flex-direction:column; gap:12px; }
-.c-causa { padding:16px 20px 10px; display:grid; gap:8px; font-size:15px; }
-.c-causa h3 { display:flex; align-items:center; gap:10px; font-size:19px; }
-.c-causa h3 .sinal { font-size:14px; }
-.c-causa .acao { font-size:16px; }
-.c-lado .linha-peca { padding:7px 16px; gap:0 14px; }
-.c-lado > .cartao.cheio { flex:1; }
+/* Tabela em grupos, como a de "Todos os PCs". */
+.tab { flex:none; font-size:14px; }
+.tab .linha { display:grid; grid-template-columns:var(--cols); align-items:center; width:100%; min-height:36px; padding:0 18px; gap:16px; border-top:1px solid var(--linha); }
+.tab .linha > * { min-width:0; }
+.tab button.linha:hover { background:color-mix(in srgb, var(--calmo) 40%, transparent); }
+.tab button.linha[aria-pressed=true] { background:var(--calmo); }
+.tab .nomes { min-height:34px; border-top:0; font-size:12px; color:var(--suave); }
+.lista > .dias + .tab .nomes { border-top:1px solid var(--linha); }
+.grupo-faixa { display:flex; align-items:center; gap:10px; height:34px; padding:0 18px; border-top:1px solid var(--linha); background:color-mix(in srgb, var(--calmo) 42%, var(--papel)); font-size:13px; font-weight:600; }
+.pilula { padding:1px 8px; border-radius:10px; background:var(--calmo); color:var(--tinta); font-size:12px; font-weight:600; }
+.corta { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.com-estado { display:flex; justify-content:space-between; gap:12px; }
+.maiuscula { display:inline-block; }
+.com-icone { display:flex; align-items:center; gap:12px; }
+.altas .linha:not(.nomes) { min-height:58px; font-size:15px; }
+.tab .linha.medias { min-height:46px; }
+.tab .fixa { position:sticky; top:0; z-index:1; background:var(--papel); }
+.usos { --cols:minmax(0,1fr) 140px 140px; }
+.usos .linha { gap:0; padding-right:0; align-items:stretch; }
+.usos .linha > * { display:flex; align-items:center; gap:10px; }
+.usos .num { justify-content:flex-end; padding-right:20px; font-variant-numeric:tabular-nums; }
+.usos .fixa { min-height:62px; }
+.usos .fixa .num { flex-direction:column; align-items:flex-end; justify-content:center; gap:0; }
+.usos .fixa b { font-size:18px; color:var(--tinta); }
+.usos .mem { background:color-mix(in srgb, var(--mem) calc(var(--f) * 36%), transparent); }
+.usos .cpu { background:color-mix(in srgb, var(--cpu) calc(var(--f) * 36%), transparent); }
+.usos .grupo-faixa { display:grid; grid-template-columns:var(--cols); gap:0; padding-right:0; }
+.usos .grupo-faixa > :first-child { display:flex; align-items:center; gap:10px; }
+.usos .grupo-faixa .num { text-align:right; font-weight:400; color:var(--suave); }
+.etiqueta { flex:none; padding:1px 9px; border:1px solid var(--medio-texto); border-radius:10px; color:var(--medio-texto); font-size:12px; white-space:nowrap; }
+.etiqueta:hover { background:color-mix(in srgb, var(--medio) 22%, transparent); }
 
-.c-lado > .a-lado { flex:1 0 auto; }
-.p-bateria.quieta { border-right-width:1.5px; }
-/* Um problema só: sobra lugar para letra maior. */
-.so.b-causa > div { display:flex; flex-direction:column; justify-content:center; }
-.so h3 { font-size:24px; } .so .a-duas, .so.b-causa p { font-size:17px; } .so.b-causa .acao { font-size:20px; }
+/* Painel */
+.painel { display:flex; flex-direction:column; }
+.titulo-pc { display:flex; align-items:center; gap:14px; padding:18px 20px 14px; }
+.titulo-pc .i { width:30px; height:30px; color:var(--tinta); }
+.titulo-pc h2 { font-size:20px; }
+.aviso { flex:none; margin:0 16px 8px; padding:12px 14px 8px; border:1px solid var(--linha); border-radius:8px; background:var(--fundo); }
+.aviso > .estado { font-size:15px; }
+.aviso .cada { margin-top:8px; padding-top:8px; border-top:1px solid var(--linha); font-size:14px; }
+.aviso .cada > summary { display:flex; gap:10px; color:var(--tinta); font-size:15px; }
+.aviso .cada > summary svg { margin-left:auto; }
+.aviso .cada > div { display:grid; gap:8px; }
+.aviso .cada .sinal { font-size:12px; }
+details[open] > summary > svg { transform:rotate(90deg); }
+.item { flex:none; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:0 14px; align-items:center; width:100%; padding:9px 20px; }
+.item.parado, .med[disabled] { background:none; cursor:default; color:inherit; }
+.item .valor { font-weight:600; }
+.quadro { --c:var(--cor, var(--suave)); display:grid; place-items:center; width:38px; height:38px; flex:none; border-radius:8px; background:color-mix(in srgb, var(--c) 16%, transparent); }
+.quadro .i { width:19px; height:19px; color:var(--c); }
+.tab .quadro { width:36px; height:36px; }
+.detalhe { gap:12px; padding:22px 22px 16px; }
+.detalhe .quadro { width:48px; height:48px; } .detalhe .quadro .i { width:26px; height:26px; }
+.detalhe h3 { font-size:22px; }
+.detalhe .bloco { padding-top:12px; border-top:1px solid var(--linha); font-size:15px; }
+.detalhe > p { font-size:15px; }
+.maiuscula::first-letter { text-transform:uppercase; }
 
-/* Janela mínima: 900×560. */
+/* Janela com menos de 1050 de largura, até a mínima: 900×560. */
 @container janela (max-width:1050px) {
-  .a, .a-meio, .a-falhas { gap:10px; } .a-meio { grid-template-columns:minmax(0,1fr) 280px; }
-  .a-faixa.resumo { height:98px; } .a-faixa .texto { padding:8px 12px 2px; } .a-faixa .palavra { font-size:20px; } .a-faixa .cheio { margin:auto 12px 14px; }
-  .a-esq { gap:9px; }
-  .a-frase { padding:10px 18px; gap:16px; } .a-frase .sinal { font-size:26px; } .a-frase h2 { font-size:24px; } .a-frase p { font-size:14px; }
-  .a-causa { padding:11px 16px 5px; } .a-causa h3 { font-size:16px; margin-bottom:5px; } .a-duas { font-size:14px; margin-bottom:3px; }
-  .liga { --alto:34px; padding:10px 14px 4px; } .liga .cab { margin-bottom:2px; }
+  .dentro-parte { gap:10px; }
+  .busca { width:150px; }
+  .faixa { height:104px; }
+  .med { padding:9px 12px; } .med .nome { gap:6px; font-size:12px; } .med .teto { font-size:11px; }
+  .med .grande { margin:4px 0 1px; font-size:23px; } .med .grande small { font-size:12px; } .med .palavra { font-size:13px; }
+  .med .graf { inset:28px 0 0 50%; } .cheio { height:8px; }
+  .area { grid-template-columns:minmax(0,1fr) 280px; }
+  .dias { --alto:32px; padding:8px 14px 3px; } .dias .cab { margin-bottom:0; }
   .trinta i { flex-basis:7px; margin-bottom:1px; }
-  .programas td { height:29px; }
-  .a-peca { padding:6px 14px; } .a-peca .valor { font-size:15px; } .a-peca .cab { font-size:13px; } .a-peca details { font-size:12px; } .a-peca summary { padding:1px 0; } .a-peca .estado { font-size:12px; }
-  .quadro { width:38px; height:38px; } .quadro .i { width:20px; height:20px; }
-  .f-aberta { padding:16px 18px; gap:8px; } .f-aberta h2 { font-size:20px; } .f-aberta > p, .f-aberta .acao { font-size:14px; }
-  .a-lado .f-lista button { grid-template-columns:74px 1fr; padding:4px 14px; min-height:34px; font-size:13px; } .a-lado .f-lista button svg { display:none; }
-  .linha-peca { padding:4px 14px; } .linha-peca .valor { font-size:14px; } .linha-peca .cab { font-size:12px; } .linha-peca summary { padding:0; font-size:12px; }
-  .c-lado .linha-peca { padding:4px 12px; gap:0 10px; } .c-lado .quadro { width:32px; height:32px; }
-  .b { grid-template-columns:206px minmax(0,1fr); }
-  .b-menu { padding:4px 8px 10px; } .b-menu h1 { padding:0 10px 6px; } .b-menu button { padding:10px; column-gap:10px; } .b-menu .nome { font-size:15px; }
-  .b-corpo { padding-left:14px; }
-  .b-resumo { gap:10px; } .b-frase { padding:2px 0 0; gap:12px; } .b-frase .sinal { font-size:20px; } .b-frase h2 { font-size:25px; } .b-frase p { font-size:14px; }
-  .b-causa > div { padding:12px 16px 8px; } .b-causa > details { padding:3px 16px 4px; } .b-causa h3 { font-size:17px; margin-bottom:4px; } .b-causa p { font-size:14px; } .b-causa .acao { font-size:15px; }
-  .b-agora button { padding:9px 12px; } .b-agora b { font-size:15px; margin:2px 0 5px; } .b-agora .i { display:none; }
-  .b-uso { grid-template-columns:minmax(0,1fr) 290px; gap:12px; } .b-raia { grid-template-columns:124px minmax(0,1fr); } .b-raia .texto { padding-left:12px; } .b-raia .palavra { font-size:18px; }
-  .b-prog :is(th, td) { padding-inline:8px; } .b-prog h2 { padding:12px 8px 4px; }
-  .b-falhas { gap:12px; } .b-dia { grid-template-columns:76px 1fr; } .b-dia > h3 { padding:10px 0 0 14px; font-size:14px; } .b-dia li { padding:9px 14px 5px 0; gap:2px 12px; font-size:13px; }
-  .c { gap:14px; } .tela { border-width:6px; border-bottom-width:8px; } .tela-frase { gap:4px; padding:8px 12px; } .tela-frase h2 { font-size:20px; } .tela-frase p { font-size:13px; } .tela-frase .sinal { font-size:22px; }
-  .tela-uso .texto { padding:8px 12px 0; } .tela-uso .palavra { font-size:20px; }
-  .base { gap:7px; padding:9px; } .peca { padding:2px 8px; } .peca .val { font-size:12px; gap:4px; } .peca .rot { font-size:11px; }
-  .so h3 { font-size:17px; } .so .a-duas, .so.b-causa p { font-size:14px; } .so.b-causa .acao { font-size:15px; }
-  .c-lado > div.liga { display:none; } .c-lado > .a-lado { flex:none; } .c-lado .a-lado .f-lista { display:none; } .c-lado .linha-peca .valor { font-size:13px; }
-  .mesa-pc { gap:12px; } .mesa-pc .base { padding:8px; gap:6px; }
-  .c-causa { padding:12px 16px 6px; gap:5px; font-size:14px; } .c-causa h3 { font-size:17px; } .c-causa .acao { font-size:14px; }
+  .tab { font-size:13px; } .tab .linha { min-height:30px; padding-inline:14px; gap:12px; } .tab .nomes { min-height:26px; }
+  .altas .linha:not(.nomes) { min-height:38px; font-size:13px; } .tab .linha.medias { min-height:34px; } .grupo-faixa { height:26px; padding:0 14px; font-size:12px; }
+  .usos { --cols:minmax(0,1fr) 96px 96px; } .usos .linha { padding-right:0; gap:0; } .usos .fixa { min-height:48px; } .usos .fixa b { font-size:16px; } .usos .num { padding-right:14px; }
+  .usos .grupo-faixa { padding-right:0; } .etiqueta { font-size:11px; }
+  .titulo-pc { padding:10px 14px 8px; gap:10px; } .titulo-pc .i { width:24px; height:24px; } .titulo-pc h2 { font-size:17px; }
+  .aviso { margin:0 10px 6px; padding:9px 12px 5px; } .aviso .cada { margin-top:5px; padding-top:5px; font-size:13px; } .aviso .cada > summary { font-size:14px; } .aviso .cada > div { gap:5px; }
+  .item { padding:7px 14px; gap:0 12px; font-size:13px; }
+  .quadro { width:32px; height:32px; border-radius:6px; } .quadro .i { width:18px; height:18px; } .tab .quadro { width:26px; height:26px; }
+  .detalhe { padding:14px 16px 10px; gap:8px; } .detalhe .quadro { width:36px; height:36px; } .detalhe h3 { font-size:18px; } .detalhe > p, .detalhe .bloco { font-size:14px; } .detalhe .bloco { padding-top:8px; }
 }
 </style>
 </head>
@@ -323,6 +271,8 @@ button.peca:hover { border-color:var(--tinta); }
 <g id="wrench"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.106-3.105c.32-.322.863-.22.983.218a6 6 0 0 1-8.259 7.057l-7.91 7.91a1 1 0 0 1-2.999-3l7.91-7.91a6 6 0 0 1 7.057-8.259c.438.12.54.662.219.984z"/></g>
 <g id="zap"><path d="M15.914 4a1.5 1.5 0 00-2.474-1.561l-9 9A1.5 1.5 0 005.5 14h4.002a.5.5 0 01.471.666L8.086 20a1.5 1.5 0 002.475 1.56l9-9A1.5 1.5 0 0018.5 10h-3.997a.5.5 0 01-.472-.667z"/></g>
 <g id="chevron-right"><path d="m9 18 6-6-6-6"/></g>
+<g id="search"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></g>
+<g id="rede"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.859a10 10 0 0 1 14 0M8.5 16.429a5 5 0 0 1 7 0"/></g>
 </defs></svg>
 
 <div id="mesa">
@@ -336,8 +286,8 @@ button.peca:hover { border-color:var(--tinta); }
 const HOJE = new Date(2026, 11, 31);
 const PCS = {
   atencao: {
-    nome: 'RH', situacao: 'atencao', notebook: true, nucleos: 8, memGB: 7.8, livre: '215 GB livres', base: [24, 62, 14, 1.5],
-    programas: [['Chrome', 1900, 6], ['Word', 780, 3], ['Outlook', 610, 1], ['Teams', 540, 2], ['Explorador de Arquivos', 210, 0], ['sistema-rh', 180, 4]],
+    nome: 'RH', situacao: 'atencao', notebook: true, cpuNome: 'Intel Core i5-1235U', video: 'Intel Iris Xe', redeNome: 'Wi-Fi Intel AX201', ligado: 'Ligado há 5 h', nucleos: 8, memGB: 7.8, livre: '215 GB livres', base: [24, 62, 14, 1.5],
+    programas: [['Chrome', 1240, 6, 14], ['Word', 780, 3, 1], ['Outlook', 610, 1, 1], ['Teams', 540, 2, 5], ['OneDrive', 160, 0, 1], ['sistema-rh', 180, 4, 1], ['Spotify', 150, 1, 4], ['Explorador de Arquivos', 210, 0, 1, 1], ['Antivírus do Windows', 230, 1, 1, 1], ['Pesquisa do Windows', 90, 0, 3, 1], ['svchost', 420, 1, 62, 1]],
     problemas: [{ s: 'atencao', alvo: 'programa', titulo: 'Word trava muito',
       simples: 'Travou ou fechou sozinho 5 vezes em 7 dias. O problema parece ser o próprio programa.',
       faca: 'Salve o trabalho com frequência e peça ao técnico para atualizar o programa.',
@@ -350,8 +300,8 @@ const PCS = {
     disco: ['Disco de 480 GB', 'SSD', 'saudável', '4% de desgaste', '36 °C'], espaco: '215 GB livres de 476 GB', memoria: '8 GB DDR4',
   },
   problema: {
-    nome: 'RECEPCAO', situacao: 'problema', notebook: false, nucleos: 4, memGB: 3.8, livre: '419 GB livres', base: [44, 94, 94, .6],
-    programas: [['Chrome', 1640, 21], ['Outlook', 420, 4], ['Excel', 380, 3], ['Antivírus do Windows', 240, 9], ['Explorador de Arquivos', 160, 1]],
+    nome: 'RECEPCAO', situacao: 'problema', notebook: false, cpuNome: 'Intel Core i3-4170', video: 'Intel HD Graphics 4400', redeNome: 'Rede Realtek (cabo)', ligado: 'Ligado há 3 h', nucleos: 4, memGB: 3.8, livre: '419 GB livres', base: [44, 94, 94, .6],
+    programas: [['Chrome', 1290, 21, 19], ['Outlook', 420, 4, 1], ['Excel', 380, 3, 1], ['Teams', 310, 2, 5], ['OneDrive', 120, 3, 1], ['sistema-recepcao', 90, 1, 1], ['Explorador de Arquivos', 160, 0, 1, 1], ['Antivírus do Windows', 240, 9, 1, 1], ['Pesquisa do Windows', 70, 0, 3, 1], ['svchost', 390, 2, 62, 1]],
     problemas: [
       { s: 'problema', alvo: 'memoria', titulo: 'Falta memória', simples: 'O PC tem pouca memória para tudo o que fica aberto e por isso fica lento, principalmente por volta das 16h.',
         faca: 'Feche as abas e janelas que não usa, começando por: Chrome. Para resolver de vez, o técnico precisa pôr mais memória.',
@@ -370,8 +320,8 @@ const PCS = {
     disco: ['Disco de 1 TB', 'HD', 'saudável', 'desgaste não medido', '36 °C'], espaco: '419 GB livres de 931 GB', memoria: '4 GB DDR4',
   },
   bom: {
-    nome: 'VENDAS-02', situacao: 'bom', notebook: true, nucleos: 8, memGB: 15.8, livre: '215 GB livres', base: [12, 44, 8, .9],
-    programas: [['Chrome', 1420, 4], ['Teams', 590, 2], ['Outlook', 480, 1], ['Excel', 350, 1], ['Explorador de Arquivos', 190, 0]],
+    nome: 'VENDAS-02', situacao: 'bom', notebook: true, cpuNome: 'AMD Ryzen 5 5500U', video: 'AMD Radeon', redeNome: 'Wi-Fi Realtek 8852', ligado: 'Ligado há 8 h', nucleos: 8, memGB: 15.8, livre: '215 GB livres', base: [12, 44, 8, .9],
+    programas: [['Chrome', 1420, 4, 11], ['Teams', 590, 2, 5], ['Outlook', 480, 1, 1], ['Excel', 350, 1, 1], ['OneDrive', 280, 0, 1], ['sistema-vendas', 140, 1, 1], ['Explorador de Arquivos', 190, 0, 1, 1], ['Antivírus do Windows', 250, 1, 1, 1], ['Pesquisa do Windows', 110, 0, 3, 1], ['svchost', 640, 1, 62, 1]],
     problemas: [], falhas: [], disco: ['Disco de 480 GB', 'SSD', 'saudável', '4% de desgaste', '36 °C'], espaco: '215 GB livres de 476 GB', memoria: '16 GB DDR4',
   },
 };
@@ -381,16 +331,11 @@ const FRASES = {
   bom: ['Seu PC está bem', 'Não encontrei nenhum problema.'],
 };
 const ESTADO = { problema: 'Problema', atencao: 'Atenção', bom: 'Tudo certo', juntando: 'Não medido' };
-const PARTES = [['resumo', 'Resumo'], ['uso', 'Uso agora'], ['pecas', 'Peças'], ['falhas', 'Falhas']];
-const RECURSOS = [['cpu', 'Processador', 'cpu'], ['mem', 'Memória', 'memory-stick'], ['disco', 'Disco', 'activity'], ['rede', 'Rede']];
-const OPCOES = {
-  1: ['Faixa no topo', 'A mais próxima do Argus e de "Todos os PCs": uma faixa com o que o PC faz agora, o problema no meio e as falhas num painel à direita.'],
-  2: ['Menu que responde', 'As partes viram um menu à esquerda, e cada item já diz como está. À direita, o problema fica ao lado do que fazer.'],
-  3: ['Desenho do PC', 'O PC aparece desenhado em todas as partes. A peça com problema fica marcada no lugar dela.'],
-};
+const PARTES = [['uso', 'Uso agora'], ['pecas', 'Peças'], ['falhas', 'Falhas']];
+const RECURSOS = [['cpu', 'Processador'], ['mem', 'Memória'], ['disco', 'Disco'], ['rede', 'Rede']];
 
-const q = { opcao: '1', pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', tema: matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro', parte: 'resumo', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
-let falha = 0, desenho = 'mem', curvas, volta;
+const q = { pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', tema: matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro', quem: 'pessoa', parte: 'uso', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+let falha = 0, peca = 0, curvas, volta;
 
 // ---------- Textos ----------
 const n = (x, um, varios) => `${x} ${x == 1 ? um : varios}`;
@@ -410,23 +355,26 @@ function medir() {
     .forEach((v, i) => { curvas[i].push(v); if (curvas[i].length > 60) curvas[i].shift(); });
   volta++;
 }
-function recomecar() { curvas = [[], [], [], []]; volta = 0; for (let i = 0; i < 60; i++) medir(); falha = 0; }
+function recomecar() { curvas = [[], [], [], []]; volta = 0; for (let i = 0; i < 60; i++) medir(); falha = 0; peca = 0; }
 const ultimo = i => curvas[i].at(-1);
 const media = i => Math.round(curvas[i].slice(-10).reduce((a, b) => a + b) / 10); // para a palavra não ficar trocando
-const valor = i => i == 3 ? ultimo(3).toFixed(1).replace('.', ',') + ' MB/s' : ultimo(i) + '%';
-const notaDe = i => [`${pc().nucleos} núcleos lógicos`, `${(pc().memGB * ultimo(1) / 100).toFixed(1).replace('.', ',')} GB de ${String(pc().memGB).replace('.', ',')} GB`, 'tempo ocupado', 'entrada e saída'][i];
+const virgula = x => x.toFixed(1).replace('.', ',');
+const tetoRede = () => Math.ceil(Math.max(1, ...curvas[3]));
+/** Número grande, unidade e teto da escala. */
+const medida = i => [[ultimo(0), ' %', '100%'], [virgula(pc().memGB * ultimo(1) / 100), ` / ${virgula(pc().memGB)} GB`, '100%'], [ultimo(2), ' %', '100%'], [virgula(ultimo(3)), ' MB/s', `${tetoRede()} MB/s`]][i];
 function caminhos(i) {
-  const teto = i == 3 ? Math.max(1, ...curvas[3]) * 1.15 : 100;
+  const teto = i == 3 ? tetoRede() : 100;
   const linha = curvas[i].map((v, x) => `${x ? 'L' : 'M'}${(x / 59 * 100).toFixed(2)} ${(100 - v / teto * 100).toFixed(2)}`).join('');
   return [linha, linha + 'L100 100L0 100Z'];
 }
 function atualizar() {
   const cada = (nome, f) => document.querySelectorAll(`[data-${nome}]`).forEach(e => f(e, +e.dataset[nome]));
-  cada('valor', (e, i) => e.textContent = valor(i));
-  cada('palavra', (e, i) => { const p = i == 3 ? valor(3) : emPalavras(media(i)); e.textContent = p; e.classList.toggle('limite', p == 'No limite'); });
-  cada('nota', (e, i) => e.textContent = notaDe(i));
-  cada('nivel', (e, i) => e.dataset.n = { Tranquilo: 1, Alto: 2, 'No limite': 3 }[emPalavras(media(i))]);
-  cada('agua', (e, i) => e.style.height = ultimo(i) + '%');
+  cada('numero', (e, i) => { e.textContent = medida(i)[0]; e.classList.toggle('limite', i < 3 && ultimo(i) > 90); });
+  cada('unidade', (e, i) => e.textContent = medida(i)[1]);
+  cada('teto', (e, i) => e.textContent = medida(i)[2]);
+  cada('pct', (e, i) => e.textContent = ultimo(i) + '%');
+  cada('parte', (e, x) => e.textContent = Math.round(x * ultimo(0)) + '%');
+  cada('palavra', (e, i) => { const p = emPalavras(media(i)); e.textContent = p; e.classList.toggle('limite', p == 'No limite'); });
   cada('curva', (e, i) => { const [l, a] = caminhos(i); e.children[0].setAttribute('d', a); e.children[1].setAttribute('d', l); });
 }
 
@@ -434,11 +382,9 @@ function atualizar() {
 const icone = (nome, classe = 'i') => `<svg class="${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#${nome}"/></svg>`;
 const sinal = s => `<span class="sinal ${s}" aria-hidden="true"></span>`;
 const estado = (s, texto = ESTADO[s]) => `<span class="estado">${sinal(s)}${texto}</span>`;
-const nivel = i => `<span class="nivel" data-nivel="${i}" aria-hidden="true"><i></i><i></i><i></i></span>`;
 const curva = i => `<svg class="curva" data-curva="${i}" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area"/><path class="linha"/></svg>`;
 const detalhes = dentro => `<details><summary>${icone('chevron-right', 'seta')}Detalhes técnicos</summary><div class="dentro">${dentro}</div></details>`;
 const tecnico = p => detalhes(`<p>${p.porque}</p><ol>${p.passos.map((x, i) => `<li><span>${i + 1}.</span><span>${x}</span></li>`).join('')}</ol>`);
-const irPara = parte => `data-k="ir-${parte}-${Math.random().toString(36).slice(2, 6)}" data-ir="${parte}"`;
 const contagem = lista => lista.length ? n(lista.length, 'falha', 'falhas') : 'Nenhuma falha registrada pelo Windows.';
 
 function trinta() {
@@ -447,151 +393,99 @@ function trinta() {
   const nomes = [28, 21, 14, 7, 0].map(a => `<span style="left:${(29 - a + .5) / 30 * 100}%">${diaCurto(a)}</span>`).join('');
   return `<div role="img" aria-label="Falhas em 30 dias: ${contagem(pc().falhas)}"><div class="trinta">${desenhoDias}</div><div class="trinta-dias">${nomes}</div></div>`;
 }
-const faixa = clica => {
-  const cab = `<div class="cab"><h2 class="t sub">Falhas em 30 dias</h2><span class="suave">${contagem(pc().falhas)}</span></div>${trinta()}`;
-  return clica ? `<button class="cartao liga" ${irPara('falhas')}>${cab}</button>` : `<div class="cartao liga">${cab}</div>`;
-};
-function tabela(barra) {
-  const l = pc().programas, maior = l[0][1];
-  return `<table class="programas"><thead><tr><th>Programa</th>${barra ? '<th style="width:34%"></th>' : ''}<th>Memória</th><th>Processador</th></tr></thead><tbody>${l.map(([nome, mb, cpu]) =>
-    `<tr><td>${nome}</td>${barra ? `<td><div class="trilho"><i style="width:${mb / maior * 100}%"></i></div></td>` : ''}<td>${tamanho(mb)}</td><td>${cpu}%</td></tr>`).join('')}</tbody></table>`;
-}
-/** Peças na ordem de componentes(d, true). `lugar` é a peça do desenho. */
+const falhas30 = () => `<div class="dias"><div class="cab"><h2 class="t sub">Falhas em 30 dias</h2><span>${contagem(pc().falhas)}</span></div>${trinta()}</div>`;
+/** Peças na ordem de componentes(d, true). Piores primeiro. `cor` é a do recurso. */
 function pecas() {
   const p = pc(), do_ = alvo => p.problemas.find(x => x.alvo == alvo);
-  const com = (alvo, resto) => { const x = do_(alvo); return { s: x ? x.s : 'bom', texto: x ? x.titulo : ESTADO.bom, ...resto }; };
+  const com = (alvo, resto) => { const x = do_(alvo); return { s: x ? x.s : 'bom', texto: x ? x.titulo : ESTADO.bom, problema: x, ...resto }; };
   return [
-    com('disco', { lugar: 'disco', icone: 'hard-drive', nome: 'Disco do Windows', valor: p.disco[0], resto: p.disco.slice(1) }),
-    com('', { lugar: 'disco', icone: 'activity', nome: 'Uso do disco', valor: 'erros de leitura: nenhum em 7 dias', resto: [] }),
-    com('', { lugar: 'disco', icone: 'folder', nome: 'Espaço em C:', valor: p.espaco, resto: [] }),
-    com('memoria', { lugar: 'mem', icone: 'memory-stick', nome: 'Memória', valor: p.memoria, resto: ['1 encaixe livre', 'esgotou: nenhuma vez em 7 dias'] }),
-    p.notebook ? com('', { lugar: 'bateria', icone: 'battery', nome: 'Bateria', valor: 'guarda 82% da carga de fábrica', resto: [] })
-      : { lugar: '', icone: 'battery', nome: 'Bateria', s: 'juntando', texto: 'Não medido', valor: 'não informada: PC de mesa ou não medida', resto: [] },
-    com('', { lugar: 'video', icone: 'monitor', nome: 'Vídeo', valor: 'falhou e voltou: nenhuma vez em 7 dias', resto: [] }),
-    com('', { lugar: 'internas', icone: 'wrench', nome: 'Peças internas', valor: 'erros graves: nenhum em 7 dias', resto: ['telas azuis: nenhuma vez em 7 dias'] }),
-    com('', { lugar: 'energia', icone: 'zap', nome: 'Energia', valor: 'apagou sem desligar: nenhuma vez em 7 dias', resto: [] }),
-  ];
+    com('processador', { cor: 'cpu', icone: 'cpu', nome: 'Processador', valor: p.cpuNome, resto: [`${p.nucleos} núcleos lógicos`] }),
+    com('disco', { cor: 'disco', icone: 'hard-drive', nome: 'Disco do Windows', valor: p.disco[0], resto: p.disco.slice(1) }),
+    com('', { cor: 'disco', icone: 'activity', nome: 'Uso do disco', valor: 'erros de leitura: nenhum em 7 dias', resto: [] }),
+    com('', { cor: 'disco', icone: 'folder', nome: 'Espaço em C:', valor: p.espaco, resto: [] }),
+    com('memoria', { cor: 'mem', icone: 'memory-stick', nome: 'Memória', valor: p.memoria, resto: ['1 encaixe livre', 'esgotou: nenhuma vez em 7 dias'] }),
+    p.notebook ? com('', { icone: 'battery', nome: 'Bateria', valor: 'guarda 82% da carga de fábrica', resto: [] })
+      : { icone: 'battery', nome: 'Bateria', s: 'juntando', texto: 'Não medido', valor: 'não informada: PC de mesa ou não medida', resto: [] },
+    com('', { icone: 'monitor', nome: 'Vídeo', valor: p.video, resto: ['falhou e voltou: nenhuma vez em 7 dias'] }),
+    com('', { icone: 'wrench', nome: 'Peças internas', valor: 'erros graves: nenhum em 7 dias', resto: ['telas azuis: nenhuma vez em 7 dias'] }),
+    com('', { icone: 'zap', nome: 'Energia', valor: 'apagou sem desligar: nenhuma vez em 7 dias', resto: [] }),
+  ].sort((a, b) => ORDEM.indexOf(a.s) - ORDEM.indexOf(b.s));
 }
-const quadro = p => `<span class="quadro" ${['disco', 'mem'].includes(p.lugar) ? `style="--cor:var(--${p.lugar})"` : ''}>${icone(p.icone)}</span>`;
-const linhaPeca = p => `${quadro(p)}<div><div class="suave">${p.nome}</div><div class="t valor">${p.valor}</div></div>${estado(p.s, p.texto)}${p.resto.length ? `<div class="tec">${detalhes(`<p>${p.resto.join(', ')}</p>`)}</div>` : ''}`;
-/** No Resumo, clicar numa falha abre a parte Falhas nela. */
-const listaFalhas = resumo => `<ul class="f-lista">${pc().falhas.map((f, i) => `<li><button data-k="f${i}" data-falha="${i}" ${resumo ? 'data-ir="falhas"' : `aria-pressed="${i == falha}"`}><span class="nota">${data(f)}</span><span class="forte">${f.titulo}</span>${icone('chevron-right', 'seta suave')}</button></li>`).join('')}</ul>`;
-const falhaAberta = () => { const f = pc().falhas[falha], p = f.onde == 'programa' && pc().problemas.find(x => x.alvo == 'programa'); return `<span class="suave">${data(f)}</span><h2 class="t">${f.titulo}</h2><p>${f.simples}</p>${p ? `<div class="acao"><p class="forte">O que fazer</p>${p.faca}</div>` : ''}${detalhes(`<p>${f.porque}</p>`)}`; };
-const semFalha = () => `<div class="cartao b-nada">${sinal('bom')}<h2 class="t" style="font-size:22px">Nenhuma falha registrada pelo Windows.</h2></div>`;
-const topo = () => `<div class="topo"><h1 class="t">${pc().nome}</h1><nav class="partes" aria-label="Partes">${PARTES.map(([id, nome]) => `<button class="aba ${q.parte == id ? 'atual' : ''}" ${q.parte == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('')}</nav></div>`;
+const ORDEM = ['problema', 'atencao', 'juntando', 'bom'];
+const quadro = p => `<span class="quadro" ${p.cor ? `style="--cor:var(--${p.cor})"` : ''}>${icone(p.icone)}</span>`;
+const vazio = texto => `<div class="vazio t">${sinal('bom')}${texto}</div>`;
+const oQueFazer = p => `<p class="forte">O que fazer</p>${p.faca}`;
 
-// ---------- Opção 1 ----------
-const OP1 = {
-  resumo() {
-    const [frase, ajuda] = FRASES[pc().situacao], [livres, total] = pc().espaco.match(/\d+/g).map(Number);
-    return `<div class="a"><section class="cartao a-faixa resumo" aria-label="Agora">${RECURSOS.slice(0, 3).map(([cor, nome], i) => `<button style="--cor:var(--${cor})" ${irPara('uso')}><div class="texto"><div class="nome"><span class="ponto"></span><span>${nome}</span></div><div class="t palavra" data-palavra="${i}"></div></div><div class="graf">${curva(i)}</div></button>`).join('')}
-        <button style="--cor:var(--suave)" ${irPara('pecas')}><div class="texto"><div class="nome"><span class="ponto"></span><span>Espaço para arquivos</span></div><div class="t palavra">${pc().livre}</div></div><div class="cheio"><i style="width:${100 - livres / total * 100}%"></i></div></button></section>
-      <div class="a-meio"><div class="a-esq rola">
-        <section class="cartao a-frase">${sinal(pc().situacao)}<div><h2 class="t">${frase}</h2><p>${ajuda}</p></div></section>
-        ${pc().problemas.length ? '<h2 class="t sub">O que está acontecendo</h2>' : ''}
-        ${pc().problemas.map(p => `<article class="cartao a-causa ${pc().problemas.length < 2 ? 'so' : ''}"><h3 class="t">${sinal(p.s)}${p.titulo}</h3><div class="a-duas"><div>${p.simples}</div><div><p class="forte">O que fazer</p>${p.faca}</div></div>${tecnico(p)}</article>`).join('')}</div>
-      <section class="cartao a-lado rola">${pc().falhas.length ? faixa(true).replace('cartao liga', 'liga') + listaFalhas(true) : `<div class="liga"><h2 class="t sub">Falhas em 30 dias</h2></div>${semFalha().replace('cartao ', '').replace('22px', '17px')}`}</section></div></div>`;
-  },
-  uso: () => `<div class="a"><section class="cartao a-faixa uso">${RECURSOS.map(([cor, nome], i) => `<div style="--cor:var(--${cor})"><div class="texto"><div class="nome"><span class="ponto"></span><span>${nome}</span><span>1 minuto</span></div>
-      <div class="t palavra" data-palavra="${i}"></div><div class="nota">${i < 3 ? `<span class="forte" data-valor="${i}"></span>, ` : ''}<span data-nota="${i}"></span></div></div><div class="graf">${curva(i)}</div></div>`).join('')}</section>
-      <section class="cartao a-prog rola"><h2 class="t sub">Programas agora</h2>${tabela(true)}</section></div>`,
-  pecas: () => `<div class="rola" style="height:100%"><div class="a-pecas">${pecas().map(p => `<section class="cartao a-peca">${quadro(p)}<div><div class="cab"><h2 style="font:inherit">${p.nome}</h2>${estado(p.s, p.texto)}</div><div class="t valor">${p.valor}</div>${p.resto.length ? detalhes(`<p>${p.resto.join(', ')}</p>`) : ''}</div></section>`).join('')}</div></div>`,
-  falhas: () => `<div class="a-falhas">${faixa()}${pc().falhas.length ? `<section class="cartao rola">${listaFalhas()}</section><section class="cartao f-aberta rola">${falhaAberta()}</section>` : `<div style="grid-column:1/-1;display:grid">${semFalha()}</div>`}</div>`,
-};
-
-// ---------- Opção 2 ----------
-function menu() {
-  const pior = [0, 1, 2].reduce((a, i) => media(i) > media(a) ? i : a, 0), p = emPalavras(media(pior));
-  const ruins = pecas().filter(x => x.s == 'problema' || x.s == 'atencao');
-  const linhas = {
-    resumo: estado(pc().situacao),
-    uso: `<span class="estado ${p == 'No limite' ? 'limite' : 'suave'}">${p == 'Tranquilo' ? p : `${RECURSOS[pior][1]}: ${p}`}</span>`,
-    pecas: ruins.length ? estado(ruins[0].s, ruins.map(x => ({ 'Disco do Windows': 'Disco' })[x.nome] || x.nome).join(' e ')) : estado('bom'),
-    falhas: `<span class="estado suave">${pc().falhas.length ? n(pc().falhas.length, 'falha', 'falhas') + ' em 30 dias' : 'Nenhuma em 30 dias'}</span>`,
-  };
-  return `<nav class="b-menu" aria-label="Partes"><h1 class="t">${pc().nome}</h1>${PARTES.map(([id, nome]) => `<button class="${q.parte == id ? 'atual' : ''}" ${q.parte == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${icone({ resumo: 'monitor', uso: 'activity', pecas: 'cpu', falhas: 'zap' }[id])}<span class="t nome">${nome}</span>${linhas[id]}</button>`).join('')}</nav>`;
+// ---------- A tela ----------
+function faixa() {
+  const [, total] = pc().espaco.match(/\d+/g).map(Number), livre = parseInt(pc().livre);
+  const vivo = ([cor, nome], i) => `<button class="med" style="--cor:var(--${cor})" data-k="m${i}" data-abre="${['Processador', 'Memória', 'Uso do disco'][i]}" ${i == 3 ? 'disabled' : ''}><div class="graf">${curva(i)}</div><div class="nome"><span class="ponto"></span>${nome}<span class="teto" data-teto="${i}"></span></div>
+    <div class="t grande"><span data-numero="${i}"></span><small data-unidade="${i}"></small></div>${i < 3 ? `<div class="palavra" data-palavra="${i}"></div>` : '<div class="palavra leve">entrada e saída</div>'}</button>`;
+  return `<section class="cartao faixa" aria-label="Agora">${RECURSOS.map(vivo).join('')}
+    <button class="med" style="--cor:var(--suave)" data-k="m4" data-abre="Espaço em C:"><div class="nome"><span class="ponto"></span>Espaço para arquivos</div><div class="t grande">${livre}<small> GB livres</small></div><div class="palavra leve">de ${total} GB</div><div class="cheio"><i style="width:${100 - livre / total * 100}%"></i></div></button></section>`;
 }
-const OP2 = {
-  resumo() {
-    const [frase, ajuda] = FRASES[pc().situacao], ps = pc().problemas;
-    const agora = `<section class="cartao b-agora" aria-label="Agora">${RECURSOS.slice(0, 3).map(([, nome, ic], i) => `<button ${irPara('uso')}><span class="nome">${icone(ic)}${nome}</span><b class="t" data-palavra="${i}"></b>${nivel(i)}</button>`).join('')}<button ${irPara('pecas')}><span class="nome">${icone('folder')}Espaço para arquivos</span><b class="t">${pc().livre}</b></button></section>`;
-    if (!ps.length) return `<div class="b-resumo"><section class="cartao b-nada">${sinal('bom')}<h2 class="t" style="font-size:34px">${frase}</h2><p class="suave" style="font-size:16px">${ajuda}</p></section><h2 class="t sub">Agora</h2>${agora}</div>`;
-    return `<div class="b-resumo"><div class="b-frase">${sinal(pc().situacao)}<div><h2 class="t">${frase}</h2><p>${ajuda}</p></div></div>
-      <div class="b-causas rola">${ps.map(p => `<article class="cartao b-causa ${ps.length < 2 ? 'so' : ''}"><div><span class="rotulo">O que está acontecendo</span><h3 class="t">${sinal(p.s)}${p.titulo}</h3><p>${p.simples}</p></div><div><span class="rotulo">O que fazer</span><p class="acao">${p.faca}</p></div>${tecnico(p)}</article>`).join('')}${ps.length < 2 ? faixa(true) : ''}</div>
-      <h2 class="t sub">Agora</h2>${agora}</div>`;
+function aviso() {
+  const [frase, ajuda] = FRASES[pc().situacao], ps = pc().problemas;
+  return `<section class="aviso" aria-label="O que está acontecendo"><div class="t estado">${sinal(pc().situacao)}${frase}</div>${ps.length ? ps.map((p, i) =>
+    `<details class="cada" name="problema" ${i ? '' : 'open'}><summary class="t">${sinal(p.s)}${p.titulo}${icone('chevron-right', 'seta')}</summary><div><p>${p.simples}</p><div>${oQueFazer(p)}</div>${tecnico(p)}</div></details>`).join('') : `<p class="suave">${ajuda}</p>`}</section>`;
+}
+function painelPC() {
+  const p = pc(), l = pecas(), acha = nome => l.find(x => x.nome == nome);
+  const item = (x, sub, nome = x.nome) => `<button class="item" data-k="i-${x.nome}" data-abre="${x.nome}">${quadro(x)}<span><span class="nota">${nome}</span><br><span class="valor maiuscula">${x.valor}</span><br><span class="nota">${sub}</span></span>${x.s == 'problema' || x.s == 'atencao' ? sinal(x.s) : ''}</button>`;
+  const disco = acha('Disco do Windows'), bateria = acha('Bateria');
+  return `<aside class="painel rola"><div class="titulo-pc">${icone('monitor')}<div><h2 class="t">Este PC</h2><span class="nota">${p.nome}</span></div></div>${aviso()}
+    ${item(acha('Processador'), `${p.nucleos} núcleos lógicos`)}${item(acha('Memória'), '1 encaixe livre')}${item(disco, `${disco.resto[0]}, ${disco.resto[1]}`)}${item(acha('Espaço em C:'), `${Math.round(parseInt(p.livre) / +p.espaco.match(/(\d+) GB$/)[1] * 100)}% livre`)}
+    ${item(acha('Vídeo'), acha('Vídeo').resto[0])}<div class="item parado">${quadro({ cor: 'rede', icone: 'rede' })}<span><span class="nota">Rede</span><br><span class="valor">${p.redeNome}</span></span></div>${p.notebook ? item(bateria, 'Tudo certo') : ''}</aside>`;
+}
+const grupos = (lista, nomeDe, linha, pilula) => [...new Set(lista.map(nomeDe))].map(g => { const l = lista.filter(x => nomeDe(x) == g); return `<div class="grupo-faixa">${g}<span class="pilula">${pilula(l.length)}</span></div>${l.map(x => linha(x, lista.indexOf(x))).join('')}`; }).join('');
+
+const TELAS = {
+  uso() {
+    const l = pc().programas, maior = i => Math.max(1, ...l.map(x => x[i])), soma = (g, i) => g.reduce((a, x) => a + x[i], 0), tudo = soma(l, 2);
+    const falhou = nome => pc().falhas.filter(f => f.dia < 7 && f.titulo.startsWith(nome + ' ')).length;
+    const linha = ([nome, mb, cpu, qtd]) => { const f = falhou(nome); return `<div class="linha"><span><span class="corta">${nome}</span>${qtd > 1 ? `<span class="pilula" title="${qtd} processos">${qtd}</span>` : ''}${f > 2 ? `<button class="etiqueta" data-k="et" data-ir="falhas">${f} falhas em 7 dias</button>` : ''}</span><span class="num cpu" style="--f:${(cpu / maior(2)).toFixed(2)}" data-parte="${cpu / tudo}"></span><span class="num mem" style="--f:${(mb / maior(1)).toFixed(2)}">${tamanho(mb)}</span></div>`; };
+    const grupo = (nome, g) => `<div class="grupo-faixa"><span>${nome}<span class="pilula">${g.length}</span></span><span class="num" data-parte="${soma(g, 2) / tudo}"></span><span class="num">${tamanho(soma(g, 1))}</span></div>${g.sort((a, b) => b[1] - a[1]).map(linha).join('')}`;
+    return `<div class="lista rola"><div class="tab usos"><div class="linha nomes fixa"><span class="t" style="font-size:17px;color:var(--tinta)">Programas agora</span><span class="num"><b class="t" data-pct="0"></b>Processador</span><span class="num"><b class="t" data-pct="1"></b>Memória</span></div>
+      ${grupo('Programas', l.filter(x => !x[4]))}${grupo('Do Windows', l.filter(x => x[4]))}</div></div>${painelPC()}`;
   },
-  uso: () => `<div class="b-uso"><section class="cartao b-raias">${RECURSOS.map(([cor, nome], i) => `<div class="b-raia" style="--cor:var(--${cor})"><div class="texto"><div class="nome"><span class="ponto"></span>${nome}</div><div class="t palavra" data-palavra="${i}"></div><div class="nota">${i < 3 ? `<span class="forte" data-valor="${i}"></span><br>` : ''}<span data-nota="${i}"></span></div></div><div class="graf">${curva(i)}</div></div>`).join('')}</section>
-      <section class="cartao b-prog rola"><h2 class="t sub">Programas agora</h2>${tabela(false)}</section></div>`,
-  pecas: () => `<section class="cartao linhas rola">${pecas().map(p => `<div class="linha-peca">${linhaPeca(p)}</div>`).join('')}</section>`,
+  pecas() {
+    const l = pecas(), p = l[peca], nome = { problema: 'Com problema', atencao: 'Pedem atenção', juntando: 'Não medido', bom: 'Tudo certo' };
+    return `<div class="lista rola"><div class="tab altas" style="--cols:minmax(0,4fr) minmax(0,6fr) 16px"><div class="linha nomes"><span>Peça</span><span>O que encontrei</span></div>
+      ${grupos(l, x => nome[x.s], (x, i) => `<button class="linha" data-k="x${i}" data-peca="${i}" aria-pressed="${i == peca}"><span class="com-icone">${quadro(x)}<span class="forte">${x.nome}</span></span><span class="com-estado"><span class="maiuscula">${x.valor}</span>${x.problema ? estado(x.s, x.texto) : ''}</span>${icone('chevron-right', 'seta suave')}</button>`, x => n(x, 'peça', 'peças'))}</div></div>
+      <aside class="painel detalhe rola">${quadro(p)}<h3 class="t">${p.nome}</h3>${estado(p.s, p.texto)}<p class="maiuscula">${p.valor}</p>${p.problema ? `<div class="bloco">${p.problema.simples}</div><div class="bloco">${oQueFazer(p.problema)}</div>` : ''}${p.resto.length || p.problema ? detalhes(`${p.resto.length ? `<p class="maiuscula">${p.resto.join(', ')}</p>` : ''}${p.problema ? `<p>${p.problema.porque}</p><ol>${p.problema.passos.map((x, i) => `<li><span>${i + 1}.</span><span>${x}</span></li>`).join('')}</ol>` : ''}`) : ''}</aside>`;
+  },
   falhas() {
-    const f = pc().falhas; if (!f.length) return `<div class="b-falhas">${faixa()}${semFalha()}</div>`;
-    return `<div class="b-falhas">${faixa()}<section class="cartao b-dias rola">${[...new Set(f.map(x => x.dia))].map(d => `<div class="b-dia"><h3 class="t">${diaCurto(d)}</h3><ul>${f.filter(x => x.dia == d).map(x => `<li><span class="suave">${x.hora}</span><div><p class="forte">${x.titulo}</p>${detalhes(`<p>${x.porque}</p>`)}</div><p>${x.simples}</p></li>`).join('')}</ul></div>`).join('')}</section></div>`;
+    const l = pc().falhas; if (!l.length) return vazio('Nenhuma falha registrada pelo Windows.');
+    const f = l[falha], p = f.onde == 'programa' && pc().problemas.find(x => x.alvo == 'programa');
+    return `<div class="lista rola">${falhas30()}<div class="tab" style="--cols:84px minmax(0,1fr) minmax(0,1fr) 16px"><div class="linha nomes"><span>Quando</span><span>O que aconteceu</span><span>Por quê</span></div>
+      ${grupos(l, x => x.dia < 7 ? 'Últimos 7 dias' : 'Antes disso', (x, i) => `<button class="linha medias" data-k="f${i}" data-falha="${i}" aria-pressed="${i == falha}"><span class="suave">${data(x)}</span><span class="forte">${x.titulo}</span><span class="corta">${x.simples}</span>${icone('chevron-right', 'seta suave')}</button>`, x => n(x, 'falha', 'falhas'))}</div></div>
+      <aside class="painel detalhe rola"><span class="suave">${data(f)}</span><h3 class="t">${f.titulo}</h3><p>${f.simples}</p>${p ? `<div class="bloco">${oQueFazer(p)}</div>` : ''}${detalhes(`<p>${f.porque}</p>`)}</aside>`;
   },
-};
-
-// ---------- Opção 3 ----------
-function desenhar() {
-  const { parte } = q, p = pc(), l = pecas();
-  const lugares = [['cpu', 'Processador'], ['mem', 'Memória'], ['disco', 'Disco'], ['internas', 'Peças internas'], ['video', 'Vídeo'], ...(p.notebook ? [['bateria', 'Bateria']] : []), ['energia', 'Energia'], ['rede', 'Rede']];
-  const vivo = ['cpu', 'mem', 'disco', 'rede'];
-  const pecaHtml = ([id, nome]) => {
-    const i = vivo.indexOf(id), cor = i >= 0 ? `style="--cor:var(--${id})"` : '';
-    const quieta = `<div class="peca quieta p-${id}"><span class="rot">${nome}</span></div>`;
-    if (parte == 'resumo' && i >= 0 && i < 3) return `<button class="peca p-${id}" ${irPara('uso')}><span class="rot">${nome}</span><span class="val" data-palavra="${i}"></span></button>`;
-    if (parte == 'uso' && i >= 0) return `<button class="peca p-${id}" ${cor} data-k="d-${id}" data-desenho="${id}" aria-pressed="${desenho == id}">${i < 3 ? `<span class="agua" data-agua="${i}"></span>` : ''}<span class="rot">${nome}</span><span class="val" data-valor="${i}"></span></button>`;
-    if (parte == 'pecas') {
-      const daqui = l.filter(x => x.lugar == id); if (!daqui.length) return quieta;
-      const pior = daqui.find(x => x.s != 'bom') || daqui[0];
-      return `<button class="peca p-${id}" data-k="d-${id}" data-desenho="${id}" aria-pressed="${desenho == id}"><span class="rot">${nome}</span><span class="val">${sinal(pior.s)}${ESTADO[pior.s]}</span></button>`;
-    }
-    if (parte == 'falhas') { const c = p.falhas.filter(f => f.onde == id).length; if (c) return `<div class="peca p-${id}" ${p.falhas[falha].onde == id ? 'aria-pressed="true"' : ''}><span class="rot">${nome}</span><span class="val">${n(c, 'falha', 'falhas')}</span></div>`; }
-    return quieta;
-  };
-  let tela;
-  if (parte == 'uso') { const i = vivo.indexOf(desenho), [cor, nome] = RECURSOS[i]; tela = `<div class="tela-uso" style="--cor:var(--${cor})"><div class="texto"><span class="suave">${nome}</span><div class="t palavra" data-palavra="${i}"></div><div class="nota" data-nota="${i}"></div></div><div class="graf">${curva(i)}</div></div>`; }
-  else if (parte == 'falhas' && p.falhas.length) { const f = p.falhas.filter(x => x.onde == 'programa'); tela = `<div class="tela-frase"><h2 class="t">${f[0].titulo.split(' ')[0]}</h2><p>${n(f.length, 'falha', 'falhas')} em 30 dias</p></div>`; }
-  else { const [a, b] = FRASES[p.situacao]; tela = `<div class="tela-frase">${sinal(p.situacao)}<h2 class="t">${a}</h2>${p.situacao == 'atencao' ? '<p>Dá para continuar usando.</p>' : p.situacao == 'bom' ? `<p>${b}</p>` : ''}</div>`; }
-  const base = `<div class="base">${lugares.map(pecaHtml).join('')}</div>`;
-  return p.notebook ? `<div class="pc"><div class="tela">${tela}</div><div class="dobra"></div>${base}</div>`
-    : `<div class="pc mesa-pc"><div class="monitor"><div class="tela">${tela}</div><div class="pe"></div><div class="pe"></div></div>${base}</div>`;
-}
-const LADO3 = {
-  resumo: () => pc().problemas.length ? `<h2 class="t sub">O que está acontecendo</h2><div class="c-lado rola">${pc().problemas.map(p => `<article class="cartao c-causa"><h3 class="t">${sinal(p.s)}${p.titulo}</h3><p>${p.simples}</p><div class="acao"><p class="forte">O que fazer</p>${p.faca}</div>${tecnico(p)}</article>`).join('')}${pc().problemas.length < 2 ? `<section class="cartao a-lado">${faixa(true).replace('cartao liga', 'liga')}${listaFalhas(true)}</section>` : faixa(true)}<button class="cartao liga" ${irPara('pecas')}><span class="cab" style="margin:0 0 6px"><span>Espaço para arquivos</span><b>${pc().livre}</b></span></button></div>`
-    : `${semFalha().replace('b-nada', 'b-nada cheio').replace('Nenhuma falha registrada pelo Windows.', 'Não encontrei nenhum problema.')}${faixa(true)}<button class="cartao liga" ${irPara('pecas')}><span class="cab" style="margin:0 0 6px"><span>Espaço para arquivos</span><b>${pc().livre}</b></span></button>`,
-  uso: () => `<section class="cartao cheio b-prog rola"><h2 class="t sub">Programas agora</h2>${tabela(false)}</section>`,
-  pecas: () => `<section class="cartao linhas rola">${pecas().map(p => `<div class="linha-peca ${p.lugar == desenho ? 'atual' : ''}">${linhaPeca(p)}</div>`).join('')}</section>`,
-  falhas: () => pc().falhas.length ? `${faixa()}<section class="cartao rola" style="flex:1">${listaFalhas()}</section><section class="cartao f-aberta" style="flex:none">${falhaAberta()}</section>` : `${faixa()}${semFalha()}`,
 };
 
 // ---------- Montagem ----------
 const janela = document.getElementById('janela'), mesa = document.getElementById('mesa');
-function corpo() {
-  if (q.opcao == '2') return `<div class="b">${menu()}<main class="b-corpo">${OP2[q.parte]()}</main></div>`;
-  if (q.opcao == '3') return `${topo()}<main class="corpo"><div class="c">${desenhar()}<div class="c-lado">${LADO3[q.parte]()}</div></div></main>`;
-  return `${topo()}<main class="corpo">${OP1[q.parte]()}</main>`;
-}
+const abas = () => `<nav class="partes" aria-label="Partes">${PARTES.map(([id, nome]) => `<button class="aba ${q.parte == id ? 'atual' : ''}" ${q.parte == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('')}</nav>`;
+const barra = () => q.quem == 'pessoa' ? abas() : `<div class="partes"><span class="aba atual">Este PC</span><span class="aba">Todos os PCs</span><span class="aba">Adicionar PC</span><span class="aba">Ajustes</span></div><span class="busca">Buscar PC ou problema</span>`;
+const corpo = () => `${q.quem == 'pessoa' ? '' : `<div class="topo">${abas()}</div>`}<main class="corpo"><div class="dentro-parte">${q.parte == 'uso' ? faixa() : ''}<section class="cartao area">${TELAS[q.parte]()}</section></div></main>`;
 function controles() {
   const grupo = (nome, chave, itens) => `<div class="grupo" role="group" aria-label="${nome}"><span>${nome}</span>${itens.map(([v, t]) => `<button data-k="${chave}-${v}" data-q="${chave}" data-v="${v}" aria-pressed="${q[chave] == v}">${t}</button>`).join('')}</div>`;
-  document.getElementById('controles').innerHTML = grupo('Opção', 'opcao', Object.entries(OPCOES).map(([k, v]) => [k, `${k}. ${v[0]}`]))
-    + grupo('PC inventado', 'pc', [['atencao', 'Atenção'], ['problema', 'Problema'], ['bom', 'Tudo certo']]) + grupo('Janela', 'tam', [['1280x820', '1280×820'], ['900x560', '900×560']]) + grupo('Tema', 'tema', [['claro', 'Claro'], ['escuro', 'Escuro']]);
+  document.getElementById('controles').innerHTML = grupo('Quem vê', 'quem', [['pessoa', 'Quem usa o PC'], ['tecnico', 'Técnico']]) + grupo('PC inventado', 'pc', [['atencao', 'Atenção'], ['problema', 'Problema'], ['bom', 'Tudo certo']]) + grupo('Janela', 'tam', [['1280x820', '1280×820'], ['900x560', '900×560']]) + grupo('Tema', 'tema', [['claro', 'Claro'], ['escuro', 'Escuro']]);
 }
 function encaixar() {
   const [w, h] = q.tam.split('x').map(Number), e = Math.min(1, Math.max(.6, (mesa.clientWidth - 32) / w)), caixa = document.getElementById('caixa');
   Object.assign(janela.style, { width: w + 'px', height: h + 'px', transform: e < 1 ? `scale(${e})` : '' });
   Object.assign(caixa.style, { width: w * e + 'px', height: h * e + 'px' });
-  document.getElementById('ideia').textContent = OPCOES[q.opcao][1] + (e < .995 ? ` A janela aparece em ${Math.round(e * 100)}% do tamanho para caber aqui.${w * e > mesa.clientWidth ? ' Arraste para o lado para ver o resto.' : ''}` : '');
+  document.getElementById('ideia').textContent = 'Protótipo com dados inventados.' + (e < .995 ? ` A janela aparece em ${Math.round(e * 100)}% do tamanho para caber aqui.${w * e > mesa.clientWidth ? ' Arraste para o lado para ver o resto.' : ''}` : '');
 }
 function mostrar() {
-  // Cada parte tem as suas peças no desenho: a escolhida precisa existir nela.
-  if (q.parte == 'uso' && !['cpu', 'mem', 'disco', 'rede'].includes(desenho)) desenho = 'mem';
-  if (q.parte == 'pecas' && !pecas().some(p => p.lugar == desenho)) desenho = 'disco';
   const foco = document.activeElement?.dataset?.k;
-  const rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), antes = janela.dataset.onde, onde = [q.opcao, q.parte, q.pc].join();
+  const rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), antes = janela.dataset.onde, onde = [q.parte, q.pc].join();
   mesa.className = q.tema;
   controles();
-  janela.innerHTML = `<header class="barra"><div class="marca t"><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="#0E1A1E" stroke="#0E1A1E" stroke-width="28" stroke-linejoin="round" d="M128 80 L92 80 L28 14 L28 112 L10 196 L56 196 L96 236 L160 236 L200 196 L246 196 L228 112 L228 14 L164 80 L128 80 Z"/><path fill="#E8F1F2" d="M28 14 L28 112 L10 196 L56 196 L96 236 L128 236 L128 80 L92 80 Z"/><path fill="#E8F1F2" d="M228 14 L228 112 L246 196 L200 196 L160 236 L128 236 L128 80 L164 80 Z"/><path fill="#8FB3B8" d="M28 112 L10 196 L56 196 L66 150 Z"/><path fill="#8FB3B8" d="M228 112 L246 196 L200 196 L190 150 Z"/><path fill="#0E1A1E" d="M40 104 L120 140 L112 184 L58 172 Z"/><path fill="#0E1A1E" d="M216 104 L136 140 L144 184 L198 172 Z"/><path fill="#B9F23F" d="M56 122 L112 146 L106 172 L68 162 Z"/><path fill="#B9F23F" d="M200 122 L144 146 L150 172 L188 162 Z"/><path fill="#0E1A1E" d="M100 204 L128 204 L128 226 Z"/><path fill="#0E1A1E" d="M156 204 L128 204 L128 226 Z"/></svg>Lince</div><span class="aba atual">Este PC</span>
+  janela.innerHTML = `<header class="barra"><div class="marca t"><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="#0E1A1E" stroke="#0E1A1E" stroke-width="28" stroke-linejoin="round" d="M128 80 L92 80 L28 14 L28 112 L10 196 L56 196 L96 236 L160 236 L200 196 L246 196 L228 112 L228 14 L164 80 L128 80 Z"/><path fill="#E8F1F2" d="M28 14 L28 112 L10 196 L56 196 L96 236 L128 236 L128 80 L92 80 Z"/><path fill="#E8F1F2" d="M228 14 L228 112 L246 196 L200 196 L160 236 L128 236 L128 80 L164 80 Z"/><path fill="#8FB3B8" d="M28 112 L10 196 L56 196 L66 150 Z"/><path fill="#8FB3B8" d="M228 112 L246 196 L200 196 L190 150 Z"/><path fill="#0E1A1E" d="M40 104 L120 140 L112 184 L58 172 Z"/><path fill="#0E1A1E" d="M216 104 L136 140 L144 184 L198 172 Z"/><path fill="#B9F23F" d="M56 122 L112 146 L106 172 L68 162 Z"/><path fill="#B9F23F" d="M200 122 L144 146 L150 172 L188 162 Z"/><path fill="#0E1A1E" d="M100 204 L128 204 L128 226 Z"/><path fill="#0E1A1E" d="M156 204 L128 204 L128 226 Z"/></svg>Lince</div>${barra()}
     <div class="controle" aria-hidden="true">${['M7 12h10', 'M7.5 7.5h9v9h-9z', 'm7 7 10 10M17 7 7 17'].map(d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="${d}"/></svg>`).join('')}</div></header>
-    ${corpo()}<footer class="rodape"><span>v0.1.0</span><span>Só os dados deste PC. Mede a cada segundo enquanto a janela está aberta.</span></footer>`;
+    ${corpo()}<footer class="rodape"><span>v0.1.0</span><span>${pc().ligado}</span><span class="estado">${sinal(pc().situacao)}${FRASES[pc().situacao][0]}</span><span>${q.quem == 'pessoa' ? 'Mede a cada segundo enquanto a janela está aberta.' : 'Recebendo dos PCs'}</span></footer>`;
   janela.dataset.onde = onde;
   if (antes == onde) janela.querySelectorAll('.rola').forEach((e, i) => e.scrollTop = rolagem[i] || 0);
   encaixar(); atualizar();
@@ -601,9 +495,11 @@ document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const d = b.dataset;
   if (d.q) { q[d.q] = d.v; if (d.q == 'pc') recomecar(); }
-  else if (d.ir) { q.parte = d.ir; if (d.falha) falha = +d.falha; }
+  else if (d.ir) q.parte = d.ir;
+  else if (d.abre) { q.parte = 'pecas'; peca = pecas().findIndex(p => p.nome == d.abre); }
   else if (d.falha) falha = +d.falha;
-  else if (d.desenho) desenho = d.desenho;
+  else if (d.peca) peca = +d.peca;
+  else return;
   mostrar();
 });
 addEventListener('resize', encaixar);
