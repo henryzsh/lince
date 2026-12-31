@@ -10,7 +10,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - Português simples e direto. "Não medido" quando não há dado, nunca "saudável".
 
 ## Marca
-- Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; até 32 px, usar `lince-pequeno.svg`. Ícones do Windows: `app/icons/gerar.py`.
+- Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; nos ícones do Windows até 32 px, usar `lince-pequeno.svg`. Dentro da janela é sempre a mesma cabeça, com os olhos do estado do PC. Ícones do Windows: `app/icons/gerar.py`.
 - Verde dos olhos: na marca e, nas telas, só no que está escolhido, ligado ou certo. No claro ele é mais escuro (`#47760f`), para dar leitura.
 - Cores: `cores()` em `app/src/telas/pecas.rs`, claras e escuras. Títulos em Bahnschrift, texto em Segoe UI.
 - O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador e rede têm cor própria.
@@ -45,7 +45,10 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: verde no lugar do azul, com o fundo branco mantido, para o dono ver como fica. Substitui "azul só no escolhido".
 - 2026-12-31: o lince e a explicação vêm antes dos números, em Processos, e os olhos dele mostram como está o PC. Pedido do dono: o app é para pessoas não técnicas.
 - 2026-12-31: depois do teste com dois agentes no papel de leigos: todo problema termina em uma ação, fechar um programa dá resposta, e o que pode atrapalhar o PC pergunta antes (escolha do Claude).
+- 2026-12-31: MVP mais enxuto, pedido do dono: nem o técnico olha tudo. Saem Serviços, Conexões, o botão de grupo ou lista única, licença e diagnóstico em Sobre. Ficam sete telas: Processos, Desempenho, Inicialização, Histórico, Componentes, Configurações e Sobre.
+- 2026-12-31: só tema claro por enquanto, pedido do dono. Substitui "tema escuro, conforme o Windows". A tela atualiza a cada 1 segundo e o histórico guarda 30 dias, sem ajuste.
+- 2026-12-31: a cabeça do lince é a mesma no topo, no recado e em Sobre, pedido do dono. Sobre diz que está em beta, o ano, o site (em breve) e o repositório. Sem guia de boas-vindas por enquanto.
+- 2026-12-31: Inicialização é a mesma lista do Gerenciador de Tarefas, só para ligar e desligar (escolha do Claude).
 
 ## Em aberto
-- Para quem não é técnico, esconder Desempenho, Serviços e Conexões? No teste, os dois não entenderam essas telas.
 - O que evitar no visual?
