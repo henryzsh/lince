@@ -31,8 +31,9 @@ Cabeçalho em duas linhas:
 O recado (primeira coisa de Processos) é o que o Lince tem de próprio:
 - A cabeça do lince mostra o estado pelos olhos: fechados (tudo certo), abertos (atenção), arregalados (problema).
   A bolinha vermelha em cima dele é uma notificação, com o número de problemas que esperam a pessoa. Sem problema, sem
-  bolinha. No topo da janela ela vai sem número. Base: docs/marca/lince.svg; só os olhos mudam.
-  É a mesma cabeça, com os mesmos olhos, ao lado do nome Lince, em Sobre e nas listas.
+  bolinha. Base: docs/marca/lince.svg; só os olhos mudam.
+  Só este lince muda (e o de cada PC em "Todos os PCs"). No topo, em Sobre, nas listas e nas perguntas ele é a marca:
+  docs/marca/lince.svg, sempre igual e sem bolinha.
 - Uma frase, o problema principal explicado e um botão, que abre todos os problemas no painel.
 - Cada problema traz "Como resolver": até 3 passos, do mais fácil ao que resolve de vez, cada um com um botão.
   O que fecha programas pergunta antes. O que só o técnico faz vira "Copiar recado".
@@ -54,8 +55,9 @@ Processos:
 - O painel começa em "Este PC", com as peças.
 - Janela com menos de 1050 de largura: o painel começa fechado. Aberto, a tabela mostra só CPU e Memória.
 Desempenho: o ponteiro no gráfico diz quanto era naquele momento.
-Inicialização: a mesma lista do Gerenciador de Tarefas (chaves Run, pasta Inicializar e apps da Loja). Ativar e desativar grava
-  onde ele grava, então vale de verdade na próxima vez que a pessoa entrar no Windows. Não dá para acrescentar programas.
+Inicialização: todos os programas do PC, cada um com a chave de abrir junto com o Windows. É mais fácil que o Gerenciador de
+  Tarefas, que só mostra os que já se cadastraram. Quem está ativado vem primeiro; a ordem só muda ao entrar na tela.
+  A chave desliza em 200 ms e respeita "Reduzir movimento" do Windows. Vale na próxima vez que a pessoa entrar no Windows.
   Desativar o Lince ou a Segurança do Windows pergunta antes. O comando aparece só para o técnico.
 Histórico: uso em 24 horas ou 7 dias; embaixo, os processos ou as falhas de 30 dias (o clique na falha explica).
 Componentes: a saúde das peças vem primeiro (isso é do Lince); depois os monitores, a bandeja e os limites.
@@ -69,7 +71,8 @@ medidores 130 / 128 / 96, painel 340 / 340 / 300, fileira 30 / 36 / 29, rodapé 
 
 Soluções para os problemas que as regras (regras/*.toml) já reconhecem. Sugestão: um campo novo na regra com os passos, e a
 lista fechada de ações no app (a regra escolhe a ação, nunca um comando livre). Teste cada uma no Windows antes de entregar:
-- programa-trava, Office: atualizar (OfficeC2RClient.exe /update user), abrir sem suplementos (winword /safe, excel /safe,
+- programa-trava, Office: atualizar (OfficeC2RClient.exe /update user; a Microsoft não documenta este comando, então, se falhar, abra o Word e
+  oriente Arquivo > Conta > Opções de Atualização), abrir sem suplementos (winword /safe, excel /safe,
   outlook /safe) e reparar (abrir ms-settings:appsfeatures). Só no Office instalado por Clique para Executar.
 - programa-trava, outros: atualizar pelo winget quando ele conhecer o programa; senão, abrir ms-settings:appsfeatures.
 - programa-trava-por-memoria: levar ao problema de memória.
@@ -91,7 +94,12 @@ O que falta fazer, do mais fácil ao mais difícil. Dá para entregar uma aba po
 3. Nomes de CPU, GPU e rede (WMI: Win32_Processor, Win32_VideoController, Win32_NetworkAdapter).
 4. Leitura e gravação por processo (GetProcessIoCounters, diferença entre duas leituras). O contador soma também o que não
    é disco: confira com o Gerenciador de Tarefas.
-5. Ler, ligar e desligar a Inicialização (StartupApproved\Run, Run32 e StartupFolder; apps da Loja usam StartupTask), e fechar
+5. Inicialização. Lista: a pasta shell:AppsFolder (nome, ícone e AppUserModelID de tudo que está no menu Iniciar) mais o que já
+   está cadastrado para abrir com o PC, sem repetir e sem desinstaladores, manuais e links. Ativar quem ainda não está
+   cadastrado: criar um atalho na pasta shell:startup, que serve também para apps da Loja. Desativar um atalho criado pelo
+   Lince: apagar só esse atalho. App da Loja que a pessoa desativou no Windows pode não aceitar ser reativado por outro
+   programa: nesse caso, abra ms-settings:startupapps.
+   Ler, ligar e desligar quem já está cadastrado (StartupApproved\Run, Run32 e StartupFolder; apps da Loja usam StartupTask), e fechar
    processo. Hoje o agente só lê os nomes (Win32_StartupCommand).
    Itens de todos os usuários pedem administrador.
 6. GPU do PC e por processo (contadores "GPU Engine" do PDH).
@@ -203,7 +211,7 @@ details li { display:flex; gap:8px; }
 .recado .bot { flex:none; min-height:36px; padding:0 16px; }
 .lince { position:relative; flex:none; width:64px; height:64px; } .lince svg { width:100%; height:100%; }
 .aviso { position:absolute; top:-3px; right:-7px; min-width:22px; height:22px; padding:0 6px; border:2px solid var(--papel); border-radius:11px; background:var(--ruim); color:#fff; font:600 12px/18px "Segoe UI", system-ui, sans-serif; text-align:center; }
-.marca .lince { width:32px; height:32px; } .marca .aviso { top:-1px; right:-3px; min-width:0; width:12px; height:12px; padding:0; border-color:var(--fundo); }
+.marca .lince { width:32px; height:32px; }
 .passos { display:grid; gap:14px; margin-top:8px; } .passos li { display:grid; grid-template-columns:12px minmax(0,1fr) auto; gap:10px; align-items:center; } .passos li > .nota:first-child { align-self:start; margin-top:2px; }
 .passos .bot { flex:none; min-height:30px; padding:0 12px; font-size:13px; } .feito { display:flex; align-items:center; gap:6px; color:var(--bom); } .feito .i { width:16px; height:16px; flex:none; }
 .painel .topo .lince { width:48px; height:48px; }
@@ -268,10 +276,10 @@ button.seta:hover { color:var(--tinta); }
 .etiqueta { flex:none; padding:0 9px; border:1px solid currentColor; border-radius:10px; color:var(--ruim); font-size:12px; white-space:nowrap; }
 .pe { flex:none; display:flex; justify-content:space-between; gap:20px; padding:9px 16px; border-top:1px solid var(--linha); font-size:12px; color:var(--suave); }
 .mono { font-family:"Cascadia Mono", Consolas, monospace; font-size:12.5px; color:var(--suave); white-space:nowrap; }
-.chave { position:relative; width:38px; height:20px; flex:none; border:1px solid var(--suave); border-radius:10px; }
-.chave::after { content:""; position:absolute; top:3px; left:3px; width:12px; height:12px; border-radius:50%; background:var(--suave); }
+.chave { position:relative; width:38px; height:20px; flex:none; border:1px solid var(--suave); border-radius:10px; transition:background-color .2s, border-color .2s; }
+.chave::after { content:""; position:absolute; top:3px; left:3px; width:12px; height:12px; border-radius:50%; background:var(--suave); transition:transform .2s cubic-bezier(.3,0,.1,1), background-color .2s; }
 .chave[aria-checked=true] { border-color:var(--acento); background:var(--acento); }
-.chave[aria-checked=true]::after { left:21px; background:var(--sobre-acento); }
+.chave[aria-checked=true]::after { transform:translateX(18px); background:var(--sobre-acento); }
 
 /* ---------- Painel ---------- */
 .painel { display:flex; flex-direction:column; min-width:0; }
@@ -380,6 +388,9 @@ button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent)
   .fichas { font-size:13px; } .ficha { padding:4px 8px; gap:7px; } .ficha b { min-width:0; } .dia { flex:1; padding:8px 14px 4px; }
   .com-menu { grid-template-columns:186px minmax(0,1fr); gap:18px; } .parte { padding:0 10px; gap:10px; font-size:13px; } .miniatura { grid-template-columns:minmax(0,1fr) 240px; } .previa { min-height:128px; } .janelinha { width:200px; } .ajuste { min-height:58px; }
 }
+
+.parada, .parada::after { transition:none !important; }
+@media (prefers-reduced-motion:reduce) { .chave, .chave::after { transition:none; } }
 </style>
 </head>
 <body>
@@ -507,7 +518,10 @@ const AJUDA = {"CPU": "Quanto o processador está trabalhando", "Memória": "Esp
 const COLUNAS = [['PID', 'pid', 80, 1], ['CPU', 2, 76], ['Memória', 1, 92], ['Leitura de disco', 3, 120], ['Gravação de disco', 4, 134], ['Rede', 5, 88], ['GPU', 6, 70], ['Threads', 7, 84, 1], ['Identificadores', 8, 124, 1]];
 // nome, nome técnico, rodando, inicialização, para que serve
 // logo, nome, editor, ativado, local, gatilho, comando
-const INICIO = [['chrome', 'Chrome', 'Google LLC', 0, 'Registro (usuário atual)', '', '"C:\\Program Files\\Google\\Chrome\\chrome.exe" --no-startup-window'], ['lince', 'Lince', 'Lince', 1, 'Registro (usuário atual)', '', '"C:\\Program Files\\Lince\\lince.exe" --perto-do-relogio'], ['onedrive', 'OneDrive', 'Microsoft Corporation', 1, 'Registro (usuário atual)', '', '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background'], ['seguranca', 'Segurança do Windows', 'Microsoft Corporation', 1, 'Registro (todos os usuários)', '', 'C:\\Windows\\System32\\SecurityHealthSystray.exe'], ['sistema', 'Sistema da loja', 'não informado', 1, 'Pasta de inicialização', '', '"C:\\Loja\\loja.exe"'], ['spotify', 'Spotify', 'Spotify AB', 1, 'Registro (usuário atual)', '', '"C:\\Users\\ana\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart'], ['teams', 'Teams', 'Microsoft Corporation', 1, 'Pacote de aplicativo', '', 'ms-teams.exe'], ['generico', 'Terminal', 'Microsoft Corporation', 0, 'Pacote de aplicativo', '', 'WindowsTerminal.exe']];
+const INICIO = [['chrome', 'Chrome', 'Google LLC', 0, 'Registro (usuário atual)', '', '"C:\\Program Files\\Google\\Chrome\\chrome.exe" --no-startup-window'], ['lince', 'Lince', 'Lince', 1, 'Registro (usuário atual)', '', '"C:\\Program Files\\Lince\\lince.exe" --perto-do-relogio'], ['onedrive', 'OneDrive', 'Microsoft Corporation', 1, 'Registro (usuário atual)', '', '"C:\\Program Files\\Microsoft OneDrive\\OneDrive.exe" /background'], ['seguranca', 'Segurança do Windows', 'Microsoft Corporation', 1, 'Registro (todos os usuários)', '', 'C:\\Windows\\System32\\SecurityHealthSystray.exe'], ['sistema', 'Sistema da loja', 'não informado', 1, 'Pasta de inicialização', '', '"C:\\Loja\\loja.exe"'], ['spotify', 'Spotify', 'Spotify AB', 1, 'Registro (usuário atual)', '', '"C:\\Users\\ana\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart'], ['teams', 'Teams', 'Microsoft Corporation', 1, 'Pacote de aplicativo', '', 'ms-teams.exe'], ['generico', 'Terminal', 'Microsoft Corporation', 0, 'Pacote de aplicativo', '', 'WindowsTerminal.exe'],
+  ...[['word', 'Word', 'Microsoft Corporation', 'WINWORD.EXE'], ['excel', 'Excel', 'Microsoft Corporation', 'EXCEL.EXE'], ['outlook', 'Outlook', 'Microsoft Corporation', 'OUTLOOK.EXE'], ['generico', 'Bloco de Notas', 'Microsoft Corporation', 'Notepad.exe'], ['generico', 'Calculadora', 'Microsoft Corporation', 'CalculatorApp.exe'], ['generico', 'Cópia de segurança da loja', 'não informado', 'copia.exe'], ['generico', 'Leitor de PDF', 'não informado', 'leitor.exe'], ['generico', 'Programa da impressora', 'não informado', 'impressora.exe']].map(([l, nome, ed, exe]) => [l, nome, ed, 0, '', '', exe])];
+/** Quem abre com o PC vem primeiro. A ordem só muda ao entrar na tela, para a fileira não fugir do clique. */
+const ordemInicio = () => INICIO.map((x, i) => i).sort((a, b) => v.inicio[b] - v.inicio[a] || INICIO[a][1].localeCompare(INICIO[b][1], 'pt-BR'));
 
 const FRASES = { problema: 'Seu PC está com problema', atencao: 'Seu PC pede atenção', bom: 'Seu PC está bem' };
 const ESTADO = { problema: 'Problema', atencao: 'Atenção', bom: 'Tudo certo', juntando: 'Não medido' };
@@ -571,7 +585,7 @@ function atualizar() {
 // ---------- Pedaços ----------
 const icone = (nome, classe = 'i') => `<svg class="${classe}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><use href="#${nome}"/></svg>`;
 const GENERICO = ['dwm', 'impressao', 'runtime', 'texto', 'audio', 'csrss', 'logon', 'inicial', 'lsass', 'tarefas'];
-const logo = id => id == 'lince' ? rosto(pc().situacao).replace('<svg', '<svg class="logo"') : id == 'sistema' ? icone('app', 'logo traco') : `<svg class="logo" aria-hidden="true"><use href="#p-${GENERICO.includes(id) ? 'generico' : id == 'seguranca' ? 'defender' : ['svchost', 'system'].includes(id) ? 'servico' : id}"/></svg>`;
+const logo = id => id == 'lince' ? marca().replace('<svg', '<svg class="logo"') : id == 'sistema' ? icone('app', 'logo traco') : `<svg class="logo" aria-hidden="true"><use href="#p-${GENERICO.includes(id) ? 'generico' : id == 'seguranca' ? 'defender' : ['svchost', 'system'].includes(id) ? 'servico' : id}"/></svg>`;
 const sinal = s => `<span class="sinal ${s}" aria-hidden="true"></span>`;
 const curva = (i, fixa, comKernel) => `<svg class="curva" ${fixa ? '' : `data-curva="${i}"`} viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path class="area" ${fixa ? `d="${fixa[0]}"` : ''}/><path class="linha" ${fixa ? `d="${fixa[1]}"` : ''}/>${comKernel ? '<path class="linha tracejada"/>' : ''}</svg>`;
 const quadro = p => `<span class="quadro" ${p.cor ? `style="--cor:var(--${p.cor})"` : ''}>${icone(p.icone)}</span>`;
@@ -598,6 +612,8 @@ const OLHOS = {
   problema: '<g fill="#0E1A1E"><circle cx="80" cy="138" r="30"/><circle cx="176" cy="138" r="30"/></g><g fill="#B9F23F"><circle cx="80" cy="138" r="22"/><circle cx="176" cy="138" r="22"/></g><g fill="#0E1A1E"><ellipse cx="82" cy="138" rx="6" ry="14"/><ellipse cx="174" cy="138" rx="6" ry="14"/></g>',
 };
 const rosto = s => { const d = document.getElementById('cabeca').innerHTML.split(/(?=<path)/).filter(x => !/M44 112|M212 112|M60 125|M196 125/.test(x)).join('').replace('</svg>', ''); return d + OLHOS[s] + '</svg>'; };
+/** A marca: sempre a mesma, sem estado. Vale para o topo, Sobre, o ícone do programa e as perguntas. */
+const marca = () => document.getElementById('cabeca').innerHTML;
 const lince = (s, quantos) => `<span class="lince">${rosto(s)}${quantos ? `<span class="aviso">${quantos}</span>` : ''}</span>`;
 function recado() {
   const p = pc(), l = ativos(), feitos = p.problemas.filter(acompanha), x = l[0];
@@ -699,9 +715,9 @@ const TELAS = {
       <div class="dados"><dl class="grandes">${grandes.map(([a, b]) => `<div><dt class="nota">${a}</dt><dd>${b}</dd></div>`).join('')}</dl><dl class="fatos">${lista.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div></section></div>`;
   },
   inicio() {
-    const l = INICIO.map((x, i) => [x, i]).filter(([x]) => bate(x[1], x[2], x[6])), tec = q.quem == 'tecnico';
+    const l = (v.ordemInicio ||= ordemInicio()).map(i => [INICIO[i], i]).filter(([x]) => bate(x[1], x[2], x[6])), tec = q.quem == 'tecnico';
     return tabela(`${grande() ? '300px 260px 150px' : '230px 190px 130px'} minmax(0,1fr)`, `<div class="lin cabeca"><span class="atual">Nome</span><span>Editor</span><span>Abre com o PC</span><span>${tec ? 'Comando' : ''}</span></div>${l.map(([x, i]) => `<div class="lin"><span class="nomeia">${logo(x[0])}<span class="corta">${x[1]}</span></span><span class="corta suave">${x[2]}</span>${chave(i, v.inicio[i], x[1], 'chave')}<span class="corta mono">${tec ? x[6] : ''}</span></div>`).join('') || vazio('Nenhum programa com esse nome.')}`,
-      `${v.inicio.filter(Boolean).length} de ${INICIO.length} ativados`, 'É a mesma lista do Gerenciador de Tarefas. Vale na próxima vez que o PC ligar.', 'O que abre sozinho quando você liga o PC. Desativar não desinstala: o programa só deixa de abrir sozinho.');
+      `${v.inicio.filter(Boolean).length} de ${INICIO.length} abrem com o PC`, 'Vale na próxima vez que o PC ligar.', 'Todos os programas deste PC. Ative os que devem abrir sozinhos quando você liga o computador. Desativar não desinstala.');
   },
   historico() {
     const p = pc(), b = p.base[v.hist] || 12, l = p.falhas, semana = v.periodo == '7', teto = v.hist == 3 ? tetoRede() : 100, un = x => v.hist == 3 ? virgula(x) : x + '%';
@@ -726,7 +742,7 @@ const TELAS = {
   },
   configuracoes: () => `<div class="rola" style="flex:1"><div class="folha"><h2 class="t">Inicialização</h2>${linha('power', 'Abrir com o Windows', 'Abre sem janela, perto do relógio.', chave(1, v.inicio[1], 'Abrir com o Windows', 'chave'))}${linha('app', 'Continuar ao fechar a janela', 'Para encerrar, use o ícone perto do relógio.', chave('continua', v.liga.continua, 'Continuar ao fechar a janela'))}
       <h2 class="t">Permissões</h2>${linha('shield', 'Usuário padrão', 'Medir a rede de cada processo pede permissão de administrador.', '<button class="bot" data-k="so-Abrir como administrador" data-so="Abrir como administrador">Abrir como administrador</button>')}${linha('olho', 'Privacidade', 'Não coleta sites, títulos de janelas, arquivos, teclas nem a tela.')}</div></div>`,
-  sobre: () => `<div class="rola" style="flex:1"><div class="folha"><section class="cartao capa">${lince(pc().situacao, ativos().length)}<div><h1 class="t">Lince <span class="pilula">Beta 0.1.0</span></h1><p>Mostra a saúde do seu PC e explica por que ele trava.</p><p class="nota">Está em testes e pode ter erros. Feito em 2026.</p></div><div class="pilha">${['Novidades', 'Verificar atualizações', 'Sair do Lince'].map(x => `<button class="bot" data-k="so-${x}" data-so="${x}">${x}</button>`).join('')}</div></section>
+  sobre: () => `<div class="rola" style="flex:1"><div class="folha"><section class="cartao capa"><span class="lince">${marca()}</span><div><h1 class="t">Lince <span class="pilula">Beta 0.1.0</span></h1><p>Mostra a saúde do seu PC e explica por que ele trava.</p><p class="nota">Está em testes e pode ter erros. Feito em 2026.</p></div><div class="pilha">${['Novidades', 'Verificar atualizações', 'Sair do Lince'].map(x => `<button class="bot" data-k="so-${x}" data-so="${x}">${x}</button>`).join('')}</div></section>
       <section class="cartao site">${icone('globo')}<div>Site<div class="nota">Em breve</div></div></section>
       <section class="cartao site">${icone('github')}<div>Repositório no GitHub<div class="nota">github.com/henryzsh/lince</div></div>${['Relatar erro do Lince', 'Lançamentos'].map(x => `<button class="bot" data-k="so-${x}" data-so="${x}">${x}</button>`).join('')}</section></div></div>`,
 };
@@ -776,14 +792,17 @@ function ferramentas() {
 }
 let antes;
 function mostrar() {
+  const chaves = new Map([...janela.querySelectorAll('.chave')].map(e => [e.dataset.k, e.getAttribute('aria-checked')]));
   const foco = document.activeElement?.dataset?.k, rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), onde = [q.aba, q.pc].join(), lado = [v.sel, v.problema, v.pc].join(), aba = q.aba == 'todos' ? ['todos', 'Todos os PCs', 'Buscar PC ou problema'] : ABAS.find(a => a[0] == q.aba), p = pc();
-  mesa.className = 'claro'; controles(); document.getElementById('marca').innerHTML = `<span class="lince">${rosto(p.situacao)}${ativos().length ? '<span class="aviso"></span>' : ''}</span>Lince`; { const b = document.getElementById('todos'); b.hidden = q.quem != 'tecnico'; b.setAttribute('aria-pressed', q.aba == 'todos'); }
+  mesa.className = 'claro'; controles(); document.getElementById('marca').innerHTML = `<span class="lince">${marca()}</span>Lince`; { const b = document.getElementById('todos'); b.hidden = q.quem != 'tecnico'; b.setAttribute('aria-pressed', q.aba == 'todos'); }
   campo.parentElement.style.visibility = aba[2] ? '' : 'hidden'; campo.placeholder = aba[2] || ''; campo.setAttribute('aria-label', aba[2] || 'Buscar'); if (campo.value != v.busca) campo.value = v.busca;
   document.getElementById('links').innerHTML = q.aba == 'todos' ? `<button class="link volta" data-k="p-processos" data-ir="processos">${icone('direita')}Voltar para este PC</button>` : ABAS.map(([id, nome]) => `<button class="link ${q.aba == id ? 'atual' : ''}" ${q.aba == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('') + `<div class="fim">${ferramentas()}</div>`;
   document.getElementById('corpo').innerHTML = TELAS[q.aba]();
   document.getElementById('rodape').innerHTML = `<span>Beta 0.1.0</span><span>Tempo de atividade <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? `<span>Memória disponível <b data-livre></b></span>` : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado" data-k="aviso" data-a="aviso">${ativos().length ? sinal(p.situacao) + n(ativos().length, 'problema', 'problemas') : 'O Lince está acompanhando'}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}`;
   if (antes == onde) janela.querySelectorAll('.rola').forEach((e, i) => e.scrollTop = e.matches('.painel') && mostrar.lado != lado ? 0 : rolagem[i] || 0);
   antes = onde; mostrar.lado = lado; encaixar(); atualizar();
+  // A tela é refeita inteira: a chave que mudou parte de como estava e desliza até o novo lado.
+  for (const e of janela.querySelectorAll('.chave')) { const era = chaves.get(e.dataset.k), agora = e.getAttribute('aria-checked'); if (era && era != agora) { e.classList.add('parada'); e.setAttribute('aria-checked', era); getComputedStyle(e, '::after').transform; e.offsetWidth; e.classList.remove('parada'); e.setAttribute('aria-checked', agora); } }
   if (foco) document.querySelector(`[data-k="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
 }
 const alterna = (s, x) => s.has(x) ? s.delete(x) : s.add(x);
@@ -798,7 +817,7 @@ function dizer(texto, ms = 3500) { const e = document.getElementById('dizer'); e
 /** Pergunta antes do que pode atrapalhar o PC. */
 function perguntar(texto, botao, sim, bom) {
   const e = document.getElementById('pergunta');
-  e.innerHTML = `<section class="cartao" role="alertdialog" aria-label="${botao}">${lince('atencao')}<div><p>${texto}</p><div class="faz"><button class="bot ${bom ? '' : 'forte'}" data-k="p-nao">Cancelar</button><button class="bot ${bom ? 'forte' : ''}" data-k="p-sim">${botao}</button></div></div></section>`;
+  e.innerHTML = `<section class="cartao" role="alertdialog" aria-label="${botao}"><span class="lince">${marca()}</span><div><p>${texto}</p><div class="faz"><button class="bot ${bom ? '' : 'forte'}" data-k="p-nao">Cancelar</button><button class="bot ${bom ? 'forte' : ''}" data-k="p-sim">${botao}</button></div></div></section>`;
   e.hidden = false; e.onclick = x => { const k = x.target.dataset.k; if (!k) return; x.stopPropagation(); e.hidden = true; if (k == 'p-sim') { sim(); mostrar(); } }; e.querySelector('button').focus();
 }
 function agir(b) {
@@ -818,7 +837,7 @@ function agir(b) {
   else if (d.baixo) v.baixo = d.baixo;
   else if (d.servico) v.servico = v.servico == +d.servico ? null : +d.servico;
   else if (d.q) { q[d.q] = d.v; if (d.q == 'pc') recomecar(); if (d.q == 'quem' && q.aba == 'todos') q.aba = 'processos'; if (d.q == 'tam') v.painel = grande(); }
-  else if (d.ir) { q.aba = d.ir; v.sec = { componentes: 'pecas' }; document.getElementById('dizer').hidden = true; v.busca = ''; }
+  else if (d.ir) { q.aba = d.ir; v.ordemInicio = null; v.sec = { componentes: 'pecas' }; document.getElementById('dizer').hidden = true; v.busca = ''; }
   else if (d.pc) v.pc = v.pc == d.pc && b.role == 'button' ? null : d.pc;
   else if (d.a) ACOES[d.a]();
   else if (d.abre) alterna(v.abertos, d.abre);
