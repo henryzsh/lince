@@ -1,5 +1,5 @@
 //! O próprio PC: Processos, e o que as outras telas dele têm em comum. Desenho em docs/prototipo/este-pc.html.
-use super::{diagnostico::{confianca, num}, pecas::*, solucoes::{solucoes, Faz, Passo}, Tela};
+use super::{componentes::Secao, diagnostico::{confianca, num}, pecas::*, solucoes::{solucoes, Faz, Passo}, Tela};
 use crate::{dados::{fuso, situacao, Local, Maquina, Situacao, MINIMO}, inicio::Programa, leitura::{abrir_configuracoes, fechar, Extras, Fechou}, processos::{total, Consumo, Grupo, Item}};
 use gpui_kit::{component::{h_flex, scroll::ScrollableElement as _, tooltip::Tooltip, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 use lince_agente::sistema::agora;
@@ -76,9 +76,9 @@ pub struct EstePc {
     pub recurso: usize,
     pub hist: usize,
     pub hist_falhas: bool,
-    /// Em Componentes: a peça aberta e se está em Limites.
+    /// Em Componentes: a peça aberta e a parte escolhida.
     pub peca: Option<usize>,
-    pub limites: bool,
+    pub secao: Secao,
     /// Quem abre com o PC, na ordem de quando a pessoa entrou na tela.
     pub inicio: Option<Vec<Programa>>,
 }
@@ -87,7 +87,7 @@ impl Default for EstePc {
     fn default() -> Self {
         Self { parte: Parte::Processos, curvas: Default::default(), kernel: VecDeque::new(), extras: Extras::default(), itens: vec![], por_item: HashMap::new(), maquina: Default::default(), diagnostico: None, painel: None, escolhido: None, problemas: false,
             pergunta: Pergunta::Nenhuma, abertos: HashSet::new(), fechados: HashSet::new(), ordem: Nome, sobe: true, sem_windows: false,
-            recurso: 0, hist: 0, hist_falhas: false, peca: None, limites: false, inicio: None }
+            recurso: 0, hist: 0, hist_falhas: false, peca: None, secao: Secao::Pecas, inicio: None }
     }
 }
 
@@ -171,7 +171,7 @@ impl Tela {
 
     pub fn ver_parte(&mut self, p: Parte, cx: &mut Context<Self>) {
         self.local.parte = p;
-        (self.falha, self.mira, self.local.peca, self.local.limites) = (None, None, None, false);
+        (self.falha, self.mira, self.local.peca, self.local.secao) = (None, None, None, Secao::Pecas);
         if p == Parte::Inicializacao { self.ler_inicio(cx); }
         if p == Parte::Configuracoes { self.reler_ajustes(cx); }
         cx.notify();

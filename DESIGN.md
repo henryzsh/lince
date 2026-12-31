@@ -61,7 +61,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: os botões de "Como resolver" só fecham um programa, abrem uma tela das Configurações do Windows ou copiam o recado para o técnico. Reparar o Office e acompanhar 7 dias ficam para depois de testar em um Windows de verdade (escolha do Claude).
 - 2026-12-31: as sete telas e Todos os PCs em Rust, pedido do dono: fazer tudo e ele testa na máquina dele. Os links mostram todas. Ajustes do técnico virou parte de Configurações.
 - 2026-12-31: o histórico deste PC guarda uma medida por minuto por 7 dias, em um arquivo só dele, e as falhas vêm de 30 dias. O arquivo do agente só abre para administradores (escolha do Claude).
-- 2026-12-31: Componentes tem só Saúde das peças e Limites. Monitores e Bandeja do sistema, que estão no protótipo, ficam para depois (escolha do Claude).
+- 2026-12-31: Componentes completo, pedido do dono: Saúde das peças, Monitores, Bandeja do sistema e Limites. Os monitores vêm desligados, atualizam a cada 2 segundos e somem quando algo ocupa a tela inteira. O resumo do ícone usa a dica do próprio Windows (escolha do Claude).
 - 2026-12-31: Inicialização desativa como o Gerenciador de Tarefas, sem apagar nada. Desativar o Lince ou a Segurança do Windows pergunta antes (escolha do Claude).
 
 ## Em aberto

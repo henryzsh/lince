@@ -1,16 +1,14 @@
 //! Configurações e Sobre.
 use super::{clique, componentes::primeira_maiuscula, pecas::*, Tela};
-use crate::{dados::{Pedido, Situacao}, historico::LIMITES, inicio::Cuidado, windows_api::{abrir_como_administrador, administrador, ajuste, mudar_abertura, mudar_ajuste, notificar}};
+use crate::{dados::{vale, Pedido, Situacao, BARRA, CARTAO, CONTINUAR, ICONE, MESA}, historico::LIMITES, inicio::Cuidado, windows_api::{abrir_como_administrador, administrador, mudar_abertura, mudar_ajuste, notificar}};
 use gpui_kit::{component::{h_flex, scroll::ScrollableElement as _, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 
 const REPOSITORIO: &str = "https://github.com/henryzsh/lince";
-/// "Continuar ao fechar a janela".
-const CONTINUAR: &str = "Continuar";
 
 impl Tela {
     pub fn reler_locais(&mut self) {
         let exemplo = self.nucleo.exemplo;
-        for nome in LIMITES.iter().map(|x| x.0).chain([CONTINUAR]) { self.ligados.entry(nome).or_insert_with(|| exemplo || ajuste(nome, 1) == 1); }
+        for x in LIMITES.iter().map(|x| (x.0, true)).chain([CONTINUAR, ICONE, CARTAO, MESA, BARRA]) { self.ligados.entry(x.0).or_insert_with(|| if exemplo { x.1 } else { vale(x) }); }
     }
     pub fn ligado(&self, nome: &str) -> bool {
         self.ligados.get(nome).copied().unwrap_or(true)
@@ -19,9 +17,10 @@ impl Tela {
     pub fn ligar(&mut self, nome: &'static str, liga: bool, cx: &mut Context<Self>) {
         if !self.nucleo.exemplo {
             if let Err(e) = mudar_ajuste(nome, liga as u32) { return self.dizer(format!("Não consegui mudar: {e}"), cx); }
-            if nome == CONTINUAR { self.pedir(Pedido::Continuar); }
+            if !LIMITES.iter().any(|x| x.0 == nome) { self.pedir(Pedido::Ajustar); }
         }
         self.ligados.insert(nome, liga);
+        if self.nucleo.exemplo { self.dizer("Nos dados de exemplo, nada muda neste PC.", cx); }
         cx.notify();
     }
     fn pedir(&self, p: Pedido) {
@@ -39,7 +38,7 @@ impl Tela {
         let (c, tecnico, exemplo) = (self.cores, self.nucleo.central.is_some(), self.nucleo.exemplo);
         let parte = |t: &'static str| titulo(t, 18.).pt(px(8.));
         let adm = !exemplo && administrador();
-        let fechar = if tecnico { "Ele segue recebendo dos PCs e avisando. Desligado, fechar a janela para tudo." } else { "Ele segue guardando o uso e avisando. Para encerrar, use o ícone perto do relógio." };
+        let fechar = if tecnico { "Ele segue recebendo dos PCs e avisando. Desligado, fechar a janela para tudo." } else { "Ele segue guardando o uso e avisando. Para encerrar, use o ícone perto do relógio ou o botão em Sobre." };
         let folha = v_flex().w_full().max_w(px(820.)).mx_auto().gap(px(8.)).pb(px(14.)).child(parte("Inicialização").pt(px(0.)))
             .child(self.linha_de_ajuste("power", "Abrir com o Windows", "Abre sem janela, perto do relógio.").child(self.chave("abrir-com-windows", "Abrir com o Windows".into(), self.abre, |t, liga, _, cx| {
                 if !t.nucleo.exemplo { if let Err(e) = mudar_abertura(liga) { return t.dizer(format!("Não consegui mudar: {e}"), cx); } }
@@ -48,7 +47,7 @@ impl Tela {
                 if let Some(p) = t.local.inicio.iter_mut().flatten().find(|p| p.cuidado() == Some(Cuidado::Lince)) { p.ligado = liga; }
                 cx.notify();
             }, cx)))
-            .child(self.linha_de_ajuste("app-window", "Continuar ao fechar a janela", fechar).child(self.chave("continuar", "Continuar ao fechar a janela".into(), self.ligado(CONTINUAR), |t, l, _, cx| t.ligar(CONTINUAR, l, cx), cx)));
+            .child(self.linha_de_ajuste("app-window", "Continuar ao fechar a janela", fechar).child(self.chave("continuar", "Continuar ao fechar a janela".into(), self.ligado(CONTINUAR.0), |t, l, _, cx| t.ligar(CONTINUAR.0, l, cx), cx)));
         let folha = if !tecnico { folha } else {
             folha.child(parte("Avisar quando aparecer em algum PC")).children(self.avisos.iter().map(|x| {
                 let tipo = x.tipo;

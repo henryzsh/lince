@@ -134,9 +134,60 @@ pub fn mudar_ajuste(nome: &str, valor: u32) -> Result<(), String> {
     CURRENT_USER.create(AJUSTES).and_then(|k| k.set_u32(nome, valor)).map_err(|e| e.to_string())
 }
 
-/// O Lince segue aberto, perto do relógio, quando a janela fecha.
-pub fn continua() -> bool {
-    ajuste("Continuar", 1) == 1
+/// Um jogo, um filme ou uma apresentação ocupa a tela inteira.
+fn tela_cheia() -> bool {
+    use windows_sys::Win32::UI::Shell::{SHQueryUserNotificationState, QUNS_BUSY, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN};
+    let mut s = 0;
+    unsafe { SHQueryUserNotificationState(&mut s) == 0 && matches!(s, QUNS_BUSY | QUNS_RUNNING_D3D_FULL_SCREEN | QUNS_PRESENTATION_MODE) }
+}
+
+/// Onde a janelinha da barra fica: à esquerda do relógio e no meio da altura. `None` se a barra está escondida ou em pé.
+fn lugar_na_barra(barra: Rect, relogio: Option<Rect>, tela: Rect, eu: (i32, i32)) -> Option<(i32, i32)> {
+    let altura = barra.3 - barra.1;
+    let a_vista = barra.3.min(tela.3) - barra.1.max(tela.1);
+    if altura <= 0 || a_vista * 2 < altura || barra.2 - barra.0 < altura { return None; }
+    Some((relogio.map_or(barra.2 - 260, |r| r.0) - eu.0 - 8, barra.1 + (altura - eu.1) / 2))
+}
+/// Esquerda, cima, direita e baixo.
+type Rect = (i32, i32, i32, i32);
+
+/// Põe a janelinha no lugar dela e a mantém por cima. Chame fora da linha da janela: mover por dentro reentraria nela.
+pub fn cuidar_da_janelinha(janela: isize, barra: bool, nova: bool) {
+    use windows_sys::Win32::{Foundation::RECT, Graphics::Gdi::*, UI::WindowsAndMessaging::*};
+    use lince_agente::sistema::texto_w;
+    unsafe {
+        let h = janela as windows_sys::Win32::Foundation::HWND;
+        let rect = |h| { let mut r: RECT = std::mem::zeroed(); (GetWindowRect(h, &mut r) != 0).then_some((r.left, r.top, r.right, r.bottom)) };
+        let Some(eu) = rect(h) else { return };
+        if tela_cheia() { ShowWindowAsync(h, SW_HIDE); return; }
+        let mover = |l: Option<(i32, i32)>| {
+            let (x, y) = l.unwrap_or_default();
+            SetWindowPos(h, HWND_TOPMOST, x, y, 0, 0, SWP_NOSIZE | SWP_NOACTIVATE | SWP_SHOWWINDOW | SWP_ASYNCWINDOWPOS | if l.is_none() { SWP_NOMOVE } else { 0 });
+        };
+        let tamanho = (eu.2 - eu.0, eu.3 - eu.1);
+        if barra {
+            let b = FindWindowW(texto_w("Shell_TrayWnd").as_ptr(), null());
+            let relogio = if b.is_null() { null_mut() } else { FindWindowExW(b, null_mut(), texto_w("TrayNotifyWnd").as_ptr(), null()) };
+            let mut m: MONITORINFO = std::mem::zeroed();
+            m.cbSize = size_of::<MONITORINFO>() as u32;
+            GetMonitorInfoW(MonitorFromWindow(b, MONITOR_DEFAULTTOPRIMARY), &mut m);
+            let t = m.rcMonitor;
+            match rect(b).and_then(|r| lugar_na_barra(r, rect(relogio).filter(|r| r.2 > r.0), (t.left, t.top, t.right, t.bottom), tamanho)) { Some(l) => mover(Some(l)), None => { ShowWindowAsync(h, SW_HIDE); } }
+            return;
+        }
+        // O registro só guarda números sem sinal, e um monitor à esquerda tem posição negativa.
+        let salvo = (ajuste("MesaX", u32::MAX) as i32, ajuste("MesaY", u32::MAX) as i32);
+        if !nova {
+            if (eu.0, eu.1) != salvo { let _ = mudar_ajuste("MesaX", eu.0 as u32).and_then(|_| mudar_ajuste("MesaY", eu.1 as u32)); }
+            return mover(None);
+        }
+        let r = RECT { left: salvo.0, top: salvo.1, right: salvo.0 + tamanho.0, bottom: salvo.1 + tamanho.1 };
+        // O monitor em que ela estava pode ter sido desligado.
+        if salvo != (-1, -1) && !MonitorFromRect(&r, MONITOR_DEFAULTTONULL).is_null() { return mover(Some(salvo)); }
+        let mut livre: RECT = std::mem::zeroed();
+        SystemParametersInfoW(SPI_GETWORKAREA, 0, &mut livre as *mut RECT as _, 0);
+        mover(Some((livre.right - tamanho.0 - 16, livre.bottom - tamanho.1 - 16)));
+    }
 }
 
 pub fn administrador() -> bool {
@@ -206,6 +257,14 @@ pub fn rede() -> (u64, Option<String>) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn janelinha_da_barra_fica_ao_lado_do_relogio() {
+        let (tela, relogio) = ((0, 0, 1920, 1080), Some((1700, 1032, 1920, 1080)));
+        assert_eq!(lugar_na_barra((0, 1032, 1920, 1080), relogio, tela, (196, 32)), Some((1496, 1040)));
+        // Escondida sozinha, em pé, ou sem barra.
+        assert_eq!([(0, 1078, 1920, 1126), (0, 0, 60, 1080), (0, 0, 0, 0)].map(|b| lugar_na_barra(b, relogio, tela, (196, 32))), [None; 3]);
+    }
 
     #[test]
     fn endereco_de_fora_so_abre_tela_conhecida() {

@@ -6,6 +6,7 @@ mod diagnostico;
 mod este_pc;
 mod historico;
 mod inicializacao;
+pub mod monitor;
 mod pecas;
 mod solucoes;
 mod tecnico;

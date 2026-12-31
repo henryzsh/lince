@@ -8,14 +8,15 @@ mod processos;
 mod telas;
 mod windows_api;
 
-use dados::{fuso, Nucleo, Pedido};
+use dados::{fuso, vale, Nucleo, Pedido, BARRA, CARTAO, CONTINUAR, ICONE, MESA};
 use futures::{channel::mpsc::{unbounded, UnboundedSender}, StreamExt};
 use gpui_kit::{component::TitleBar, *};
 use lince_central::{agora, Central};
-use std::{borrow::Cow, error::Error, net::TcpListener, path::PathBuf, sync::Arc, thread, time::Duration};
-use telas::Tela;
+use std::{borrow::Cow, cell::Cell, error::Error, net::TcpListener, path::PathBuf, rc::Rc, sync::Arc, thread, time::Duration};
+use raw_window_handle::RawWindowHandle;
+use telas::{monitor::{self, Janelinha}, Tela};
 use tray_icon::{menu::{Menu, MenuEvent, MenuItem}, Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use windows_api::{ajuste, continua, mudar_ajuste, notificar, registrar, rota, tecnico, textos, unico, Rota, ESCONDIDO, TROCA};
+use windows_api::{ajuste, cuidar_da_janelinha, mudar_ajuste, notificar, registrar, rota, tecnico, textos, unico, Rota, ESCONDIDO, TROCA};
 
 const PORTA: &str = "0.0.0.0:4780";
 
@@ -29,7 +30,7 @@ impl AssetSource for Desenhos {
             $(concat!("icons/", $n, ".svg") => Some(&include_bytes!(concat!("../icons/lucide/", $n, ".svg"))[..]),)*
             _ => None,
         } } }
-        match icones!("activity", "app-window", "battery", "book-open", "circle-dot", "cpu", "download", "external-link", "file-text", "folder", "github", "hard-drive", "memory-stick", "messages-square", "monitor", "network", "power", "shield", "tag", "triangle-alert", "wrench", "x", "zap") {
+        match icones!("activity", "app-window", "battery", "book-open", "circle-dot", "cpu", "download", "external-link", "file-text", "folder", "github", "hard-drive", "memory-stick", "messages-square", "monitor", "network", "panel-bottom", "power", "shield", "tag", "triangle-alert", "wrench", "x", "zap") {
             Some(b) => Ok(Some(b.into())),
             None => assets::Assets.load(nome),
         }
@@ -42,6 +43,49 @@ impl AssetSource for Desenhos {
 /// A janela aberta, se houver. Ela é destruída ao fechar: perto do relógio, o app quase não pesa.
 struct Aberta(Option<(AnyWindowHandle, WeakEntity<Tela>)>);
 impl Global for Aberta {}
+
+/// O app continua quando a janela fecha.
+struct Fica(bool);
+impl Global for Fica {}
+
+/// Uma das janelinhas com as medidas de agora.
+struct Monitor { aberto: Rc<Cell<Option<(WindowHandle<Janelinha>, isize)>>>, desistiu: Rc<Cell<bool>>, barra: bool }
+impl Monitor {
+    fn abrir(n: &Arc<Nucleo>, barra: bool, cx: &mut App) -> Self {
+        let opcoes = WindowOptions {
+            window_bounds: Some(WindowBounds::centered(None, if barra { monitor::BARRA } else { monitor::MESA }, cx)),
+            titlebar: None, focus: false, kind: WindowKind::PopUp, is_movable: !barra, is_resizable: false, is_minimizable: false, window_background: WindowBackgroundAppearance::Transparent,
+            ..Default::default()
+        };
+        let n = n.clone();
+        let abrindo = cx.open_window(opcoes, move |_, cx| cx.new(|_| Janelinha { nucleo: n, barra }));
+        let m = Self { aberto: Default::default(), desistiu: Default::default(), barra };
+        let (aberto, desistiu) = (m.aberto.clone(), m.desistiu.clone());
+        cx.spawn(async move |cx| {
+            let janela = match abrindo.await { Ok(j) => j, Err(e) => return eprintln!("não abri o monitor: {e}") };
+            let h = janela.update(cx, |_, w, _| match raw_window_handle::HasWindowHandle::window_handle(w).map(|h| h.as_raw()) { Ok(RawWindowHandle::Win32(h)) => h.hwnd.get(), _ => 0 }).unwrap_or(0);
+            // Primeiro vai para o lugar; antes disso, a posição do meio da tela seria guardada como escolha da pessoa.
+            cx.background_executor().spawn(async move { cuidar_da_janelinha(h, barra, true) }).await;
+            // A pessoa pode ter desligado antes de a janela abrir.
+            if desistiu.get() { let _ = janela.update(cx, |_, w, _| w.remove_window()); } else { aberto.set(Some((janela, h))); }
+        }).detach();
+        m
+    }
+    fn atualizar(&self, cx: &mut App) {
+        let (Some((janela, h)), barra) = (self.aberto.get(), self.barra) else { return };
+        let _ = janela.update(cx, |_, _, cx| cx.notify());
+        cx.background_executor().spawn(async move { cuidar_da_janelinha(h, barra, false) }).detach();
+    }
+    /// Abre ou fecha conforme o ajuste.
+    fn acertar(atual: &mut Option<Self>, quer: bool, barra: bool, n: &Arc<Nucleo>, cx: &mut App) {
+        if quer && atual.is_none() { *atual = Some(Self::abrir(n, barra, cx)); }
+        if quer { return; }
+        if let Some(m) = atual.take() {
+            m.desistiu.set(true);
+            if let Some((janela, _)) = m.aberto.take() { let _ = janela.update(cx, |_, w, _| w.remove_window()); }
+        }
+    }
+}
 
 fn mostrar(n: &Arc<Nucleo>, rota: Rota, cx: &mut App) {
     if let Some((janela, tela)) = &cx.global::<Aberta>().0 {
@@ -64,10 +108,11 @@ fn mostrar(n: &Arc<Nucleo>, rota: Rota, cx: &mut App) {
         w.on_window_should_close(cx, move |_, cx| {
             cx.set_global(Aberta(None));
             // Quem fecha no X acha que encerrou: conta uma vez que não.
-            if !exemplo && continua() && ajuste("AvisouFechar", 0) == 0 {
+            if !cx.global::<Fica>().0 { cx.defer(|cx| cx.quit()); return true; }
+            if !exemplo && ajuste("AvisouFechar", 0) == 0 {
                 let _ = mudar_ajuste("AvisouFechar", 1);
                 let faz = if tecnico { "recebendo e avisando" } else { "guardando o uso deste PC e avisando" };
-                if let Err(e) = notificar("O Lince continua aberto", &format!("Ele segue {faz}, perto do relógio. Para encerrar, clique com o botão direito no ícone e escolha Sair."), "") {
+                if let Err(e) = notificar("O Lince continua aberto", &format!("Ele segue {faz}. {}", if vale(ICONE) { "Para encerrar, clique com o botão direito no ícone perto do relógio e escolha Sair." } else { "Para encerrar, abra o Lince e use Sair do Lince, em Sobre." }), "") {
                     eprintln!("não mostrei o aviso: {e}");
                 }
             }
@@ -105,7 +150,9 @@ fn preparar(tecnico: bool, pede: UnboundedSender<Pedido>) -> Result<Nucleo, Box<
     if let Err(e) = registrar(&pasta) { eprintln!("não registrei as notificações: {e}"); }
     let historico = Arc::<historico::Historico>::default();
     historico.clone().guardar(&pasta);
-    if !tecnico { return Ok(Nucleo { central: None, exemplo: false, sem_porta: None, historico, pede: Some(pede) }); }
+    let vivo = Arc::<dados::Vivo>::default();
+    vivo.clone().medir(pede.clone());
+    if !tecnico { return Ok(Nucleo { central: None, exemplo: false, sem_porta: None, historico, vivo, pede: Some(pede) }); }
     let central = Arc::new(Central::abrir(&pasta.join("lince.db"))?);
     let endereco = std::env::var("LINCE_ESCUTA").unwrap_or_else(|_| PORTA.into());
     let sem_porta = match TcpListener::bind(&endereco) {
@@ -130,7 +177,7 @@ fn preparar(tecnico: bool, pede: UnboundedSender<Pedido>) -> Result<Nucleo, Box<
         if let Err(e) = c.limpar(agora()) { eprintln!("não apaguei os dados antigos: {e}"); }
         thread::sleep(Duration::from_secs(6 * 3600));
     });
-    Ok(Nucleo { central: Some(central), exemplo: false, sem_porta, historico, pede: Some(pede) })
+    Ok(Nucleo { central: Some(central), exemplo: false, sem_porta, historico, vivo, pede: Some(pede) })
 }
 
 /// O ícone some quando o valor devolvido é solto.
@@ -170,25 +217,40 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let fica = !exemplo && continua();
     application().with_assets(Desenhos).run(move |cx| {
         gpui_kit::init(cx);
         cx.set_global(Aberta(None));
-        cx.set_quit_mode(if fica { QuitMode::Explicit } else { QuitMode::LastWindowClosed });
         let tecnico = nucleo.central.is_some();
-        let por_icone = move || bandeja(pede.clone(), tecnico).inspect_err(|e| eprintln!("sem ícone perto do relógio: {e}")).ok();
-        let mut icone = if fica { por_icone() } else { None };
-        // Sem ícone não haveria como voltar: abre a janela mesmo que peçam escondido.
-        if !(escondido && icone.is_some()) { mostrar(&nucleo, rota(&args), cx); }
+        let mut icone: Option<TrayIcon> = None;
+        let mut monitores: [Option<Monitor>; 2] = [None, None];
+        let nucleo_ = nucleo.clone();
+        let mut acertar = move |cx: &mut App, medido: bool| {
+            if exemplo { return true; }
+            if medido {
+                for m in monitores.iter().flatten() { m.atualizar(cx); }
+            } else {
+                if !vale(ICONE) { icone = None } else if icone.is_none() { icone = bandeja(pede.clone(), tecnico).inspect_err(|e| eprintln!("sem ícone perto do relógio: {e}")).ok() }
+                let [mesa, barra] = &mut monitores;
+                Monitor::acertar(mesa, vale(MESA), false, &nucleo_, cx);
+                Monitor::acertar(barra, vale(BARRA), true, &nucleo_, cx);
+                // Se o ícone falhou, ficar aberto sem janela deixaria o app perdido.
+                let fica = vale(CONTINUAR) && (icone.is_some() || !vale(ICONE));
+                cx.set_global(Fica(fica));
+                cx.set_quit_mode(if fica { QuitMode::Explicit } else { QuitMode::LastWindowClosed });
+            }
+            if let Some(i) = &icone { let _ = i.set_tooltip(Some(if medido && vale(CARTAO) { nucleo_.vivo.ler().frase() } else { "Lince".into() })); }
+            // Sem como voltar ao app, a janela precisa abrir.
+            icone.is_some() || !vale(ICONE)
+        };
+        cx.set_global(Fica(false));
+        let ha_volta = acertar(cx, false);
+        if exemplo || !escondido || !ha_volta || !vale(CONTINUAR) { mostrar(&nucleo, rota(&args), cx); }
         cx.spawn(async move |cx| {
             while let Some(p) = pedidos.next().await {
                 let _ = cx.update(|cx| match p {
                     Pedido::Mostrar(r) => mostrar(&nucleo, r, cx),
-                    Pedido::Continuar => {
-                        icone = if continua() { icone.take().or_else(&por_icone) } else { None };
-                        // Sem ícone, ficar aberto sem janela deixaria o app perdido.
-                        cx.set_quit_mode(if icone.is_some() { QuitMode::Explicit } else { QuitMode::LastWindowClosed });
-                    }
+                    Pedido::Ajustar => { acertar(cx, false); }
+                    Pedido::Medido => { acertar(cx, true); }
                     Pedido::Sair => cx.quit(),
                 });
             }

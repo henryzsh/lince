@@ -4071,6 +4071,7 @@ dependencies = [
  "image",
  "lince-agente",
  "lince-central",
+ "raw-window-handle",
  "time",
  "tray-icon",
  "windows 0.62.2",

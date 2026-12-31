@@ -19,6 +19,7 @@ As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
 - **Diz o que não sabe.** Cada causa vem marcada como confirmada, provável ou sem causa clara. O que não foi medido aparece como "não medido".
 - **Controla o que abre com o PC.** Uma lista com todos os programas e uma chave em cada um. Desativar não desinstala.
 - **Mostra o histórico.** Uso das últimas 24 horas ou dos últimos 7 dias, e as falhas de 30 dias.
+- **Fica à vista, se você quiser.** Uma janelinha na área de trabalho ou ao lado do relógio mostra CPU e memória sem abrir o Lince.
 - **Avisa pelo Windows.** Disco com defeito, tela azul, pouco espaço, programa que trava sempre, memória no limite. O mesmo problema não repete por 7 dias.
 - **Pesa pouco.** Nos testes, o agente usou cerca de 2 MB de memória própria. Ele mede uma vez por minuto.
 - **Fica na sua rede.** Não há nuvem, conta nem telemetria.

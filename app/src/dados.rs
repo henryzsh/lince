@@ -1,9 +1,9 @@
 //! O que as telas mostram: a leitura dos PCs da rede e a deste PC.
-use crate::{historico::{self, Ponto}, inicio, leitura::{self, Contadores, Extras, Leitor}, processos::{juntar, Consumo, Grupo, Item, Parte}, windows_api::{rede, Rota}};
+use crate::{historico::{self, Ponto}, inicio, leitura::{self, Contadores, Extras, Leitor}, processos::{juntar, Consumo, Grupo, Item, Parte}, windows_api::{ajuste, rede, Rota}};
 use lince_agente::{eventos, saude, sistema::{self, agora}};
 use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::{Historico, Ocorrencia}, Central, Diagnostico, Pc, Programa, Uso};
 use futures::channel::mpsc::UnboundedSender;
-use std::{io, path::Path, sync::{mpsc, Arc}, thread, time::{Duration, Instant}};
+use std::{io, path::Path, sync::{mpsc, Arc, Mutex}, thread, time::{Duration, Instant}};
 
 /// Minutos medidos para falar em "% do tempo", igual a sinais.rs.
 pub const MINIMO: usize = 60;
@@ -17,14 +17,18 @@ pub fn fuso() -> i64 {
 /// O que as telas pedem ao app inteiro.
 pub enum Pedido {
     Mostrar(Rota),
-    /// Ligou ou desligou "Continuar ao fechar a janela".
-    Continuar,
+    /// Mudou o que vale com a janela fechada: continuar, o ícone ou os monitores.
+    Ajustar,
+    /// Há medidas novas para o ícone e os monitores.
+    Medido,
     Sair,
 }
 
 pub struct Nucleo {
     /// O uso deste PC por minuto.
     pub historico: Arc<historico::Historico>,
+    /// As medidas para o que aparece com a janela fechada.
+    pub vivo: Arc<Vivo>,
     /// Vazio quando não há app em volta, como nas fotos das telas.
     pub pede: Option<UnboundedSender<Pedido>>,
     /// Só no PC do técnico.
@@ -41,7 +45,54 @@ impl Nucleo {
         let rh = c.pcs().ok().and_then(|l| l.into_iter().find(|p| p.nome == "RH")).and_then(|p| c.diagnosticar(p.id, agora(), fuso()).ok());
         // A rede e a GPU o agente não envia: aqui são inventadas a partir da CPU.
         let pontos = rh.map_or(vec![], |d| d.usos.iter().map(|u| Ponto::de(u, u.cpu.map(|c| c as f32 / 12.), u.cpu.map(|c| c as f32 * 0.6))).collect());
-        Ok(Self { central: Some(Arc::new(c)), exemplo: true, sem_porta: None, historico: Arc::new(historico::Historico::com(pontos)), pede: None })
+        Ok(Self { central: Some(Arc::new(c)), exemplo: true, sem_porta: None, historico: Arc::new(historico::Historico::com(pontos)), vivo: Default::default(), pede: None })
+    }
+}
+
+/// Os ajustes desta conta que não são limites, e se já vêm ligados.
+pub const CONTINUAR: (&str, bool) = ("Continuar", true);
+pub const ICONE: (&str, bool) = ("Icone", true);
+pub const CARTAO: (&str, bool) = ("Cartao", true);
+pub const MESA: (&str, bool) = ("MonitorMesa", false);
+pub const BARRA: (&str, bool) = ("MonitorBarra", false);
+pub fn vale(x: (&str, bool)) -> bool {
+    ajuste(x.0, x.1 as u32) == 1
+}
+
+/// Como o PC está neste instante. `None` é o que não foi medido.
+#[derive(Clone, Copy, Default)]
+pub struct Agora { pub cpu: Option<f64>, pub mem: Option<f64>, pub rede: Option<f64>, pub gpu: Option<f64> }
+impl Agora {
+    /// O cartão que aparece ao passar o cursor no ícone.
+    pub fn frase(&self) -> String {
+        let p = |v: Option<f64>, u: &str, casas: usize| v.map_or("não medido".into(), |v| format!("{v:.casas$}{u}").replace('.', ","));
+        format!("Lince\nCPU: {}\nMemória: {}\nRede: {}", p(self.cpu, "%", 0), p(self.mem, "%", 0), p(self.rede, " MB/s", 1))
+    }
+}
+
+#[derive(Default)]
+pub struct Vivo(Mutex<Agora>);
+impl Vivo {
+    pub fn ler(&self) -> Agora {
+        *self.0.lock().unwrap_or_else(|e| e.into_inner())
+    }
+    /// Mede a cada 2 segundos, e só enquanto algum deles estiver ligado.
+    pub fn medir(self: Arc<Self>, pede: UnboundedSender<Pedido>) {
+        thread::spawn(move || {
+            let (mut m, mut gpu, mut antes, mut quando) = (sistema::Medidor::novo(), None, rede().0, Instant::now());
+            loop {
+                thread::sleep(Duration::from_secs(2));
+                let mesa = vale(MESA);
+                if !(mesa || vale(BARRA) || vale(ICONE) && vale(CARTAO)) { continue; }
+                // A GPU é a medida mais pesada, e só a janelinha da área de trabalho mostra.
+                if !mesa { gpu = None } else if gpu.is_none() { gpu = leitura::Gpu::nova() }
+                let (u, bytes, s) = (m.uso(), rede().0, quando.elapsed().as_secs_f64());
+                let por_s = bytes.saturating_sub(antes) as f64 / s / 1048576.;
+                (antes, quando) = (bytes, Instant::now());
+                *self.0.lock().unwrap_or_else(|e| e.into_inner()) = Agora { cpu: u.cpu.map(f64::from), mem: u.mem.map(f64::from), rede: Some(por_s), gpu: gpu.as_ref().and_then(leitura::Gpu::total) };
+                if pede.unbounded_send(Pedido::Medido).is_err() { return; }
+            }
+        });
     }
 }
 
@@ -267,6 +318,14 @@ fn itens_de_exemplo(onda: f64) -> Vec<Item> {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn cartao_do_icone_cabe_e_nao_inventa() {
+        let a = Agora { cpu: Some(18.4), mem: None, rede: Some(1.55), gpu: None };
+        assert_eq!(a.frase(), "Lince\nCPU: 18%\nMemória: não medido\nRede: 1,6 MB/s");
+        // O Windows corta em 127 letras.
+        assert!(Agora::default().frase().chars().count() < 128);
+    }
 
     #[test]
     fn exemplo_vem_do_pior_para_o_melhor() {

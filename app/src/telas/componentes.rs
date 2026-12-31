@@ -1,8 +1,11 @@
-//! Componentes deste PC: a saúde das peças e os limites que geram aviso.
-use super::{diagnostico::num, pecas::*, Tela};
-use crate::{dados::{Maquina, Situacao}, historico::LIMITES};
+//! Componentes deste PC: a saúde das peças, os monitores, o ícone perto do relógio e os limites que geram aviso.
+use super::{diagnostico::num, monitor, pecas::*, Tela};
+use crate::{dados::{Agora, Maquina, Situacao, BARRA, CARTAO, ICONE, MESA}, historico::LIMITES};
 use gpui_kit::{component::{h_flex, scroll::ScrollableElement as _, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 use lince_central::{regras::{Nivel, Problema, Valor}, Diagnostico, Situacao as Saude};
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Secao { Pecas, Monitores, Bandeja, Limites }
 
 /// Uma peça e o que se sabe dela. `problemas` são os das regras, que explicam a causa e o conserto.
 pub struct Peca<'a> { pub situacao: Situacao, pub texto: String, pub desenho: &'static str, pub cor: Hsla, pub nome: &'static str, pub valor: String, pub sub: String, pub problemas: Vec<&'a Problema> }
@@ -74,17 +77,31 @@ impl Tela {
 
     pub fn componentes(&self, largura: Pixels, cx: &mut Context<Self>) -> Div {
         let (c, e) = (self.cores, &self.local);
-        let menu = v_flex().w(px(if largura < px(1050.) { 180. } else { 220. })).flex_shrink_0().gap(px(4.)).children([("Saúde das peças", "cpu", false), ("Limites", "triangle-alert", true)].map(|(nome, desenho, limites)| {
-            let atual = e.limites == limites;
-            h_flex().id(nome).role(Role::Tab).aria_label(nome).aria_selected(atual).tab_index(0).relative().h(px(38.)).px(px(14.)).gap(px(10.)).items_center().rounded(px(6.)).border_1().border_color(c.fundo).cursor_pointer()
+        let menu = v_flex().w(px(if largura < px(1050.) { 180. } else { 220. })).flex_shrink_0().gap(px(4.)).children([("Saúde das peças", "cpu", Secao::Pecas), ("Monitores", "monitor", Secao::Monitores), ("Bandeja do sistema", "panel-bottom", Secao::Bandeja), ("Limites", "triangle-alert", Secao::Limites)].map(|(nome, desenho, secao)| {
+            let atual = e.secao == secao;
+            h_flex().id(nome).role(Role::Tab).aria_label(nome).aria_selected(atual).tab_index(0).relative().h(px(38.)).px(px(14.)).gap(px(10.)).items_center().rounded(px(6.)).border_1().border_color(c.fundo).cursor_pointer().whitespace_nowrap()
                 .when(atual, |d| d.bg(c.calmo).child(div().absolute().left_0().top(px(10.)).bottom(px(10.)).w(px(3.)).rounded(px(2.)).bg(c.acento))).when(!atual, |d| d.hover(|s| s.bg(c.calmo.opacity(0.5)))).focus_visible(|s| s.border_color(c.acento))
-                .on_click(cx.listener(move |t, _, _, cx| { t.local.limites = limites; cx.notify(); })).child(icone(desenho).size(px(18.)).text_color(c.suave)).child(nome)
+                .on_click(cx.listener(move |t, _, _, cx| { t.local.secao = secao; cx.notify(); })).child(icone(desenho).size(px(18.)).text_color(c.suave)).child(nome)
         }));
         let folha = v_flex().w_full().max_w(px(820.)).gap(px(8.)).pb(px(14.));
-        let dentro = match (e.limites, &e.diagnostico) {
-            (true, _) => folha.child(titulo("Limites", 20.)).child(div().pb(px(4.)).text_color(c.suave).child("O Windows avisa quando passar de um destes. O mesmo aviso não volta por 7 dias."))
-                .children(LIMITES.iter().zip(["memory-stick", "hard-drive", "triangle-alert"]).map(|((id, nome, sub), desenho)| self.linha_de_ajuste(desenho, nome, sub).child(self.chave(*id, nome.to_string(), self.ligado(id), move |t, l, _, cx| t.ligar(id, l, cx), cx))))
+        let chave = |id: &'static str, nome: &str, cx: &mut Context<Self>| self.chave(id, nome.to_string(), self.ligado(id), move |t, l, _, cx| t.ligar(id, l, cx), cx);
+        let dentro = match (e.secao, &e.diagnostico) {
+            (Secao::Limites, _) => folha.child(titulo("Limites", 20.)).child(div().pb(px(4.)).text_color(c.suave).child("O Windows avisa quando passar de um destes. O mesmo aviso não volta por 7 dias."))
+                .children(LIMITES.iter().zip(["memory-stick", "hard-drive", "triangle-alert"]).map(|((id, nome, sub), desenho)| self.linha_de_ajuste(desenho, nome, sub).child(chave(id, nome, cx))))
                 .child(calmo(&c, "Os avisos chegam enquanto o Lince estiver aberto, mesmo sem a janela.")),
+            (Secao::Bandeja, _) => folha.child(titulo("Bandeja do sistema", 20.)).child(div().pb(px(4.)).text_color(c.suave).child("O que aparece perto do relógio do Windows."))
+                .child(self.linha_de_ajuste("eye", "Mostrar o ícone perto do relógio", "Sem ele, abra o Lince pelo menu Iniciar.").child(chave(ICONE.0, "Mostrar o ícone perto do relógio", cx)))
+                .child(self.linha_de_ajuste("app-window", "Resumo ao passar o cursor", "Mostra CPU, memória e rede sem abrir o Lince. Precisa do ícone.").child(chave(CARTAO.0, "Resumo ao passar o cursor", cx))),
+            (Secao::Monitores, _) => {
+                let a = Agora { cpu: e.agora(0), mem: e.agora(1), rede: e.agora(3), gpu: e.agora(4) };
+                let cartao_ = |id: (&'static str, bool), nome: &'static str, sub: &'static str, foto: Div, cx: &mut Context<Self>| cartao(&c).flex_shrink_0().child(h_flex().items_stretch()
+                    .child(v_flex().flex_1().min_w(px(0.)).p(px(16.)).gap(px(10.)).child(titulo(nome, 16.)).child(calmo(&c, sub)).child(chave(id.0, nome, cx)))
+                    .child(h_flex().w(px(260.)).flex_shrink_0().min_h(px(142.)).justify_center().items_center().bg(c.calmo).child(foto)));
+                folha.child(titulo("Monitores", 20.)).child(div().pb(px(4.)).text_color(c.suave).child("As medidas à vista, sem abrir o Lince. Somem quando algo ocupa a tela inteira."))
+                    .child(cartao_(MESA, "Monitor da área de trabalho", "Uma pequena janela por cima das outras. Arraste para onde quiser.", div().w(monitor::MESA.width).h(monitor::MESA.height).child(monitor::na_mesa(&c, &a)), cx))
+                    .child(cartao_(BARRA, "Monitor da barra de tarefas", "As medidas ao lado do relógio. Clique nelas para abrir o Lince.", div().w(monitor::BARRA.width).h(monitor::BARRA.height).child(monitor::na_barra(&c, &a)), cx))
+                    .child(calmo(&c, "Eles aparecem enquanto o Lince estiver aberto, mesmo sem a janela."))
+            }
             (_, None) => folha.child(vazio(&c, "Lendo as peças deste PC…", false)),
             (_, Some(d)) => {
                 let l = pecas(&c, d, Some(&e.maquina));
@@ -99,7 +116,7 @@ impl Tela {
                 }))
             }
         };
-        h_flex().flex_1().min_h(px(0.)).items_stretch().gap(px(16.)).child(menu).child(div().id(if e.limites { "limites" } else { "saude" }).flex_1().min_w(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().child(dentro)))
+        h_flex().flex_1().min_h(px(0.)).items_stretch().gap(px(16.)).child(menu).child(div().id(SharedString::from(format!("{:?}", e.secao))).flex_1().min_w(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().child(dentro)))
     }
 }
 
