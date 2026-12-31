@@ -53,6 +53,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: Inicialização mostra todos os programas do PC, com uma chave em cada, pedido do dono: repetir o Gerenciador de Tarefas não justificava a tela.
 - 2026-12-31: o lince padrão é o de "Seu PC pede atenção" (olhos meio abertos). No topo, em Sobre e nas perguntas é ele, sem bolinha e sem mudar; só o do recado muda com o problema. Pedido do dono.
 - 2026-12-31: Sobre mostra site e GitHub em dois cartões com três atalhos cada, como o Argus, pedido do dono.
+- 2026-12-31: com tudo certo, o recado não aparece em Processos; o rodapé já diz que o PC está bem. Pedido do dono.
 
 ## Em aberto
 - O que evitar no visual?

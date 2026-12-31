@@ -29,12 +29,13 @@ Cabeçalho em duas linhas:
 2. Links simples, com um traço verde curto embaixo do atual. À direita, os botões da tela aberta.
 
 O recado (primeira coisa de Processos) é o que o Lince tem de próprio:
-- A cabeça do lince mostra o estado pelos olhos: fechados (tudo certo), abertos (atenção), arregalados (problema).
+- A cabeça do lince mostra o estado pelos olhos: fechados (tudo certo, só em "Todos os PCs"), abertos (atenção), arregalados (problema).
   A bolinha vermelha em cima dele é uma notificação, com o número de problemas que esperam a pessoa. Sem problema, sem
   bolinha. Base: docs/marca/lince.svg; só os olhos mudam.
   Só este lince muda (e o de cada PC em "Todos os PCs"). No topo, em Sobre, nas listas e nas perguntas ele é o lince padrão:
   o de "Seu PC pede atenção" (olhos meio abertos), sempre igual e sem bolinha.
 - Uma frase, o problema principal explicado e um botão, que abre todos os problemas no painel.
+- Com tudo certo, o recado não aparece: o rodapé já diz "Seu PC está bem", e a tabela ocupa o lugar.
 - Cada problema traz "Como resolver": até 3 passos, do mais fácil ao que resolve de vez, cada um com um botão.
   O que fecha programas pergunta antes. O que só o técnico faz vira "Copiar recado".
 - Depois de um conserto feito pelo Lince, a bolinha some e o recado vira "O Lince está acompanhando". Ele compara as falhas de
@@ -631,8 +632,9 @@ const marca = () => rosto('atencao');
 const lince = (s, quantos) => `<span class="lince">${rosto(s)}${quantos ? `<span class="aviso">${quantos}</span>` : ''}</span>`;
 function recado() {
   const p = pc(), l = ativos(), feitos = p.problemas.filter(acompanha), x = l[0];
-  const [titulo, texto] = x ? [FRASES[p.situacao], `<b>${x.titulo}.</b> ${x.simples}`] : feitos.length ? ['O Lince está acompanhando', `${acompanha(feitos[0])} hoje. Em 7 dias ele diz se resolveu.`] : [FRASES.bom, 'Nenhum problema nos últimos 7 dias. Não precisa fazer nada.'];
-  return `<section class="cartao recado" aria-label="Como está este PC">${lince(p.situacao, l.length)}<div><h1 class="t">${titulo}</h1><p>${texto}</p></div>${p.problemas.length ? `<button class="bot ${x ? 'forte' : ''}" data-k="resolver" data-a="aviso">${!x ? 'Ver' : l.length > 1 ? `Resolver os ${l.length} problemas` : 'Resolver'}</button>` : ''}</section>`;
+  if (!p.problemas.length) return ''; // Tudo certo: o rodapé já diz.
+  const [titulo, texto] = x ? [FRASES[p.situacao], `<b>${x.titulo}.</b> ${x.simples}`] : ['O Lince está acompanhando', `${acompanha(feitos[0])} hoje. Em 7 dias ele diz se resolveu.`];
+  return `<section class="cartao recado" aria-label="Como está este PC">${lince(p.situacao, l.length)}<div><h1 class="t">${titulo}</h1><p>${texto}</p></div><button class="bot ${x ? 'forte' : ''}" data-k="resolver" data-a="aviso">${!x ? 'Ver' : l.length > 1 ? `Resolver os ${l.length} problemas` : 'Resolver'}</button></section>`;
 }
 const fechar = acao => `<button class="fechar" data-k="fechar" data-a="${acao}" aria-label="Fechar">${icone('x')}</button>`;
 const tabela = (cols, dentro, esq, dir, para) => `<p class="para">${para}</p><section class="cartao area"><div class="quadro-tab"><div class="tab rola simples" style="--cols:${cols}">${dentro}</div><div class="pe"><span>${esq}</span><span>${dir}</span></div></div></section>`;
