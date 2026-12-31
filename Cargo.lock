@@ -4064,7 +4064,7 @@ dependencies = [
 
 [[package]]
 name = "lince"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "futures",
  "gpui-kit",
@@ -4082,7 +4082,7 @@ dependencies = [
 
 [[package]]
 name = "lince-agente"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lince-central",
  "lince-comum",
@@ -4097,7 +4097,7 @@ dependencies = [
 
 [[package]]
 name = "lince-central"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "lince-comum",
  "rusqlite",
@@ -4109,7 +4109,7 @@ dependencies = [
 
 [[package]]
 name = "lince-comum"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde",
  "serde_json",
