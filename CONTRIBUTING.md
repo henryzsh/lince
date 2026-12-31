@@ -52,12 +52,19 @@ Uma medição sai do agente (`ciclo.rs`), vai para um arquivo do dia (`fila.rs`)
 
 **Dado novo enviado:** se um app antigo não entender o registro, suba `VERSAO` em `crates/comum/src/lib.rs`. Um teste lembra.
 
+## Textos e telas
+
+- **Primeiro o simples:** o problema, o efeito e o que fazer, em palavras de quem não é da área. Causa, números e passos do conserto ficam em "Detalhes técnicos".
+- **Só tema claro** por enquanto. As cores ficam em `cores()`, em `app/src/telas/pecas.rs`.
+- **Cor tem sentido:** vermelho é problema, verde é certo ou escolhido, laranja claro é quem mais usa. Cada estado leva também um texto, nunca só a cor.
+- **O lince** não muda na logo, no ícone nem no topo. Só no aviso de problema os olhos mudam. Os desenhos ficam em `docs/marca`, e os ícones das telas são do Lucide.
+- **Quem fecha ou muda algo é a pessoa:** o que pode atrapalhar o PC pergunta antes.
+
 ## Antes de enviar
 
 - `cargo test --workspace --locked` precisa passar. O teste `le_este_pc` pede memória e disco informados pelo Windows e pode falhar em máquina virtual.
 - Lógica nova leva um teste.
 - **Não rode o `rustfmt`:** as telas usam linhas longas de propósito, e ele mudaria quase tudo.
 - O que não foi medido é `None` e aparece como "Não medido", nunca como zero nem como "bom".
-- As decisões de tela ficam no [`DESIGN.md`](DESIGN.md). Quando duas se contradizem, vale a mais nova.
 
 O GitHub testa e gera o instalador a cada envio, em cerca de 30 minutos.

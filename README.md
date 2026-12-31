@@ -207,6 +207,7 @@ O projeto começou com o [Henry](https://github.com/henryzsh), mas é aberto de 
 | --- | --- |
 | Dar uma ideia ou opinião | [Ideias](https://github.com/henryzsh/lince/discussions/categories/ideas) |
 | Contar um erro, ou um diagnóstico que não bateu com o seu PC | [Problemas](https://github.com/henryzsh/lince/issues/new/choose) |
+| Avisar de uma falha de segurança, sem expor em público | [Aviso privado](https://github.com/henryzsh/lince/security/advisories/new) |
 | Tirar uma dúvida | [Perguntas](https://github.com/henryzsh/lince/discussions/categories/q-a) |
 | Mudar um texto, uma regra ou o código | [Como colaborar](CONTRIBUTING.md) |
 
