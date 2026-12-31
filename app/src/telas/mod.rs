@@ -208,7 +208,7 @@ impl Tela {
         match self.pagina {
             Pagina::EstePc if self.local.parte == Parte::Processos => Some("Pesquisar programa"),
             Pagina::EstePc if self.local.parte == Parte::Inicializacao => Some("Pesquisar programa"),
-            Pagina::Todos if self.escolhido.is_none() => Some("Buscar PC ou problema"),
+            Pagina::Todos if self.escolhido.is_none() && self.estado.as_ref().is_some_and(|e| !e.pcs.is_empty()) => Some("Buscar PC ou problema"),
             _ => None,
         }
     }
@@ -236,14 +236,16 @@ impl Tela {
         let base = h_flex().flex_shrink_0().h(px(if self.largura < px(1050.) { 36. } else { 42. })).px(px(8.)).items_center();
         if self.pagina != Pagina::EstePc {
             let espera = self.estado.as_ref().map_or(0, |e| e.aguardando.len());
+            // Sem nenhum PC, as duas abas mostrariam a mesma coisa.
+            let nenhum = self.estado.as_ref().is_some_and(|e| e.pcs.is_empty());
             // De dentro de um PC, a volta é para a lista.
             let no_pc = self.pagina == Pagina::Todos && self.escolhido.is_some();
             let volta = if no_pc { "Voltar para todos os PCs" } else { "Voltar para este PC" };
             return base.child(h_flex().id("voltar").role(Role::Button).aria_label(volta).tab_index(0).h_full().px(px(10.)).gap(px(4.)).items_center().cursor_pointer().text_color(c.suave).hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.underline())
                     .child(icone("chevron-left").small()).child(volta).on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); if no_pc { t.escolher(None, cx) } else { t.ir(Pagina::EstePc, cx) } })))
-                .children([(Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC")].map(|(p, nome)| elo(&c, nome, self.pagina == p)
+                .when(!nenhum, |d| d.children([(Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC")].map(|(p, nome)| elo(&c, nome, self.pagina == p)
                     .on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ir(p, cx); if p == Pagina::Todos { t.vista = None; t.escolher(None, cx); } }))
-                    .when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.ruim).text_color(rgb(0xffffff))))));
+                    .when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.ruim).text_color(rgb(0xffffff)))))));
         }
         let ferramenta = |id: &'static str, desenho: &'static str, ajuda: &'static str, ligada: bool| div().id(id).role(Role::Button).aria_label(ajuda).aria_selected(ligada).tab_index(0).size(px(32.)).flex().items_center().justify_center().rounded(px(6.)).border_1().border_color(c.linha).bg(c.papel).cursor_pointer()
             .text_color(if ligada { c.acento } else { c.tinta }).hover(|s| s.bg(c.calmo)).focus_visible(|s| s.border_color(c.acento)).tooltip(move |w, cx| Tooltip::new(ajuda).build(w, cx)).child(icone(desenho).size(px(18.)));

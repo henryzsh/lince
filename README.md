@@ -71,7 +71,7 @@ O mesmo arquivo serve para todos os PCs e pede permissão de administrador. No f
 ## Acompanhar outros PCs
 
 1. **No PC do técnico**, instale marcando **Este é o PC do técnico**.
-2. Abra o Lince, vá em **Todos os PCs**, **Adicionar PC**, e copie o convite.
+2. Abra o Lince, vá em **Todos os PCs** e copie o convite. Quando já houver PCs na lista, ele fica em **Adicionar PC**.
 3. **No outro PC**, rode o mesmo instalador, deixe a caixa do técnico desmarcada e cole o convite. No fim, ele mostra um código, como `1fb9-770f`.
 4. De volta ao PC do técnico, o pedido aparece em até 1 minuto. Se o código for o mesmo, clique em **Aprovar**.
 
@@ -107,7 +107,7 @@ Não há telemetria. Instale só com a autorização da empresa e avise quem usa
 
 | O que acontece | O que fazer |
 | --- | --- |
-| O outro PC não aparece em **Adicionar PC** | Confira se os dois estão na mesma rede e se o Lince está aberto no PC do técnico |
+| O outro PC não aparece para aprovar | Confira se os dois estão na mesma rede e se o Lince está aberto no PC do técnico |
 | Continua sem aparecer | Veja no PC do técnico, em Configurações > Rede e Internet, se a rede está como **Pública**. Na rede da empresa, mude para **Particular**: o instalador só libera a porta 4780 em rede particular ou de domínio |
 | O Lince diz que outro programa usa a porta 4780 | Feche o outro programa e abra o Lince de novo |
 | Fechei a janela e ele continua aberto | É assim para continuar avisando. Desligue em **Configurações**, **Continuar ao fechar a janela** |

@@ -1,5 +1,5 @@
 //! "Todos os PCs": só no PC do técnico. Cada cartão abre uma lista, e cada PC abre a tela dele. Só mostra o que o agente já envia.
-use super::{clique, este_pc::{corta, grande}, pecas::*, um_pc::Aspecto, Pagina, Tela};
+use super::{clique, este_pc::{corta, grande}, pecas::*, um_pc::Aspecto, Tela};
 use crate::dados::{Estado, Linha, Situacao, CAMPOS, MINIMO};
 use gpui_kit::{component::{h_flex, v_flex}, prelude::FluentBuilder as _, *};
 use lince_central::regras::Quando;
@@ -37,15 +37,9 @@ impl Tela {
                 Some(None) => v_flex().flex_1().p(px(24.)).gap(px(10.)).items_start().child(titulo("Este PC não está mais na lista", 22.)).child("Ele foi removido.").child(botao(&c, "volta-lista", "Ver todos os PCs", true).on_click(cx.listener(|t, _, _, cx| t.escolher(None, cx)))),
             }.into_any_element();
         }
+        // A lista vazia já é o caminho para o primeiro PC.
         if e.pcs.is_empty() {
-            let espera = e.aguardando.len() as i64;
-            let (t, x, b) = if espera > 0 {
-                ("Falta aprovar o primeiro PC", format!("{} para entrar. Confira o código e aprove.", n(espera, "PC já pediu", "PCs já pediram")), "Ver quem está esperando")
-            } else {
-                ("Nenhum PC ainda", "Instale o Lince em um PC e ele aparece aqui para você aprovar.".into(), "Adicionar um PC")
-            };
-            return v_flex().flex_1().p(px(24.)).gap(px(10.)).items_start().child(titulo(t, 22.)).child(x)
-                .child(botao(&c, "ir-adicionar", b, true).on_click(cx.listener(|t, _, _, cx| t.ir(Pagina::Adicionar, cx)))).into_any_element();
+            return self.adicionar(cx);
         }
         let l = self.achados(e, cx);
         let g = grande(largura);

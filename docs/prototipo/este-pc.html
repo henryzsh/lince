@@ -9,7 +9,7 @@
 PARA QUEM VAI FAZER EM RUST
 
 O que é: o desenho da tela do próprio PC. Muda app/src/telas (mod.rs, este_pc.rs) e o que elas usam. "Todos os PCs"
-(todos.rs) mantém as regras de hoje e ganha listas por cartão e a tela de um PC. "Adicionar PC" e "Ajustes" continuam existindo e não estão aqui. Só #janela é o app; a barra de cima (#mesa) é do protótipo.
+(todos.rs) mantém as regras de hoje e ganha listas por cartão e a tela de um PC. "Adicionar PC" continua existindo e não está aqui. Só #janela é o app; a barra de cima (#mesa) é do protótipo.
 Só a organização e o jeito vêm do Argus: não copie código (AGPL-3.0), logo nem textos dele.
 
 O que o dono quer: um MVP enxuto, no padrão do Argus, limpo, para quem não é técnico. Não acrescente telas nem ajustes.
@@ -70,6 +70,8 @@ Todos os PCs (só para o técnico). Nada aqui pede dado novo: tudo já chega pel
 - Os cinco cartões abrem listas. Com problema: só os PCs que precisam de alguém. Memória, Disco e CPU: os PCs do mais cheio
   para o mais livre, com quem mais usa, a média de 7 dias e quanto tempo passou de 90%. Falhas: as falhas de todos os PCs, com a
   explicação no clique e, ao lado, o que mais se repete. O segundo clique no cartão, ou "Ver todos os PCs", volta.
+- Sem nenhum PC, no lugar da lista ficam o lince e os três passos de "Adicionar PC", com o convite pronto para copiar. Não há busca nem cartões vazios.
+  Quando um PC pede para entrar, ele aparece em cima dos passos, com o código e "Aprovar". Aprovou, a lista toma o lugar.
 - O clique em um PC abre a tela dele, já no assunto do pior problema. Cartões: Memória, Disco, CPU, Falhas e Peças.
   Uso: gráfico de 24 horas ou 7 dias, agora, média, pico com a hora, tempo acima de 90% e quem mais usa (em Disco, a saúde dele).
   À direita ficam sempre os problemas, a causa, o conserto e "Copiar resumo deste PC".
@@ -247,6 +249,7 @@ details li { display:flex; gap:8px; }
 .med + .med { border-left:1px solid var(--linha); }
 .med:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent); }
 .med::after { content:""; position:absolute; top:24px; left:30%; right:0; height:1px; background:linear-gradient(90deg, transparent, var(--linha) 40%); }
+.faixa:not(:has(.graf)) .med::after { display:none; }
 .med .teto { position:absolute; top:4px; right:16px; font-size:12px; color:var(--suave); }
 .med .nome { display:flex; align-items:center; gap:8px; margin-top:4px; font-size:13px; white-space:nowrap; }
 .med .grande { position:relative; margin-top:3px; font:300 35px/1.25 "Segoe UI Variable Display", "Segoe UI Light", "Segoe UI", system-ui, sans-serif; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -373,6 +376,11 @@ button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent)
 .capa { display:flex; align-items:center; gap:26px; padding:24px; } .capa > .lince { width:88px; height:88px; } .capa > div:nth-child(2) { flex:1; }
 .capa h1 { font-size:26px; } .capa .pilula { margin-left:6px; padding:3px 10px; font-family:"Segoe UI", system-ui, sans-serif; vertical-align:4px; } .capa p { margin-top:6px; } .pilha { display:grid; gap:8px; width:180px; }
 .capa .bot { justify-content:center; }
+/* Todos os PCs quando ainda não há nenhum */
+.comeco .capa { padding:10px 0 18px; gap:20px; } .comeco .capa > .lince { width:72px; height:72px; } .comeco .capa h1 { font-size:24px; } .comeco .capa p { color:var(--suave); }
+.etapa { display:flex; gap:12px; padding:14px 16px; } .etapa + .etapa { border-top:1px solid var(--linha); } .etapa > .t { flex:none; width:14px; font-size:18px; line-height:22px; color:var(--suave); } .etapa > div { flex:1; min-width:0; }
+.convite { display:flex; gap:8px; margin-top:8px; } .convite code { flex:1; min-width:0; padding:7px 10px; border-radius:6px; background:var(--fundo); font-size:13px; overflow-wrap:anywhere; } .convite .bot { flex:none; }
+.pedido { display:flex; align-items:center; gap:8px; padding:12px 16px; } .pedido > div { flex:1; min-width:0; } .pedido code { font-size:15px; color:var(--tinta); } .pedido .bot.forte { flex:none; }
 .elos { display:grid; grid-template-columns:1.2fr 1fr; gap:8px; margin-top:8px; }
 .elo { display:flex; flex-direction:column; overflow:hidden; } .elo.do-site { border-color:color-mix(in srgb, var(--acento) 30%, var(--papel)); background:color-mix(in srgb, var(--acento) 5%, var(--papel)); }
 .elo .cima { flex:1; display:flex; align-items:center; gap:14px; padding:16px; text-align:left; } .elo .cima > span:nth-child(2) { flex:1; min-width:0; display:grid; gap:2px; } .elo .t { font-size:16px; }
@@ -557,7 +565,7 @@ const ESTADO = { problema: 'Problema', atencao: 'Atenção', bom: 'Tudo certo', 
 const ABAS = [['processos', 'Processos', 'Pesquisar processo'], ['desempenho', 'Desempenho'], ['inicio', 'Inicialização', 'Pesquisar programa'], ['historico', 'Histórico'], ['componentes', 'Componentes'], ['configuracoes', 'Configurações'], ['sobre', 'Sobre']];
 const RECURSOS = [['cpu', 'CPU'], ['mem', 'Memória'], ['disco', 'Disco'], ['rede', 'Rede'], ['gpu', 'GPU']];
 
-const q = { pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', quem: 'pessoa', aba: 'processos', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
+const q = { pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', quem: 'pessoa', frota: 'cheia', aba: 'processos', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
 const largura = () => parseInt(q.tam), grande = () => largura() >= 1050, larga = () => largura() >= 1600;
 let v, curvas, volta; // v: o que está aberto na janela
 const zerar = () => { v = { pc: null, vista: null, aspecto: 0, prazo: '7', falhaT: null, feito: {}, fazendo: null, painel: grande(), sel: null, problema: null, abertos: new Set(), fechados: new Set(), ordem: 0, sobe: true, semWin: false, encerrar: false, fora: new Set(), rec: 0, hist: 0, periodo: '24', baixo: 'processos', falha: null, peca: null, busca: '', inicio: INICIO.map(x => !!x[3]), sec: { componentes: 'pecas' }, liga: { continua: true, icone: true, cartao: true, memoria: true, disco: true, falhas: true } }; };
@@ -785,7 +793,7 @@ const falhaDe = (dia, hora, titulo, simples, porque) => ({ dia, hora, titulo, si
 /** Um dos três PCs de exemplo, visto de longe. programas: [logo, memória em MB, CPU]. */
 const doPC = (id, visto) => { const x = PCS[id]; return { nome: x.nome, s: x.situacao, uso: [x.base[1], x.base[2], x.base[0]], visto, ligado: x.ligado, mem: x.memoria, disco: x.disco, espaco: x.espaco, bateria: x.notebook, falhas: x.falhas,
   programas: Object.entries(USO[id]).filter(([a]) => APPS[a][3] < 2).map(([a, u]) => [a, u[1], u[2]]).sort((a, b) => b[1] - a[1]).slice(0, 8), inicia: ['OneDrive', 'Segurança do Windows', 'Sistema da loja', 'Spotify', 'Teams'].slice(id == 'bom' ? 1 : 0), problemas: x.problemas.map(p => ({ ...p, acao: CONSERTO[p.titulo.split(' ')[0]] })) }; };
-const FROTA = [doPC('problema', 'agora'),
+const FROTA_CHEIA = [doPC('problema', 'agora'),
   { nome: 'CAIXA-01', s: 'problema', uso: [58, 71, 22], visto: 'há 1 min', ligado: 'Ligado há 3 h', mem: '8 GB DDR4', disco: ['Disco de 500 GB', 'HD', 'avisou que vai falhar', 'desgaste não medido', '47 °C'], espaco: '310 GB livres de 465 GB', programas: [['sistema', 620, 9], ['chrome', 540, 6], ['defender', 240, 4], ['impressao', 38, 1]], inicia: ['Segurança do Windows', 'Sistema da loja'],
     falhas: [falhaDe(1, '14:22', 'Erro ao ler um disco', 'O Windows não conseguiu ler um pedaço do disco.', 'Causa provável: o disco. Ele também informou que prevê uma falha.'), falhaDe(3, '09:41', 'Sistema da loja parou de responder', 'O programa esperou pelo disco e parou.', 'Possível causa: o disco. Ele estava em 98% nos 10 minutos anteriores.')],
     problemas: [{ s: 'problema', alvo: 'disco', titulo: 'O disco pode parar', simples: 'O próprio disco avisou que está falhando. Os arquivos deste PC correm risco.', faca: 'Copie os arquivos importantes hoje e chame o técnico para trocar o disco.', porque: 'O disco informou que prevê uma falha.', passos: ['Faça a cópia dos arquivos.', 'Troque o disco por um SSD.'], acao: ['hoje', 'Copiar os arquivos e trocar o disco'] }] },
@@ -796,6 +804,9 @@ const FROTA = [doPC('problema', 'agora'),
   doPC('bom', 'agora'),
   { nome: 'DIRETORIA', s: 'bom', uso: [52, 11, 14], visto: 'há 2 min', ligado: 'Ligado há 2 h', mem: '16 GB DDR4', disco: SSD, espaco: '188 GB livres de 476 GB', bateria: true, falhas: [], programas: [['chrome', 1610, 6], ['outlook', 720, 2], ['teams', 560, 2], ['excel', 410, 1]], inicia: ['OneDrive', 'Outlook', 'Teams'], problemas: [] },
   { nome: 'VENDAS-01', s: 'bom', uso: [47, 7, 10], visto: 'agora', ligado: 'Ligado há 4 h', mem: '8 GB DDR4', disco: SSD, espaco: '251 GB livres de 476 GB', falhas: [falhaDe(3, '15:06', 'Outlook parou de responder', 'Aconteceu uma vez só. Não precisa fazer nada.', 'Sem causa clara. Memória em 58%, processador em 19%.')], programas: [['chrome', 1080, 5], ['outlook', 560, 1], ['sistema', 170, 1]], inicia: ['OneDrive', 'Sistema da loja'], problemas: [] }];
+/** O que o técnico já acompanha: tudo, nada, nada com um PC pedindo para entrar, ou só o primeiro. */
+let FROTA; const juntarFrota = () => FROTA = q.frota == 'cheia' ? FROTA_CHEIA : q.frota == 'primeiro' ? FROTA_CHEIA.filter(x => x.nome == 'NOTE-NOVO') : [];
+juntarFrota();
 const USOS = [['mem', 'Memória'], ['disco', 'Disco'], ['cpu', 'CPU']]; // na ordem de uso
 const AGORA = new Date(2026, 11, 31, 11), semana7 = x => x.falhas.filter(f => f.dia < 7);
 const pct = x => x == null ? '–' : x + '%';
@@ -828,14 +839,23 @@ const todasFalhas = l => l.flatMap(x => x.falhas.map((f, i) => [x, f, i])).sort(
 const cabecalho = (titulo, nota, lado = '') => `<div class="linha-t titulo"><h2 class="t">${titulo}</h2><span class="nota">${nota}</span>${lado}</div>`;
 const limpar = '<button class="bot" data-k="limpar" data-a="verTodos">Ver todos os PCs</button>';
 
-TELAS.todos = () => v.pc ? umPC(FROTA.find(x => x.nome == v.pc)) : frota();
+TELAS.todos = () => !FROTA.length ? semPCs() : v.pc ? umPC(FROTA.find(x => x.nome == v.pc)) : frota();
+/** A lista vazia já é o caminho para o primeiro PC. */
+const CONVITE = 'PC-DO-TECNICO b9955ffb3b4042df19618aceaced65879cd5cf09f526f06c6cd4cf7bae0f7d50';
+function semPCs() {
+  const pede = q.frota == 'espera', passo = (i, t) => `<li class="etapa"><span class="t">${i}</span><div>${t}</div></li>`;
+  return `<div class="rola"><div class="folha comeco"><div class="capa"><span class="lince">${marca()}</span><div><h1 class="t">${pede ? 'Um PC quer entrar' : 'Nenhum PC por aqui ainda'}</h1><p>${pede ? 'Aprove só se o código for o mesmo que apareceu na instalação. Antes disso, nenhuma medição é enviada.' : 'Siga estes passos no PC que você quer acompanhar. Ele aparece aqui para você aprovar.'}</p></div></div>
+    ${pede ? `<section class="cartao pedido"><div>NOTE-NOVO<div class="nota">Código <code>4c1e-a07b</code>, último contato agora</div></div><button class="bot forte" data-k="aprovar" data-a="aprovar" aria-label="Aprovar NOTE-NOVO">Aprovar</button><button class="bot" data-k="recusar" data-a="recusar" aria-label="Tirar NOTE-NOVO da lista">Tirar da lista</button></section><h2 class="t">Para adicionar outro PC</h2>` : ''}
+    <ol class="cartao">${passo(1, 'Rode o mesmo instalador do Lince que você usou aqui e deixe “Este é o PC do técnico” desmarcado.')}${passo(2, `Quando ele pedir o convite, cole este texto:<div class="convite"><code>${CONVITE}</code><button class="bot" data-k="convite" data-a="convite">Copiar</button></div>`)}${passo(3, 'O instalador mostra um código, e o PC aparece nesta tela em até 1 minuto. Confira o código e aprove.')}</ol>
+    <p class="nota" style="margin-top:12px">As pessoas que usam o PC devem saber que o Lince está lá. Ele não coleta sites, títulos de janelas, arquivos, teclas nem a tela.</p></div></div>`;
+}
 function frota() {
-  const media = i => { const l = FROTA.map(x => x.uso[i]).filter(x => x != null); return Math.round(l.reduce((a, x) => a + x) / l.length); }, conta = s => FROTA.filter(x => x.s == s).length;
-  const juntas = i => { const s = FROTA.map(x => serie(x, i, '7')).filter(l => l.length); return tendencia(s[0].map((p, k) => { const y = s.map(l => l[k].y).filter(x => x != null); return { y: y.length ? y.reduce((a, x) => a + x) / y.length : null }; })); };
+  const media = i => { const l = FROTA.map(x => x.uso[i]).filter(x => x != null); return l.length ? Math.round(l.reduce((a, x) => a + x) / l.length) : null; }, conta = s => FROTA.filter(x => x.s == s).length;
+  const juntas = i => { const s = FROTA.map(x => serie(x, i, '7')).filter(l => l.length); return s.length && tendencia(s[0].map((p, k) => { const y = s.map(l => l[k].y).filter(x => x != null); return { y: y.length ? y.reduce((a, x) => a + x) / y.length : null }; })); };
   const l = FROTA.filter(x => bate(x.nome, ...x.problemas.map(p => p.titulo), ...(v.vista == 'falhas' ? x.falhas.map(f => f.titulo) : []))), nomes = { problema: 'Com problema', atencao: 'Pedem atenção', juntando: 'Ainda juntando dados', bom: 'Sem problemas' };
   const calor = u => `<span class="num calor" style="--f:${u > 90 ? 1 : u >= 70 ? .4 : 0}">${pct(u)}</span>`, contato = x => `<span class="num ${x.visto.includes('dias') ? 'limite' : 'suave'}">${x.visto}</span>`;
   const abre = (x, a = '') => `class="lin clica" data-k="pc-${x.nome}" data-pc="${x.nome}" ${a} tabindex="0" role="button"`;
-  let dentro, lado = `<div class="topo"><div><h2 class="t">Plano de ação</h2><span class="nota">Clique em um PC para ver tudo sobre ele.</span></div></div>${[['hoje', 'Fazer hoje'], ['gratis', 'Resolver sem gastar'], ['comprar', 'Vale comprar']].map(([id, nome]) => { const a = {}; FROTA.forEach(y => y.problemas.forEach(p => p.acao[0] == id && (a[p.acao[1]] ??= []).push(y.nome))); return `<div class="caso"><h3 class="t suave">${nome}</h3>${Object.entries(a).map(([oque, quem]) => `<div class="tarefa"><p>${oque}</p>${quem.map(y => `<button class="bot" data-k="pl-${y}-${oque}" data-pc="${y}">${y}</button>`).join('')}</div>`).join('')}</div>`; }).join('')}`;
+  let dentro, lado = `<div class="topo"><div><h2 class="t">Plano de ação</h2><span class="nota">Clique em um PC para ver tudo sobre ele.</span></div></div>${!FROTA.some(y => y.problemas.length) ? vazio('Nada para fazer agora.') : [['hoje', 'Fazer hoje'], ['gratis', 'Resolver sem gastar'], ['comprar', 'Vale comprar']].map(([id, nome]) => { const a = {}; FROTA.forEach(y => y.problemas.forEach(p => p.acao[0] == id && (a[p.acao[1]] ??= []).push(y.nome))); return `<div class="caso"><h3 class="t suave">${nome}</h3>${Object.entries(a).map(([oque, quem]) => `<div class="tarefa"><p>${oque}</p>${quem.map(y => `<button class="bot" data-k="pl-${y}-${oque}" data-pc="${y}">${y}</button>`).join('')}</div>`).join('')}</div>`; }).join('')}`;
   if (v.vista == 'falhas') {
     const f = todasFalhas(l).filter(([, y]) => y.dia < 7), quem = {};
     f.forEach(([x, y]) => { const oque = y.titulo.replace(/ (parou de responder|fechou com erro)$/, ''); quem[`${oque}|${x.nome}`] = (quem[`${oque}|${x.nome}`] || 0) + 1; });
@@ -849,7 +869,7 @@ function frota() {
     const lista = ordem.map(s => { const g = l.filter(x => x.s == s); return g.length ? `<div class="lin grupo-lin"><span class="nomeia">${nomes[s]}<span class="pilula">${n(g.length, 'PC', 'PCs')}</span></span></div>` + g.map(x => `<div ${abre(x)}><span class="nomeia">${sinal(s)}<span class="corta">${x.nome}</span></span><span class="corta ${x.problemas.length ? '' : 'suave'}">${x.problemas.map(p => p.titulo).join(', ') || (s == 'juntando' ? '25 de 60 minutos medidos' : 'Tudo certo')}</span>${x.uso.slice(0, grande() ? 3 : 1).map(calor).join('')}<span class="num ${semana7(x).length ? '' : 'zero'}">${semana7(x).length}</span>${contato(x)}</div>`).join('') : ''; }).join('');
     dentro = (v.vista ? cabecalho('PCs que precisam de você', '', limpar) : '') + `<div class="tab rola simples frota" style="--cols:${grande() ? '150px minmax(0,1fr) 76px 60px 60px 60px 80px' : '112px minmax(0,1fr) 66px 50px 68px'}"><div class="lin cabeca"><span>PC</span><span>O que está acontecendo</span><span class="num">Memória</span>${grande() ? '<span class="num">Disco</span><span class="num">CPU</span>' : ''}<span class="num">Falhas</span><span class="num">Contato</span></div>${lista || vazio('Nenhum PC com esse nome ou problema.')}</div>`;
   }
-  return `<section class="cartao faixa">${medidor('vista', 'problema', 'ruim', 'Com problema', conta('problema'), ` de ${FROTA.length} PCs`, `${conta('atencao')} em atenção`)}${USOS.map(([cor, nome], i) => medidor('vista', i, cor, nome, media(i), ' %', grande() ? 'média dos PCs' : 'média', juntas(i))).join('')}${medidor('vista', 'falhas', 'suave', 'Falhas', FROTA.reduce((a, x) => a + semana7(x).length, 0), '', 'em 7 dias')}</section>
+  return `<section class="cartao faixa">${medidor('vista', 'problema', 'ruim', 'Com problema', conta('problema'), ` de ${n(FROTA.length, 'PC', 'PCs')}`, `${conta('atencao')} em atenção`)}${USOS.map(([cor, nome], i) => medidor('vista', i, cor, nome, media(i) ?? '–', ' %', grande() ? 'média dos PCs' : 'média', juntas(i))).join('')}${medidor('vista', 'falhas', 'suave', 'Falhas', FROTA.reduce((a, x) => a + semana7(x).length, 0), '', 'em 7 dias')}</section>
     <section class="cartao area dois"><div class="quadro-tab">${dentro}</div><aside class="painel rola">${lado}</aside></section>`;
 }
 
@@ -887,7 +907,7 @@ janela.innerHTML = `<header class="barra"><div class="marca t" id="marca"></div>
 const campo = document.getElementById('busca');
 function controles() {
   const grupo = (nome, chave, itens) => `<div class="grupo" role="group" aria-label="${nome}"><span>${nome}</span>${itens.map(([x, t]) => `<button data-k="${chave}-${x}" data-q="${chave}" data-v="${x}" aria-pressed="${q[chave] == x}">${t}</button>`).join('')}</div>`;
-  document.getElementById('controles').innerHTML = grupo('Quem vê', 'quem', [['pessoa', 'Quem usa o PC'], ['tecnico', 'Técnico']]) + grupo('PC inventado', 'pc', [['atencao', 'Atenção'], ['problema', 'Problema'], ['bom', 'Tudo certo']]) + grupo('Janela', 'tam', [['1920x1030', 'Tela cheia'], ['1280x820', '1280×820'], ['900x560', '900×560']]);
+  document.getElementById('controles').innerHTML = grupo('Quem vê', 'quem', [['pessoa', 'Quem usa o PC'], ['tecnico', 'Técnico']]) + (q.quem == 'tecnico' ? grupo('PCs que ele acompanha', 'frota', [['cheia', 'Vários'], ['vazia', 'Nenhum'], ['espera', 'Um pedindo']]) : '') + grupo('PC inventado', 'pc', [['atencao', 'Atenção'], ['problema', 'Problema'], ['bom', 'Tudo certo']]) + grupo('Janela', 'tam', [['1920x1030', 'Tela cheia'], ['1280x820', '1280×820'], ['900x560', '900×560']]);
 }
 function encaixar() {
   const [w, h] = q.tam.split('x').map(Number), e = Math.min(1, Math.max(.6, (mesa.clientWidth - 32) / w)), caixa = document.getElementById('caixa');
@@ -903,12 +923,12 @@ function ferramentas() {
 let antes;
 function mostrar() {
   const chaves = new Map([...janela.querySelectorAll('.chave')].map(e => [e.dataset.k, e.getAttribute('aria-checked')]));
-  const foco = document.activeElement?.dataset?.k, rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), onde = [q.aba, q.pc, v.pc, v.vista, v.aspecto].join(), lado = [v.sel, v.problema, v.pc].join(), aba = q.aba == 'todos' ? ['todos', 'Todos os PCs', v.pc ? '' : 'Buscar PC ou problema'] : ABAS.find(a => a[0] == q.aba), p = pc();
+  const foco = document.activeElement?.dataset?.k, rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), onde = [q.aba, q.pc, v.pc, v.vista, v.aspecto].join(), lado = [v.sel, v.problema, v.pc].join(), aba = q.aba == 'todos' ? ['todos', 'Todos os PCs', v.pc || !FROTA.length ? '' : 'Buscar PC ou problema'] : ABAS.find(a => a[0] == q.aba), p = pc();
   mesa.className = 'claro'; controles(); document.getElementById('marca').innerHTML = `<span class="lince">${marca()}</span>Lince`; { const b = document.getElementById('todos'); b.hidden = q.quem != 'tecnico'; b.setAttribute('aria-pressed', q.aba == 'todos'); }
   campo.parentElement.style.visibility = aba[2] ? '' : 'hidden'; campo.placeholder = aba[2] || ''; campo.setAttribute('aria-label', aba[2] || 'Buscar'); if (campo.value != v.busca) campo.value = v.busca;
   document.getElementById('links').innerHTML = q.aba == 'todos' && v.pc ? `<button class="link volta" data-k="volta-todos" data-a="fecharPC">${icone('direita')}Todos os PCs</button>` : q.aba == 'todos' ? `<button class="link volta" data-k="p-processos" data-ir="processos">${icone('direita')}Voltar para este PC</button>` : ABAS.map(([id, nome]) => `<button class="link ${q.aba == id ? 'atual' : ''}" ${q.aba == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('') + `<div class="fim">${ferramentas()}</div>`;
   document.getElementById('corpo').innerHTML = TELAS[q.aba]();
-  document.getElementById('rodape').innerHTML = q.aba == 'todos' ? `<span>Beta 0.1.0</span><span>${n(FROTA.length, 'PC', 'PCs')}</span><span>${n(FROTA.filter(x => x.visto.includes('dias')).length, 'sem contato', 'sem contato')}</span><span class="estado">${sinal('problema')}${FROTA.filter(x => x.s == 'problema').length} com problema</span>` : `<span>Beta 0.1.0</span><span>Tempo de atividade <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? `<span>Memória disponível <b data-livre></b></span>` : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado" data-k="aviso" data-a="aviso">${ativos().length ? sinal(p.situacao) + n(ativos().length, 'problema', 'problemas') : 'O Lince está acompanhando'}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}`;
+  document.getElementById('rodape').innerHTML = q.aba == 'todos' ? !FROTA.length ? '<span>Beta 0.1.0</span><span>Nenhum PC ainda</span>' : `<span>Beta 0.1.0</span><span>${n(FROTA.length, 'PC', 'PCs')}</span><span>${n(FROTA.filter(x => x.visto.includes('dias')).length, 'sem contato', 'sem contato')}</span><span class="estado">${sinal(FROTA.some(x => x.s == 'problema') ? 'problema' : 'bom')}${FROTA.filter(x => x.s == 'problema').length} com problema</span>` : `<span>Beta 0.1.0</span><span>Tempo de atividade <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? `<span>Memória disponível <b data-livre></b></span>` : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado" data-k="aviso" data-a="aviso">${ativos().length ? sinal(p.situacao) + n(ativos().length, 'problema', 'problemas') : 'O Lince está acompanhando'}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}`;
   if (antes == onde) janela.querySelectorAll('.rola').forEach((e, i) => e.scrollTop = e.matches('.painel') && mostrar.lado != lado ? 0 : rolagem[i] || 0);
   antes = onde; mostrar.lado = lado; encaixar(); atualizar();
   // A tela é refeita inteira: a chave que mudou parte de como estava e desliza até o novo lado.
@@ -921,6 +941,8 @@ const ACOES = {
   encerrar() { dizer(`${APPS[v.sel][0]} fechado. Liberou ${tamanho(USO[q.pc][v.sel][1])} de memória. Pode abrir de novo quando quiser.`, 6000); v.fora.add(v.sel); medir(); v.sel = null; v.encerrar = false; if (!grande()) v.painel = false; }, semWin() { v.semWin = !v.semWin; v.sel = null; },
   quando() { q.aba = 'historico'; v.baixo = 'falhas'; v.falha = null; v.busca = ''; },
   todos() { q.aba = q.aba == 'todos' ? 'processos' : 'todos'; v.busca = ''; v.pc = v.vista = null; }, fecharPC() { v.pc = null; }, verTodos() { v.vista = null; v.busca = ''; },
+  convite() { navigator.clipboard?.writeText(CONVITE).catch(() => {}); dizer('Convite copiado. Cole no instalador do outro PC.'); },
+  aprovar() { q.frota = 'primeiro'; juntarFrota(); dizer('NOTE-NOVO aprovado. As medições chegam em até 1 minuto.', 5000); }, recusar() { q.frota = 'vazia'; dizer('NOTE-NOVO saiu da lista.'); },
   resumo() { const x = FROTA.find(y => y.nome == v.pc); navigator.clipboard?.writeText(`${x.nome} (${ESTADO[x.s]}, contato ${x.visto}). Memória ${pct(x.uso[0])}, disco ${pct(x.uso[1])}, CPU ${pct(x.uso[2])}. ${n(semana7(x).length, 'falha', 'falhas')} em 7 dias. ${x.mem}; ${x.disco.join(', ')}; ${x.espaco}. ${x.problemas.map(p => `${p.titulo}: ${p.acao[1]}.`).join(' ')}`).catch(() => {}); dizer('Resumo copiado.'); },
   aviso() { q.aba = 'processos'; v.busca = ''; v.painel = true; v.sel = null; v.problema = 0; },
 };
@@ -947,7 +969,7 @@ function agir(b) {
   else if (d.periodo) v.periodo = d.periodo;
   else if (d.baixo) v.baixo = d.baixo;
   else if (d.servico) v.servico = v.servico == +d.servico ? null : +d.servico;
-  else if (d.q) { q[d.q] = d.v; if (d.q == 'pc') recomecar(); if (d.q == 'quem' && q.aba == 'todos') q.aba = 'processos'; if (d.q == 'tam') v.painel = grande(); }
+  else if (d.q) { q[d.q] = d.v; if (d.q == 'pc') recomecar(); if (d.q == 'frota') { juntarFrota(); q.aba = 'todos'; v.pc = v.vista = null; v.busca = ''; } if (d.q == 'quem' && q.aba == 'todos') q.aba = 'processos'; if (d.q == 'tam') v.painel = grande(); }
   else if (d.ir) { q.aba = d.ir; v.ordemInicio = null; v.sec = { componentes: 'pecas' }; document.getElementById('dizer').hidden = true; v.busca = ''; }
   else if (d.pc) { v.pc = d.pc; v.falhaT = null; v.aspecto = d.aspecto ?? primeiro(FROTA.find(x => x.nome == d.pc)); }
   else if (d.vista) { v.vista = String(v.vista) == d.vista ? null : d.vista; v.falhaT = null; v.busca = ''; }
