@@ -34,7 +34,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-30: cartão de problema sem contorno colorido; a forma ao lado do título já diz a gravidade (escolha do Claude).
 - 2026-12-30: "Este PC" dividido em Resumo, Uso agora, Peças e Falhas. O dono achou que tudo junto assustaria quem não é da área. O Resumo não tem porcentagem: Tranquilo, Alto (70% ou mais) e No limite (acima de 90%).
 - 2026-12-31: "Este PC" sem Resumo, só Uso agora, Peças e Falhas, abrindo em Uso agora. Pedido do dono. Substitui a divisão de 2026-12-30.
-- 2026-12-31: "Uso agora" segue a estrutura do Argus, com números e os dados da máquina. A palavra (Tranquilo, Alto, No limite) fica embaixo do número, e o aviso com "O que fazer" abre o painel.
+- 2026-12-31: "Uso agora" segue a estrutura do Argus, com números, ícone e disco de cada programa e os dados da máquina. A palavra (Tranquilo, Alto, No limite) fica embaixo do número, e o aviso com "O que fazer" abre o painel.
 - 2026-12-31: a aba "Este PC" aparece só para o técnico. Para os outros, as partes ficam na barra de título. O nome da máquina vai para o painel.
 - 2026-12-31: protótipo em `docs/prototipo/este-pc.html`, com as medidas e o que falta ler.
 

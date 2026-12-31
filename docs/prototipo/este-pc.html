@@ -27,6 +27,7 @@ Uso agora:
 - Tabela: o total de cada coluna fica em cima do nome dela. O fundo da célula usa a cor do recurso (c.mem, c.cpu), mais forte
   para quem usa mais. Não use amarelo no fundo: amarelo é só problema. O programa que falhou 3 vezes ou mais em 7 dias
   ganha a etiqueta "5 falhas em 7 dias", e o clique nela abre Falhas.
+- Colunas Processador, Memória e Disco. À esquerda do nome vai o ícone do próprio programa (aqui é só a inicial).
 - Painel "Este PC": primeiro o aviso (como está, o problema, o efeito e "O que fazer", sempre à vista; detalhes fechados).
   Com mais de um problema, o primeiro vem aberto e os outros abrem no clique. Depois, os dados da máquina; o clique abre Peças.
   Rede só mostra o nome e não abre nada: o Lince não verifica a saúde dela, então não diga "Tudo certo".
@@ -49,6 +50,9 @@ O que falta ler ou calcular:
    Leia só para esta tela, uma vez ao abrir. Não mande para a central sem o dono pedir. Se não vier, mostre "não medido".
 2. A lista inteira de programas. Hoje Medidor::programas() devolve de 5 a 8. Faça uma versão sem corte só para a tela;
    o que o agente envia fica como está. Junte por nome, com a quantidade de processos (o número ao lado do nome).
+   Leia também o ícone (SHGetFileInfoW no caminho do .exe, guardado por programa; sem ícone, use a inicial) e o disco
+   (GetProcessIoCounters, diferença entre duas leituras). Esse contador soma toda leitura e escrita do programa, até
+   as que não são de disco: confira com o Gerenciador de Tarefas e, se não bater, tire a coluna em vez de mostrar errado.
 3. O grupo de cada programa: "Do Windows" é o que roda de dentro da pasta do Windows, o resto é "Programas".
 4. O estado de cada peça, a partir dos problemas que já existem (confira os ids e os alvos em regras/*.toml):
    os de disco vão para Disco do Windows, os de espaço para Espaço, os de memória para Memória, e assim por diante.
@@ -194,15 +198,18 @@ button.dias:hover { background:color-mix(in srgb, var(--calmo) 45%, transparent)
 .altas .linha:not(.nomes) { min-height:58px; font-size:15px; }
 .tab .linha.medias { min-height:46px; }
 .tab .fixa { position:sticky; top:0; z-index:1; background:var(--papel); }
-.usos { --cols:minmax(0,1fr) 140px 140px; }
+.usos { --cols:minmax(0,1fr) 118px 118px 118px; }
 .usos .linha { gap:0; padding-right:0; align-items:stretch; }
 .usos .linha > * { display:flex; align-items:center; gap:10px; }
 .usos .num { justify-content:flex-end; padding-right:20px; font-variant-numeric:tabular-nums; }
 .usos .fixa { min-height:62px; }
 .usos .fixa .num { flex-direction:column; align-items:flex-end; justify-content:center; gap:0; }
-.usos .fixa b { font-size:18px; color:var(--tinta); }
+.usos .fixa b { white-space:nowrap; font-size:18px; color:var(--tinta); }
 .usos .mem { background:color-mix(in srgb, var(--mem) calc(var(--f) * 36%), transparent); }
 .usos .cpu { background:color-mix(in srgb, var(--cpu) calc(var(--f) * 36%), transparent); }
+.usos .disco { background:color-mix(in srgb, var(--disco) calc(var(--f) * 36%), transparent); }
+.prog { display:grid; place-items:center; width:22px; height:22px; flex:none; border-radius:5px; background:var(--calmo); font-size:12px; font-weight:600; }
+.prog .i { width:14px; height:14px; }
 .usos .grupo-faixa { display:grid; grid-template-columns:var(--cols); gap:0; padding-right:0; }
 .usos .grupo-faixa > :first-child { display:flex; align-items:center; gap:10px; }
 .usos .grupo-faixa .num { text-align:right; font-weight:400; color:var(--suave); }
@@ -248,7 +255,7 @@ details[open] > summary > svg { transform:rotate(90deg); }
   .trinta i { flex-basis:7px; margin-bottom:1px; }
   .tab { font-size:13px; } .tab .linha { min-height:30px; padding-inline:14px; gap:12px; } .tab .nomes { min-height:26px; }
   .altas .linha:not(.nomes) { min-height:38px; font-size:13px; } .tab .linha.medias { min-height:34px; } .grupo-faixa { height:26px; padding:0 14px; font-size:12px; }
-  .usos { --cols:minmax(0,1fr) 96px 96px; } .usos .linha { padding-right:0; gap:0; } .usos .fixa { min-height:48px; } .usos .fixa b { font-size:16px; } .usos .num { padding-right:14px; }
+  .usos { --cols:minmax(0,1fr) 88px 80px 88px; } .usos .linha { padding-right:0; gap:0; } .usos .fixa { min-height:48px; } .usos .fixa b { font-size:14px; } .usos .num { padding-right:14px; }
   .usos .grupo-faixa { padding-right:0; } .etiqueta { font-size:11px; }
   .titulo-pc { padding:10px 14px 8px; gap:10px; } .titulo-pc .i { width:24px; height:24px; } .titulo-pc h2 { font-size:17px; }
   .aviso { margin:0 10px 6px; padding:9px 12px 5px; } .aviso .cada { margin-top:5px; padding-top:5px; font-size:13px; } .aviso .cada > summary { font-size:14px; } .aviso .cada > div { gap:5px; }
@@ -439,13 +446,19 @@ function painelPC() {
 }
 const grupos = (lista, nomeDe, linha, pilula) => [...new Set(lista.map(nomeDe))].map(g => { const l = lista.filter(x => nomeDe(x) == g); return `<div class="grupo-faixa">${g}<span class="pilula">${pilula(l.length)}</span></div>${l.map(x => linha(x, lista.indexOf(x))).join('')}`; }).join('');
 
+/** Disco por programa em MB/s, inventado. */
+const DISCO = { atencao: { Chrome: .4, Word: .1, OneDrive: 1.2, 'sistema-rh': .3, 'Antivírus do Windows': .8, svchost: .1 }, problema: { Chrome: 8.4, Outlook: .6, OneDrive: 3.1, 'Antivírus do Windows': 12.1, 'Pesquisa do Windows': 4.2, svchost: .9 }, bom: { Chrome: .3, OneDrive: .6, 'sistema-vendas': .1, svchost: .1 } };
+const noDisco = nome => DISCO[q.pc][nome] || 0;
+/** No app é o ícone do próprio programa; aqui, a inicial. */
+const iconeProg = (nome, win) => `<span class="prog" aria-hidden="true">${win ? icone('monitor') : nome[0].toUpperCase()}</span>`;
+
 const TELAS = {
   uso() {
-    const l = pc().programas, maior = i => Math.max(1, ...l.map(x => x[i])), soma = (g, i) => g.reduce((a, x) => a + x[i], 0), tudo = soma(l, 2);
+    const l = pc().programas, maior = i => Math.max(1, ...l.map(x => x[i])), soma = (g, i) => g.reduce((a, x) => a + x[i], 0), tudo = soma(l, 2), discoDe = g => g.reduce((a, x) => a + noDisco(x[0]), 0), taxa = v => v ? virgula(v) + ' MB/s' : '0', maiorDisco = Math.max(.1, ...l.map(x => noDisco(x[0])));
     const falhou = nome => pc().falhas.filter(f => f.dia < 7 && f.titulo.startsWith(nome + ' ')).length;
-    const linha = ([nome, mb, cpu, qtd]) => { const f = falhou(nome); return `<div class="linha"><span><span class="corta">${nome}</span>${qtd > 1 ? `<span class="pilula" title="${qtd} processos">${qtd}</span>` : ''}${f > 2 ? `<button class="etiqueta" data-k="et" data-ir="falhas">${f} falhas em 7 dias</button>` : ''}</span><span class="num cpu" style="--f:${(cpu / maior(2)).toFixed(2)}" data-parte="${cpu / tudo}"></span><span class="num mem" style="--f:${(mb / maior(1)).toFixed(2)}">${tamanho(mb)}</span></div>`; };
-    const grupo = (nome, g) => `<div class="grupo-faixa"><span>${nome}<span class="pilula">${g.length}</span></span><span class="num" data-parte="${soma(g, 2) / tudo}"></span><span class="num">${tamanho(soma(g, 1))}</span></div>${g.sort((a, b) => b[1] - a[1]).map(linha).join('')}`;
-    return `<div class="lista rola"><div class="tab usos"><div class="linha nomes fixa"><span class="t" style="font-size:17px;color:var(--tinta)">Programas agora</span><span class="num"><b class="t" data-pct="0"></b>Processador</span><span class="num"><b class="t" data-pct="1"></b>Memória</span></div>
+    const linha = ([nome, mb, cpu, qtd, win]) => { const f = falhou(nome); return `<div class="linha"><span>${iconeProg(nome, win)}<span class="corta">${nome}</span>${qtd > 1 ? `<span class="pilula" title="${qtd} processos">${qtd}</span>` : ''}${f > 2 ? `<button class="etiqueta" data-k="et" data-ir="falhas">${f} falhas em 7 dias</button>` : ''}</span><span class="num cpu" style="--f:${(cpu / maior(2)).toFixed(2)}" data-parte="${cpu / tudo}"></span><span class="num mem" style="--f:${(mb / maior(1)).toFixed(2)}">${tamanho(mb)}</span><span class="num disco ${noDisco(nome) ? '' : 'suave'}" style="--f:${(noDisco(nome) / maiorDisco).toFixed(2)}">${taxa(noDisco(nome))}</span></div>`; };
+    const grupo = (nome, g) => `<div class="grupo-faixa"><span>${nome}<span class="pilula">${g.length}</span></span><span class="num" data-parte="${soma(g, 2) / tudo}"></span><span class="num">${tamanho(soma(g, 1))}</span><span class="num">${taxa(discoDe(g))}</span></div>${g.sort((a, b) => b[1] - a[1]).map(linha).join('')}`;
+    return `<div class="lista rola"><div class="tab usos"><div class="linha nomes fixa"><span class="t" style="font-size:17px;color:var(--tinta)">${l.length} programas agora</span><span class="num"><b class="t" data-pct="0"></b>Processador</span><span class="num"><b class="t" data-pct="1"></b>Memória</span><span class="num"><b class="t">${taxa(discoDe(l))}</b>Disco</span></div>
       ${grupo('Programas', l.filter(x => !x[4]))}${grupo('Do Windows', l.filter(x => x[4]))}</div></div>${painelPC()}`;
   },
   pecas() {
