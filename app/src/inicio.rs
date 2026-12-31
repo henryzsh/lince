@@ -96,6 +96,12 @@ fn nao_e_programa(nome: &str, alvo: Option<&str>, da_loja: bool, windows: &str) 
     !a.ends_with(".exe") || a.starts_with(windows) || arquivo.starts_with("unins")
 }
 
+/// O nome do programa sem o que o Windows não aceita em arquivo.
+fn nome_de_arquivo(nome: &str) -> String {
+    let limpo: String = nome.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).take(80).collect();
+    limpo.trim().to_string()
+}
+
 /// Uma linha por programa, sem repetir quem está no menu Iniciar e também cadastrado.
 fn juntar(apps: Vec<App>, achados: Vec<Achado>, windows: &str) -> Vec<Programa> {
     let minusculo = |a: &Option<String>| a.as_ref().map(|a| a.to_lowercase());
@@ -111,11 +117,13 @@ fn juntar(apps: Vec<App>, achados: Vec<Achado>, windows: &str) -> Vec<Programa> 
         let (alvo, pacote) = (minusculo(&x.alvo), x.pacote.as_ref().map(|p| p.to_lowercase()));
         // Dois itens do menu com o mesmo .exe, ou um .exe do Windows que abre outros, não dizem qual programa é.
         let certo = alvo.as_ref().filter(|a| !a.starts_with(windows) && quantos.get(*a).copied().unwrap_or(1) == 1);
-        let onde = v.iter().position(|(_, a, p)| pacote.is_some() && *p == pacote || certo.is_some() && a.as_ref() == certo);
+        // O atalho que o próprio Lince cria leva ao menu Iniciar, sem dizer o .exe: aí vale o nome.
+        let atalho = certo.is_none() && matches!(x.cadastro, Cadastro::Windows { chave: LIBERADOS_PASTA, .. });
+        let onde = v.iter().position(|(p, a, pac)| pacote.is_some() && *pac == pacote || certo.is_some() && a.as_ref() == certo || atalho && p.app.is_some() && nome_de_arquivo(&p.nome).eq_ignore_ascii_case(&x.nome));
         match onde {
             Some(i) => {
                 let p = &mut v[i].0;
-                if p.cadastros.is_empty() || x.ligado && !p.ligado { p.comando = x.comando; }
+                if (x.alvo.is_some() || x.pacote.is_some()) && (p.cadastros.is_empty() || x.ligado && !p.ligado) { p.comando = x.comando; }
                 p.ligado |= x.ligado;
                 p.cadastros.push((x.cadastro, x.ligado));
             }
@@ -283,8 +291,7 @@ fn da_pasta(todos: bool) -> Vec<Achado> {
 /// Um atalho na pasta de início desta conta, que serve também para apps da Loja. Devolve o nome do arquivo.
 fn criar_atalho(app: &str, nome: &str) -> windows::core::Result<String> {
     let _com = Com::novo();
-    let limpo: String = nome.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).take(80).collect();
-    let arquivo = format!("{}.lnk", limpo.trim());
+    let arquivo = format!("{}.lnk", nome_de_arquivo(nome));
     unsafe {
         let item: IShellItem = SHCreateItemFromParsingName(&HSTRING::from(format!("shell:AppsFolder\\{app}")), None)?;
         let ids = SHGetIDListFromObject(&item)?;
@@ -370,6 +377,15 @@ mod testes {
         let r: Vec<_> = v.iter().map(|p| (p.nome.as_str(), p.ligado, p.cadastros.len())).collect();
         assert_eq!(r, [("Chrome", true, 2), ("Word", false, 0), ("Um", false, 0), ("Dois", false, 0), ("Teams", true, 1), ("Mesmo", true, 1), ("Vigia", true, 2)]);
         assert!(v[0].comando.ends_with("--sem-janela"));
+    }
+
+    #[test]
+    fn reconhece_o_atalho_que_o_lince_criou() {
+        let da_loja = |nome: &str| App { alvo: None, pacote: Some(format!("{nome}_1")), ..app(nome, "") };
+        let atalho = |nome: &str| Achado { cadastro: Cadastro::Windows { chave: LIBERADOS_PASTA, nome: format!("{nome}.lnk"), todos: false }, alvo: None, ..achado(nome, r"C:\inicio\x.lnk", true, false) };
+        let v = juntar(vec![da_loja("Calculadora"), app("Um: teste", r"C:\z\um.exe")], vec![atalho("Calculadora"), atalho("Um  teste")], r"c:\windows\");
+        assert_eq!(v.iter().map(|p| (p.nome.as_str(), p.ligado, p.cadastros.len())).collect::<Vec<_>>(), [("Calculadora", true, 1), ("Um: teste", true, 1)]);
+        assert_eq!(v[1].comando, r"C:\z\um.exe");
     }
 
     #[test]
