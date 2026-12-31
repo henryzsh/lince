@@ -4,6 +4,7 @@ use lince_comum::*;
 use serde::{de::DeserializeOwned, Deserialize};
 use std::{collections::BTreeSet, ptr::null_mut};
 use windows_sys::Win32::{Storage::FileSystem::*, System::{SystemInformation::GetTickCount64, WindowsProgramming::DRIVE_FIXED}};
+use windows_registry::{Key, LOCAL_MACHINE, USERS};
 use wmi::{COMLibrary, WMIConnection};
 
 const DISCOS: &str = r"ROOT\Microsoft\Windows\Storage";
@@ -24,7 +25,7 @@ struct PenteWmi { #[serde(rename = "Capacity")] capacidade: Option<u64>, #[serde
 struct Placa { memory_devices: Option<u16> }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-struct Inicia { name: Option<String> }
+struct Inicia { name: Option<String>, location: Option<String>, #[serde(rename = "UserSID")] sid: Option<String> }
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct BateriaFabrica { instance_name: String, designed_capacity: Option<u32> }
@@ -45,7 +46,7 @@ pub fn ler() -> Saude {
     let (geral, armazem, driver) = (geral.as_ref(), armazem.as_ref(), driver.as_ref());
 
     let placas: Option<Vec<Placa>> = consultar(geral, "SELECT MemoryDevices FROM Win32_PhysicalMemoryArray");
-    let inicia: Option<Vec<Inicia>> = consultar(geral, "SELECT Name FROM Win32_StartupCommand");
+    let inicia: Option<Vec<Inicia>> = consultar(geral, "SELECT Name, Location, UserSID FROM Win32_StartupCommand");
     Saude {
         t: agora(),
         ligado_ha_s: unsafe { GetTickCount64() } / 1000,
@@ -56,8 +57,32 @@ pub fn ler() -> Saude {
         discos: discos(armazem),
         volumes: volumes(),
         baterias: baterias(driver),
-        inicia: inicia.map(|v| v.into_iter().filter_map(|i| i.name).collect::<BTreeSet<_>>().into_iter().collect()),
+        inicia: inicia.map(|v| v.into_iter().filter(ativado).filter_map(|i| i.name).collect::<BTreeSet<_>>().into_iter().collect()),
     }
+}
+
+/// O primeiro byte ímpar quer dizer que a pessoa desativou. Sem valor, está ativado.
+pub fn liberado(chave: &Key, nome: &str) -> bool {
+    chave.get_value(nome).map_or(true, |v| v.first().is_none_or(|b| b % 2 == 0))
+}
+
+/// Em StartupApproved: se vale para todas as contas, a subchave e o nome do valor.
+fn onde_libera(i: &Inicia) -> Option<(bool, &'static str, String)> {
+    let (nome, local) = (i.name.as_deref()?, i.location.as_deref()?);
+    Some(match local {
+        "Common Startup" => (true, "StartupFolder", format!("{nome}.lnk")),
+        "Startup" => (false, "StartupFolder", format!("{nome}.lnk")),
+        l => (l.starts_with("HKLM"), if l.to_lowercase().contains("wow6432node") { "Run32" } else { "Run" }, nome.into()),
+    })
+}
+
+/// O Windows lista também quem foi desativado no Gerenciador de Tarefas ou no Lince.
+fn ativado(i: &Inicia) -> bool {
+    let Some((todos, sub, nome)) = onde_libera(i) else { return true };
+    let chave = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\{sub}");
+    // O agente roda na conta do sistema: a marca de cada pessoa está no registro dela.
+    let k = if todos { LOCAL_MACHINE.open(chave) } else { let Some(sid) = &i.sid else { return true }; USERS.open(format!(r"{sid}\{chave}")) };
+    k.map_or(true, |k| liberado(&k, &nome))
 }
 
 fn padrao(smbios: u32) -> Option<&'static str> {
@@ -103,7 +128,17 @@ fn volumes() -> Vec<Volume> {
 #[cfg(test)]
 mod testes {
     #[test]
+    fn acha_a_marca_de_desativado() {
+        let onde = |local: &str| super::onde_libera(&super::Inicia { name: Some("X".into()), location: Some(local.into()), sid: None });
+        assert_eq!(onde(r"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"), Some((true, "Run", "X".into())));
+        assert_eq!(onde(r"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"), Some((true, "Run32", "X".into())));
+        assert_eq!(onde(r"HKU\S-1-5-21-1\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"), Some((false, "Run", "X".into())));
+        assert_eq!([onde("Startup"), onde("Common Startup")], [Some((false, "StartupFolder", "X.lnk".into())), Some((true, "StartupFolder", "X.lnk".into()))]);
+    }
+
+    #[test]
     fn le_este_pc() {
+        println!("abre com o Windows: {:?}", super::ler().inicia);
         let s = super::ler();
         assert!(s.mem_mb.is_some_and(|m| m > 1000));
         assert!(!s.pentes.is_empty() && s.encaixes.is_some());

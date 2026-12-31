@@ -1,6 +1,6 @@
 //! Histórico deste PC: o uso em 24 horas ou 7 dias e, embaixo, quem usa mais agora ou as falhas de 30 dias.
 use super::{diagnostico::confianca, este_pc::{corta, grande}, pecas::*, Tela};
-use crate::{dados::fuso, historico::trechos};
+use crate::{dados::{contas, fuso}, historico::trechos};
 use gpui_kit::{component::{h_flex, scroll::ScrollableElement as _, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 use lince_agente::sistema::agora;
 use lince_central::sinais::Ocorrencia;
@@ -10,6 +10,16 @@ const DIA: i64 = 86400;
 /// Segundos mostrados e em quantos pontos: de 5 em 5 minutos num dia, de meia em meia hora em 7.
 pub fn prazo(semana: bool) -> (i64, usize) {
     if semana { (7 * DIA, 336) } else { (DIA, 288) }
+}
+
+/// O gráfico em uma frase: foi muito ou não? `conta` é a média e a parte do tempo acima de 90%.
+fn conclusao(conta: Option<(u8, u8)>) -> String {
+    match conta {
+        None => "Ainda juntando dados para dizer se foi muito.".into(),
+        Some((m, 0)) => format!("Média de {m}%. Uso tranquilo: quase nunca passou de 90%."),
+        Some((m, p @ 1..=20)) => format!("Média de {m}%. Apertou em alguns momentos: passou de 90% em {p}% do tempo."),
+        Some((m, p)) => format!("Média de {m}%. Trabalhou no limite por muito tempo: passou de 90% em {p}% do tempo."),
+    }
 }
 
 impl Tela {
@@ -38,6 +48,8 @@ impl Tela {
         let (segundos, quantos) = prazo(self.semana);
         let pontos = self.nucleo.historico.ver(|l| trechos(l.iter().map(|p| (p.t, p.v[i])), agora(), segundos, quantos));
         let medidos = pontos.iter().flatten().count();
+        // Rede não tem um "cheio" para comparar.
+        let frase = (i != 3).then(|| conclusao(self.nucleo.historico.ver(|l| contas(l.iter().filter(|p| p.t > agora() - segundos).filter_map(|p| p.v[i]).map(|v| v.round() as u8)))));
         let teto = if i == 3 { pontos.iter().flatten().fold(1., |a: f64, b| a.max(*b)).ceil() } else { 100. };
         let gb = e.maquina.mem_mb as f64 / 1024.;
         let escreve = move |v: f64| if i == 3 { format!("{} MB/s", virgula(v)) } else { format!("{v:.0}%") };
@@ -54,7 +66,7 @@ impl Tela {
             desenho.child(v_flex().h(px(if g { 236. } else { 156. })).items_center().justify_center().gap(px(4.)).text_color(c.suave)
                 .child(if i > 2 { "Ainda sem medidas de rede ou GPU neste período." } else { "Ainda sem medidas neste período." }).child(div().text_size(px(13.)).child("O Lince guarda uma medida por minuto enquanto está aberto, mesmo sem a janela.")))
         } else {
-            desenho.child(self.grafico_do_prazo(pontos, teto, c.recursos()[i].1, escreve, if g { 200. } else { 120. }, cx))
+            desenho.children(frase.map(|f| div().pb(px(12.)).child(f))).child(self.grafico_do_prazo(pontos, teto, c.recursos()[i].1, escreve, if g { 200. } else { 120. }, cx))
                 .child(div().pl(px(64.)).pt(px(6.)).text_size(px(12.)).text_color(c.suave).child("Onde não há linha, o PC ou o Lince estava desligado."))
         };
         let falhas = e.diagnostico.as_ref().map(|d| &d.linha_do_tempo);
@@ -66,7 +78,7 @@ impl Tela {
         };
         corpo.child(fichas).child(desenho).child(cartao(&c).flex_1().min_h(px(0.))
             .child(h_flex().flex_shrink_0().px(px(14.)).py(px(9.)).gap(px(12.)).items_center().child(opcoes(&c)
-                .child(opcao(&c, "baixo-p", "Processos mais recentes", !e.hist_falhas).on_click(cx.listener(move |t, _, _, cx| baixo(t, false, cx))))
+                .child(opcao(&c, "baixo-p", "Quem mais usa agora", !e.hist_falhas).on_click(cx.listener(move |t, _, _, cx| baixo(t, false, cx))))
                 .child(opcao(&c, "baixo-f", "Falhas em 30 dias", e.hist_falhas).on_click(cx.listener(move |t, _, _, cx| baixo(t, true, cx)))))
                 .when_some(falhas.filter(|l| e.hist_falhas && !l.is_empty()), |d, l| d.child(calmo(&c, n(l.len() as i64, "falha", "falhas")))))
             .child(div().id("embaixo").flex_1().min_h(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().child(embaixo))))
@@ -117,5 +129,17 @@ impl Tela {
                     .child(self.detalhes(format!("tec-{id}"), &e.titulo, || div().text_size(px(13.)).child(format!("{}{}", confianca(e.confianca), e.porque)), cx))
                     .when_some(pc, |d, (id, nome)| d.child(h_flex().child(botao(&c, SharedString::from(format!("abrir-{id}-{i}")), format!("Abrir {nome}"), false).h(px(30.)).on_click(cx.listener(move |t, _, _, cx| t.abrir_pc(id, Some(super::um_pc::Aspecto::Falhas), cx))))))))
         }))
+    }
+}
+
+#[cfg(test)]
+mod testes {
+    use super::conclusao;
+
+    #[test]
+    fn diz_se_o_uso_foi_muito() {
+        for (conta, quer) in [(None, "juntando"), (Some((25, 0)), "tranquilo"), (Some((60, 20)), "alguns momentos"), (Some((92, 21)), "muito tempo")] {
+            assert!(conclusao(conta).contains(quer), "{conta:?}");
+        }
     }
 }

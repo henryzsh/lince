@@ -88,14 +88,14 @@ impl Tela {
             }, cx)))
             .child(self.linha_de_ajuste("app-window", "Continuar ao fechar a janela", fechar).child(self.chave("continuar", "Continuar ao fechar a janela".into(), self.ligado(CONTINUAR.0), |t, l, _, cx| t.ligar(CONTINUAR.0, l, cx), cx)));
         let folha = if !tecnico { folha } else {
-            folha.child(parte("Avisar quando aparecer em algum PC")).children(self.avisos.iter().map(|x| {
+            folha.child(parte("Avisar sobre os PCs acompanhados")).children(self.avisos.iter().map(|x| {
                 let tipo = x.tipo;
                 self.linha_de_ajuste("triangle-alert", &primeira_maiuscula(x.nome), "").py(px(8.)).child(self.chave(SharedString::from(format!("aviso-{tipo}")), x.nome.to_string(), x.ligado, move |t, liga, _, cx| {
                     let r = t.nucleo.central.as_ref().map(|k| k.ligar_aviso(tipo, liga));
                     if let Some(Err(e)) = r { t.dizer(format!("Não consegui mudar: {e}"), cx); }
                     t.reler_ajustes(cx);
                 }, cx))
-            })).child(calmo(&c, if exemplo { "Os dados de exemplo não enviam avisos." } else { "O mesmo problema no mesmo PC só avisa de novo depois de 7 dias, ou antes se piorar muito." }))
+            })).child(calmo(&c, if exemplo { "Os dados de exemplo não enviam avisos." } else { "Os avisos deste PC ficam em Componentes, Limites. O mesmo problema no mesmo PC só avisa de novo depois de 7 dias, ou antes se piorar muito." }))
         };
         let folha = folha.child(parte("Avisos do Windows")).child(self.linha_de_ajuste("messages-square", "Testar um aviso", "Se não aparecer, veja em Configurações do Windows, Sistema, Notificações.").child(botao(&c, "testar", "Enviar um teste", false).on_click(cx.listener(|t, _, _, cx| {
                 let frase = if t.nucleo.exemplo { "Nos dados de exemplo, nada é enviado.".into() } else { match notificar("Teste do Lince", "Os avisos vão chegar assim. Clique para abrir o app.", "ajustes") { Ok(()) => "Aviso enviado.".to_string(), Err(e) => format!("Não consegui enviar: {e}") } };
@@ -106,7 +106,7 @@ impl Tela {
                 .when(!adm, |d| d.child(botao(&c, "administrador", "Abrir como administrador", false).on_click(cx.listener(|t, _, _, cx| {
                     if t.nucleo.exemplo { t.dizer("Nos dados de exemplo, nada é aberto.", cx) } else if abrir_como_administrador() { t.pedir(Pedido::Sair) } else { t.dizer("O Lince continua como usuário padrão.", cx) }
                 })))))
-            .child(self.linha_de_ajuste("eye-off", "Privacidade", "Não coleta sites, títulos de janelas, arquivos, teclas nem a tela. O histórico de uso e a lista de programas ficam só neste PC."));
+            .child(self.linha_de_ajuste("eye-off", "Privacidade", "Não coleta sites, títulos de janelas, arquivos, teclas nem a tela. Sem convite de um técnico, nada sai deste PC. Com convite e aprovação, o técnico recebe o uso por minuto (o que também mostra quando o PC esteve ligado), as falhas, a saúde das peças e os programas que mais usam o PC, que travam ou que abrem com o Windows."));
         div().id("configuracoes").flex_1().min_h(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().child(folha))
     }
 

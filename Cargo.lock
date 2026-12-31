@@ -4091,6 +4091,7 @@ dependencies = [
  "serde",
  "serde_json",
  "time",
+ "windows-registry",
  "windows-service",
  "windows-sys 0.59.0",
  "winresource",

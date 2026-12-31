@@ -37,7 +37,7 @@ impl Tela {
                 .child(corta(if tecnico { p.comando.clone() } else { String::new() }).flex_1().pl(px(12.)).font_family("Consolas").text_size(px(12.)).text_color(c.suave)).into_any_element()
         }).collect();
         let nada = linhas.is_empty();
-        corpo.child(div().text_color(c.suave).child("Todos os programas deste PC. Ative os que devem abrir sozinhos quando você liga o computador. Desativar não desinstala."))
+        corpo.child(div().text_color(c.suave).child("Todos os programas deste PC. Ative os que devem abrir sozinhos quando você liga o computador. Desativar não desinstala. Se não souber o que é, deixe como está."))
             .child(cartao(&c).flex_1().min_h(px(0.))
                 .child(h_flex().h(px(38.)).flex_shrink_0().px(px(16.)).items_center().border_b_1().border_color(c.linha).text_size(px(13.)).text_color(c.suave)
                     .child(div().w(nome).flex_shrink_0().child("Nome")).child(div().w(editor).flex_shrink_0().child("Editor")).child(div().w(abre).flex_shrink_0().child("Abre com o PC")).when(tecnico, |d| d.child(div().pl(px(12.)).child("Comando"))))
@@ -71,6 +71,7 @@ impl Tela {
                 p.cadastros = cadastros;
                 p.ligado = ligar;
                 if p.cuidado() == Some(Cuidado::Lince) { self.abre = ligar; }
+                if exemplo { self.dizer("Nos dados de exemplo, nada muda neste PC.", cx); }
             }
             Err(Erro::Administrador) => self.dizer(format!("{nome} abre para todas as contas deste PC. Para mudar, use Configurações, Abrir como administrador."), cx),
             Err(Erro::SoNoWindows) => {

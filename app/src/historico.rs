@@ -17,6 +17,10 @@ impl Ponto {
         let p = |x: Option<u8>| x.map(f32::from);
         Self { t: u.t, v: [p(u.cpu), p(u.mem), p(u.disco), rede, gpu] }
     }
+    pub fn uso(&self) -> Uso {
+        let p = |x: Option<f32>| x.map(|v| v.round() as u8);
+        Uso { t: self.t, cpu: p(self.v[0]), mem: p(self.v[1]), disco: p(self.v[2]) }
+    }
     fn linha(&self) -> String {
         self.v.iter().fold(self.t.to_string(), |a, v| a + ";" + &v.map_or(String::new(), |v| format!("{v:.2}"))) + "\n"
     }

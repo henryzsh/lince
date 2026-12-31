@@ -109,7 +109,7 @@ pub struct Bateria {
 }
 
 pub const PORTA: u16 = 4780;
-/// Sobe quando um registro muda de um jeito que o app antigo não entende.
+/// Sobe quando um registro muda de um jeito que o app antigo não entende: ele ignoraria a linha e nunca mais a pediria.
 pub const VERSAO: u32 = 1;
 
 /// Primeira mensagem do agente.
@@ -137,4 +137,29 @@ pub enum Resposta {
 pub struct Lote {
     pub dia: String,
     pub de: u64,
+}
+
+#[cfg(test)]
+mod testes {
+    use super::*;
+
+    /// Quebrou aqui? O formato mudou. Se um app antigo não entende o novo, suba `VERSAO` e só depois acerte o texto.
+    #[test]
+    fn formato_dos_registros() {
+        use Falha::*;
+        let evento = |falha| Registro::Evento(Evento { t: 1, falha, programas: vec!["a.exe".into()], codigo: None, modulo: None, botao: None });
+        let saude = Saude { t: 1, ligado_ha_s: 2, mem_mb: Some(3), pentes: vec![Pente { mb: 4, padrao: None }], encaixes: None, discos: vec![Disco { nome: "D".into(), ssd: None, situacao: Some(Situacao::Alerta), desgaste: None, temperatura: None, windows: None }],
+            volumes: vec![Volume { letra: 'C', total_gb: 5, livre_gb: 6 }], baterias: vec![Bateria { de_fabrica: None, atual: None }], inicia: None };
+        let registros = [Registro::Uso(Uso { t: 1, mem: Some(2), cpu: None, disco: None }), Registro::Programas { t: 1, lista: vec![Programa { nome: "a.exe".into(), mem_mb: 2, cpu: None }] }, Registro::Saude(saude)];
+        let j = |r: &Registro| serde_json::to_string(r).unwrap();
+        assert_eq!(registros.iter().map(j).collect::<Vec<_>>(), [
+            r#"{"tipo":"uso","t":1,"mem":2,"cpu":null,"disco":null}"#,
+            r#"{"tipo":"programas","t":1,"lista":[{"nome":"a.exe","mem_mb":2,"cpu":null}]}"#,
+            r#"{"tipo":"saude","t":1,"ligado_ha_s":2,"mem_mb":3,"pentes":[{"mb":4,"padrao":null}],"encaixes":null,"discos":[{"nome":"D","ssd":null,"situacao":"alerta","desgaste":null,"temperatura":null,"windows":null}],"volumes":[{"letra":"C","total_gb":5,"livre_gb":6}],"baterias":[{"de_fabrica":null,"atual":null}],"inicia":null}"#,
+        ]);
+        let falhas = [(ParouDeResponder, "parou_de_responder"), (FechouComErro, "fechou_com_erro"), (MemoriaEsgotada, "memoria_esgotada"), (TelaAzul, "tela_azul"), (Hardware, "hardware"), (VideoReiniciou, "video_reiniciou"), (ErroDeDisco, "erro_de_disco"), (Queda, "queda")];
+        for (f, nome) in falhas {
+            assert_eq!(j(&evento(f)), format!(r#"{{"tipo":"evento","t":1,"falha":"{nome}","programas":["a.exe"],"codigo":null,"modulo":null,"botao":null}}"#));
+        }
+    }
 }

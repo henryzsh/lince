@@ -23,14 +23,19 @@ pub fn instalar(app: Option<(&str, &str)>) -> Res<()> {
     let app = app.map(|(endereco, chave)| envio::conferir(endereco, chave)).transpose()?;
     let gerente = ServiceManager::local_computer(None::<&str>, ServiceManagerAccess::CONNECT | ServiceManagerAccess::CREATE_SERVICE)
         .map_err(|e| format!("abra o terminal como administrador ({e})"))?;
-    // Reinstalar por cima atualiza o executável e mantém as medições.
-    parar_e_apagar(&gerente)?;
     let (dir, exe) = (pasta(), pasta().join("lince-agente.exe"));
     let dados = dir.join("dados");
     fs::create_dir_all(&dados)?;
     let atual = std::env::current_exe()?;
+    // Copia antes de mexer no serviço: com disco cheio ou arquivo barrado, o agente antigo continua medindo.
+    let novo = dir.join("lince-agente.novo.exe");
     if atual != exe {
-        insistir(|| fs::copy(&atual, &exe))?;
+        fs::copy(&atual, &novo)?;
+    }
+    // Reinstalar por cima atualiza o executável e mantém as medições.
+    parar_e_apagar(&gerente)?;
+    if atual != exe {
+        insistir(|| fs::rename(&novo, &exe))?;
     }
     // Só o sistema e administradores leem as medições. SIDs porque os nomes mudam com o idioma.
     let ok = Command::new("icacls").arg(&dados).args(["/inheritance:r", "/grant:r", "*S-1-5-18:(OI)(CI)F", "*S-1-5-32-544:(OI)(CI)F", "/Q"]).output()?;

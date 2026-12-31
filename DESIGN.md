@@ -65,6 +65,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: Inicialização desativa como o Gerenciador de Tarefas, sem apagar nada. Desativar o Lince ou a Segurança do Windows pergunta antes (escolha do Claude).
 - 2026-12-31: Todos os PCs sem nenhum PC mostra o lince e os passos de Adicionar PC, com o convite, no lugar de uma mensagem com botão (pedido do dono; desenho do Claude).
 - 2026-12-31: versão nova aparece em uma faixa em cima de qualquer tela, com Depois e Atualizar, e em um aviso do Windows por versão. Atualizar sempre pede um clique: o instalador ainda não tem assinatura digital (pedido do dono; desenho do Claude).
+- 2026-12-31: depois do teste com dois clientes simulados e um colaborador: a busca acha o PC mesmo com um filtro ligado, o disco com defeito entra em Vale comprar sem sair de Fazer hoje, o Histórico diz em uma frase se o uso foi muito, e o plano de ação pode ser copiado (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?

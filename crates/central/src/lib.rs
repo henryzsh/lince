@@ -4,8 +4,8 @@ pub mod regras;
 pub mod sinais;
 
 pub use lince_comum::canal::hex;
-use lince_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, VERSAO};
-pub use lince_comum::{Disco, Evento, Falha, Programa, Situacao, Uso, Volume};
+use lince_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, VERSAO};
+pub use lince_comum::{Disco, Evento, Falha, Programa, Saude, Situacao, Uso, Volume};
 use regras::{Problema, Regras};
 use sinais::{Historico, Ocorrencia};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -22,6 +22,8 @@ const DIAS: i64 = 90;
 const CONEXOES: usize = 64;
 /// Qualquer um na rede pode pedir aprovação: sem limite, encheria a lista e o disco.
 const AGUARDANDO: i64 = 100;
+/// Quem não foi aprovado e sumiu sai da fila. Se for um PC de verdade, volta sozinho, com o mesmo código.
+const DIAS_AGUARDANDO: i64 = 1;
 
 const TABELAS: &str = "
 CREATE TABLE IF NOT EXISTS ajustes(nome TEXT PRIMARY KEY, valor BLOB NOT NULL);
@@ -181,6 +183,7 @@ impl Central {
         x.execute("DELETE FROM usos WHERE t < ?", [corte])?;
         x.execute("DELETE FROM registros WHERE t < ?", [corte])?;
         x.execute("DELETE FROM posicoes WHERE dia < date(?, 'unixepoch')", [corte])?;
+        x.execute("DELETE FROM pcs WHERE NOT aprovado AND visto < ?", [agora - DIAS_AGUARDANDO * 86400])?;
         x.commit()
     }
 
@@ -415,6 +418,19 @@ mod testes {
         }
         assert!(c.contato(&[200; 32], "novo").unwrap().is_none());
         assert!(c.contato(&[5; 32], "antigo").unwrap().is_some());
+    }
+
+    #[test]
+    fn quem_sumiu_da_espera_libera_a_vaga() {
+        let (c, _) = central("espera");
+        for i in 0..AGUARDANDO as u8 { c.contato(&[i; 32], "x").unwrap(); }
+        let id = c.pcs().unwrap()[0].id;
+        c.aprovar(id).unwrap();
+        c.limpar(agora() + 3600).unwrap();
+        assert_eq!(c.pcs().unwrap().len(), AGUARDANDO as usize, "ainda é cedo");
+        c.limpar(agora() + 2 * 86400).unwrap();
+        assert_eq!(c.pcs().unwrap().iter().map(|p| p.id).collect::<Vec<_>>(), [id], "o aprovado fica");
+        assert!(c.contato(&[200; 32], "novo").unwrap().is_some());
     }
 
     #[test]

@@ -65,7 +65,7 @@ impl Tela {
             // Só as horas medidas, em sequência: noites e fins de semana desligados não picotam a curva.
             let horas: Vec<f64> = (0..168).filter_map(|h| media(e.pcs.iter().filter_map(|p| p.faixa.get(h)?[i]))).map(f64::from).collect();
             medidor(&c, Medidor { nome, cor, canto: "7 dias".into(), valor: media(agora.iter().copied()).map_or("–".into(), |v| v.to_string()), unidade: if agora.is_empty() { String::new() } else { "%".into() },
-                nota: match (agora.len(), cheios) { (0, _) => "sem medida agora".into(), (_, 0) => if g { "média dos PCs" } else { "média" }.into(), _ => format!("média, {cheios} no limite") }, limite: false,
+                nota: match (agora.len(), cheios) { (0, _) => "sem medida agora".into(), (_, 0) => "média agora".into(), _ => format!("agora, {cheios} no limite") }, limite: false,
                 curva: (horas.len() > 1).then(|| { let q = horas.len(); curva(nome, horas, 100., q, cor) }), de: 0.44, escolhido: self.vista == Some(Vista::Uso(i)) }, g).on_click(vai(Vista::Uso(i), cx))
         }));
         l.push(sem("Falhas", c.suave, e.pcs.iter().map(|p| p.falhas.len()).sum(), String::new(), "em 7 dias".into(), Vista::Falhas).on_click(vai(Vista::Falhas, cx)));
@@ -85,6 +85,8 @@ impl Tela {
 
     fn por_grupo(&self, e: &Estado, l: &[&Linha], so_problemas: bool, g: bool, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
+        // Quem procura pelo nome quer achar o PC, mesmo que ele não tenha problema.
+        let so_problemas = so_problemas && self.busca.read(cx).value().trim().is_empty();
         let num = |w: f32| h_flex().w(px(w)).h_full().flex_shrink_0().pr(px(12.)).justify_end().items_center().whitespace_nowrap();
         let usos = if g { 0..3 } else { 0..1 };
         let mut v = v_flex().pb(px(8.)).when(so_problemas, |d| d.child(self.topo_da_lista("PCs que precisam de você", "", true, cx)))
@@ -102,7 +104,7 @@ impl Tela {
                         .children(usos.clone().map(|i| self.quente(num(72.), p.ultimo.as_ref().and_then(CAMPOS[i])))).child(num(62.).when(p.falhas.is_empty(), |d| d.text_color(c.suave)).child(p.falhas.len().to_string())).child(num(if g { 92. } else { 78. }).child(contato(&c, e, p)))
                 }));
         }
-        v.when(!achou, |d| d.child(if so_problemas && self.busca.read(cx).value().trim().is_empty() { vazio(&c, "Nenhum PC precisa de você agora.", true) } else { vazio(&c, "Nenhum PC com esse nome ou problema.", false) }))
+        v.when(!achou, |d| d.child(if so_problemas { vazio(&c, "Nenhum PC precisa de você agora.", true) } else { vazio(&c, "Nenhum PC com esse nome ou problema.", false) }))
     }
 
     /// Do mais cheio para o mais livre. Sem medida agora vai para o fim.
@@ -156,20 +158,26 @@ impl Tela {
         let c = self.cores;
         if e.pcs.iter().all(|p| p.problemas.is_empty()) { return self.topo_do_plano("Nada para resolver", "Clique em um PC para ver tudo sobre ele."); }
         let mut v = self.topo_do_plano("Plano de ação", "Clique em um PC para ver tudo sobre ele.");
+        let mut texto = String::from("Plano de ação dos PCs");
         for (quando, nome) in [(Quando::Hoje, "Fazer hoje"), (Quando::SemGastar, "Resolver sem gastar"), (Quando::Comprar, "Vale comprar")] {
             let mut acoes: Vec<(&str, Vec<(i64, &str)>)> = vec![];
             for p in &e.pcs {
-                for a in p.problemas.iter().filter(|x| x.quando == quando).filter_map(|x| x.acao.as_deref()) {
+                for a in p.problemas.iter().filter_map(|x| if x.quando == quando { x.acao.as_deref() } else if quando == Quando::Comprar { x.compra.as_deref() } else { None }) {
                     let i = acoes.iter().position(|x| x.0 == a).unwrap_or_else(|| { acoes.push((a, vec![])); acoes.len() - 1 });
                     if !acoes[i].1.iter().any(|x| x.0 == p.pc.id) { acoes[i].1.push((p.pc.id, &p.pc.nome)); }
                 }
             }
             if acoes.is_empty() { continue; }
             acoes.sort_by_key(|a| std::cmp::Reverse(a.1.len()));
+            texto += &format!("\n\n{nome}");
+            for (a, quem) in &acoes { texto += &format!("\n- {a}: {}", quem.iter().map(|x| x.1).collect::<Vec<_>>().join(", ")); }
             v = v.child(v_flex().px(px(18.)).py(px(12.)).gap(px(12.)).border_t_1().border_color(c.linha).child(titulo(nome, 15.).text_color(c.suave)).children(acoes.into_iter().enumerate().map(|(i, (a, quem))| v_flex().gap(px(6.)).child(a.to_string())
                 .child(h_flex().flex_wrap().gap(px(6.)).children(quem.into_iter().map(|(id, nome)| botao(&c, SharedString::from(format!("plano-{i}-{id}-{}", quando as u8)), nome.to_string(), false).h(px(28.)).px(px(10.)).text_size(px(13.))
                     .on_click(cx.listener(move |t, _, _, cx| t.abrir_pc(id, None, cx)))))))));
         }
-        v
+        v.child(h_flex().px(px(18.)).py(px(12.)).border_t_1().border_color(c.linha).child(botao(&c, "copiar-plano", "Copiar plano para o técnico", false).on_click(cx.listener(move |t, _, _, cx| {
+            cx.write_to_clipboard(ClipboardItem::new_string(texto.clone()));
+            t.dizer("Plano copiado. Agora cole no WhatsApp ou no e-mail do técnico.", cx);
+        }))))
     }
 }

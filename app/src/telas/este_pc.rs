@@ -113,6 +113,10 @@ impl EstePc {
     fn item(&self) -> Option<&Item> {
         self.itens.iter().find(|x| Some(&x.chave) == self.escolhido.as_ref())
     }
+    /// Média de 10 segundos, para a palavra não ficar trocando.
+    fn recente(&self, i: usize) -> Option<u32> {
+        media(self.curvas[i].iter().rev().take(10).flatten().map(|v| *v as u8))
+    }
     pub fn agora(&self, i: usize) -> Option<f64> {
         self.curvas[i].back().copied().flatten()
     }
@@ -208,8 +212,7 @@ impl Tela {
         let (c, e, g) = (self.cores, &self.local, grande(largura));
         let ajudas = [COLUNAS[1].ajuda, COLUNAS[2].ajuda, "Quanto o disco está trabalhando", "Uso da internet e da rede", COLUNAS[5].ajuda];
         cartao(&c).flex_row().flex_shrink_0().h(px(if larga(largura) { 130. } else if g { 128. } else { 96. })).children(c.recursos().into_iter().zip(ajudas).enumerate().map(|(i, ((nome, cor), ajuda))| {
-            // Média de 10 segundos, para a palavra não ficar trocando.
-            let nota = if i == 3 { if e.agora(3).is_some() { "Entrada e saída" } else { "Não medido" } } else { em_palavras(media(e.curvas[i].iter().rev().take(10).flatten().map(|v| *v as u8))) };
+            let nota = if i == 3 { if e.agora(3).is_some() { "Entrada e saída" } else { "Não medido" } } else { em_palavras(e.recente(i)) };
             let (valor, unidade) = e.valor(i);
             let canto = match i { 1 if e.maquina.mem_mb > 0 => format!("{} GB", virgula(e.maquina.mem_mb as f64 / 1024.)), 3 => format!("{:.0} MB/s", e.teto(3)), _ => "100%".into() };
             let desenho = (e.curvas[i].iter().flatten().count() > 1).then(|| curva(nome, e.curvas[i].iter().map(|v| v.unwrap_or(0.)), e.teto(i), PONTOS, cor));
@@ -269,9 +272,10 @@ impl Tela {
                 .child(h_flex().gap_1().items_center().when(e.ordem == Nome, |d| d.text_color(c.tinta)).child("Nome").children(seta(Nome))))
             .children(cols.iter().map(|x| {
                 let (k, ajuda) = (x.coluna, x.ajuda);
+                // O id é outro que o dos medidores: com o mesmo nome, um engole o clique do outro.
                 // CPU, memória e GPU do PC inteiro são os dos medidores: a soma dos programas não conta tudo.
                 let soma = match k { Pid => " ".into(), Cpu => pct(e.agora(0)), Memoria => pct(e.agora(1)), Gpu => pct(e.agora(4)), k => k.texto(&tudo) };
-                num(x).id(x.nome).role(Role::Button).aria_label(format!("Ordenar por {}", x.nome)).tab_index(0).cursor_pointer().hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.underline())
+                num(x).id(SharedString::from(format!("ordem-{}", x.nome))).role(Role::Button).aria_label(format!("Ordenar por {}", x.nome)).tab_index(0).cursor_pointer().hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.underline())
                     .tooltip(move |w, cx| Tooltip::new(ajuda).build(w, cx)).on_click(cx.listener(move |t, _, _, cx| t.ordenar(k, cx)))
                     .child(v_flex().items_end().child(div().text_size(px(16.)).text_color(c.tinta).child(soma))
                         .child(h_flex().gap_1().items_center().when(e.ordem == k, |d| d.text_color(c.tinta)).child(x.nome).children(seta(k))))
@@ -538,8 +542,13 @@ impl Tela {
         let base = base.when(m.desde > 0, |d| d.child(fato("Tempo de atividade", duracao(agora() - m.desde))))
             .when_some(e.agora(1).filter(|_| m.mem_mb > 0), |d, v| d.child(fato("Memória disponível", format!("{} GB", virgula(m.mem_mb as f64 / 1024. * (1. - v / 100.))))));
         let Some(d) = &e.diagnostico else { return base.child("Procurando problemas…") };
-        let (s, q) = (situacao(&d.problemas, MINIMO), d.problemas.len());
-        if q == 0 { return base.child(h_flex().items_center().child(sinal(&c, s)).child("Seu PC está bem")); }
+        let (s, q) = (situacao(&d.problemas, d.minutos_medidos), d.problemas.len());
+        if q == 0 {
+            // Os problemas contam a semana. O aperto de agora também precisa aparecer.
+            let cheios: Vec<&str> = [(1, "memória"), (2, "disco"), (0, "CPU")].into_iter().filter(|(i, _)| e.recente(*i).is_some_and(|v| v > 90)).map(|x| x.1).collect();
+            let (s, texto) = if !cheios.is_empty() { (Situacao::Atencao, format!("No limite agora: {}", cheios.join(", "))) } else if s == Situacao::Juntando { (s, "Nenhum problema até aqui, ainda medindo".into()) } else { (s, "Seu PC está bem".into()) };
+            return base.child(h_flex().items_center().child(sinal(&c, s)).child(texto));
+        }
         base.child(h_flex().id("ver-problemas").role(Role::Button).aria_label("Ver os problemas").tab_index(0).items_center().cursor_pointer().hover(|s| s.underline()).focus_visible(|s| s.underline())
             .child(sinal(&c, s)).child(div().font_weight(FontWeight::SEMIBOLD).child(n(q as i64, "problema", "problemas"))).on_click(cx.listener(|t, _, w, cx| t.ver_problemas(w, cx))))
     }

@@ -68,10 +68,12 @@ Function Utf8
 FunctionEnd
 
 ; $R0 volta 1 se o agente está instalado.
+; A pasta sem o serviço é uma atualização que falhou no meio: também conta, para o agente voltar ou sair inteiro.
 !macro TemAgente
   nsExec::Exec '"$SYSDIR\sc.exe" query LinceAgente'
   Pop $R0
   ${If} $R0 == 0
+  ${OrIf} ${FileExists} "$PROGRAMFILES64\Lince Agente\dados\*.*"
     StrCpy $R0 1
   ${Else}
     StrCpy $R0 0
@@ -261,7 +263,12 @@ Section
     Call Utf8
     DetailPrint "$Saida"
     ${If} $0 != 0
-      MessageBox MB_ICONEXCLAMATION "O Lince foi instalado, mas este PC ainda não envia nada.$\r$\n$\r$\n$Saida" /SD IDOK
+      ; Quem clicou em Atualizar está na frente do PC: sem /SD, a mensagem aparece mesmo com /S.
+      ${If} $Reabrir == 1
+        MessageBox MB_ICONEXCLAMATION "O Lince foi atualizado, mas o agente deste PC não.$\r$\n$\r$\n$Saida"
+      ${Else}
+        MessageBox MB_ICONEXCLAMATION "O Lince foi instalado, mas este PC ainda não envia nada.$\r$\n$\r$\n$Saida" /SD IDOK
+      ${EndIf}
       SetErrorLevel 3
     ${EndIf}
   ${EndIf}

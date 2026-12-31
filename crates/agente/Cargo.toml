@@ -15,6 +15,7 @@ time = { version = "0.3", features = ["parsing", "formatting"] }
 roxmltree = { version = "0.20", default-features = false, features = ["std"] }
 wmi = "0.14"
 windows-service = "0.7"
+windows-registry = "0.6"
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_EventLog",
     "Win32_System_IO", "Win32_System_Ioctl", "Win32_System_ProcessStatus", "Win32_System_SystemInformation",

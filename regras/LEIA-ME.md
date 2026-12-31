@@ -13,6 +13,7 @@ se = ["memoria_cheia_pct > 20", "memoria_gb <= 8"]   # todas precisam valer
 piora = ["memoria_cheia_pct > 60"]                   # opcional: vira "problema"
 cede_para = ["outra-regra"]       # opcional: cala-se se a outra disparou no mesmo alvo
 acao = "Pôr mais memória"         # opcional: entra no plano de ação
+compra = "Pente de memória"        # opcional: com "hoje" ou "sem_gastar", põe isto também em Vale comprar
 aviso = "memoria"                 # opcional: manda notificação. Tipos: disco, espaco, tela_azul, hardware, programas, memoria, quedas
 avisa_se = ["minutos_medidos >= 480"]                # opcional: só avisa se isto também valer
 gravidade = "memoria_cheia_pct"   # opcional: sinal ou número. Se dobrar, avisa de novo antes dos 7 dias

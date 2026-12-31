@@ -6,12 +6,13 @@ quando = "hoje"
 confianca = "confirmado"
 se = ["disco_situacao != saudavel"]
 acao = "Fazer backup e trocar o disco"
+compra = "SSD novo no lugar do disco com defeito"
 aviso = "disco"
 gravidade = "disco_gravidade"
 titulo = "Disco com defeito"
 simples = "O disco, onde ficam os arquivos, dá sinais de defeito. Se ele parar, os arquivos podem se perder."
 faca = "Copie os arquivos importantes para outro lugar hoje e chame o técnico."
-porque = "O próprio disco {disco_nome} informou ao Windows a situação: {disco_situacao}. Ele pode parar sem aviso."
+porque = "O próprio disco avisou o Windows ({disco_nome}, situação: {disco_situacao}). Ele pode parar sem aviso."
 passos = ["Copie os arquivos importantes hoje, antes de qualquer outra coisa.", "Troque o disco por um SSD novo.", "Não rode desfragmentação nem formatação antes do backup."]
 dispara = [{ disco_situacao = "falha", disco_nome = "X" }, { disco_situacao = "alerta", disco_nome = "X" }]
 nao_dispara = [{ disco_situacao = "saudavel", disco_nome = "X" }, { disco_nome = "X" }]
@@ -29,7 +30,7 @@ acao = "Trocar o disco gasto"
 titulo = "Disco perto do fim da vida útil"
 simples = "O disco ainda funciona, mas já foi muito usado e precisa ser trocado em breve."
 faca = "Mantenha uma cópia dos arquivos importantes em outro lugar."
-porque = "O disco {disco_nome} informa {disco_desgaste}% da vida útil gasta."
+porque = "{disco_nome} informa {disco_desgaste}% da vida útil gasta."
 passos = ["Confira se há backup.", "Programe a troca do SSD."]
 dispara = [{ disco_desgaste = 80, disco_nome = "X" }]
 nao_dispara = [{ disco_desgaste = 79, disco_nome = "X" }, { disco_nome = "X" }]
@@ -74,7 +75,7 @@ quando = "hoje"
 confianca = "provavel"
 se = ["erros_disco >= 1"]
 piora = ["erros_disco >= 3"]
-acao = "Fazer backup e checar o disco"
+acao = "Fazer backup e descobrir qual disco deu erro"
 aviso = "disco"
 avisa_se = ["erros_disco >= 3"]
 gravidade = "erros_disco"

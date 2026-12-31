@@ -113,6 +113,12 @@ fn corrigido(e: &Evento) -> bool {
     e.falha == Falha::Hardware && matches!(e.codigo.as_deref(), Some("WHEA/17" | "WHEA/19" | "WHEA/47"))
 }
 
+/// Dois discos do mesmo modelo são dois alvos.
+pub fn nome_do_disco(discos: &[Disco], i: usize) -> String {
+    let nome = &discos[i].nome;
+    match discos[..i].iter().filter(|o| o.nome == *nome).count() { 0 => nome.clone(), n => format!("{nome} ({})", n + 1) }
+}
+
 /// Os sinais do PC e de cada disco, volume e programa. `fuso` em segundos.
 pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo, String, Sinais)> {
     let desde = agora - DIAS * 86400;
@@ -204,8 +210,7 @@ pub fn resumir(h: &Historico, agora: i64, fuso: i64, nomes: &Nomes) -> Vec<(Alvo
         }
         pc.extend(x.baterias.iter().filter_map(|b| Some(100 * u64::from(b.atual?) / u64::from(b.de_fabrica.filter(|f| *f > 0)?))).min().map(|p| ("bateria_pct", num(p))));
         for (i, d) in x.discos.iter().enumerate() {
-            // Dois discos do mesmo modelo são dois alvos.
-            let nome = match x.discos[..i].iter().filter(|o| o.nome == d.nome).count() { 0 => d.nome.clone(), n => format!("{} ({})", d.nome, n + 1) };
+            let nome = nome_do_disco(&x.discos, i);
             let mut s = Sinais::from([("disco_nome", Valor::Texto(nome.clone()))]);
             s.extend(d.situacao.map(|x| ("disco_gravidade", num(match x { Situacao::Saudavel => 0, Situacao::Alerta => 1, Situacao::Falha => 2 }))));
             s.extend(d.situacao.map(|x| ("disco_situacao", Valor::Texto(match x { Situacao::Saudavel => "saudavel", Situacao::Alerta => "alerta", Situacao::Falha => "falha" }.into()))));

@@ -2,7 +2,7 @@
 use lince_central::Aviso;
 use std::{error::Error, fs::OpenOptions, io::Write, path::Path, ptr::{null, null_mut}, thread, time::Duration};
 use windows::{core::h, UI::Notifications::{ToastNotification, ToastNotificationManager, ToastTemplateType}};
-use windows_registry::{Key, CURRENT_USER, LOCAL_MACHINE};
+use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
 use windows_sys::Win32::{Foundation::*, Storage::FileSystem::*, System::Pipes::*, UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY}};
 
 /// É o nome pelo qual o Windows conhece as notificações do app.
@@ -208,10 +208,7 @@ pub fn abre_com_windows() -> bool {
 
 /// Onde o Windows guarda quem a pessoa desativou, sem apagar o cadastro.
 pub const LIBERADOS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
-/// O primeiro byte ímpar quer dizer desativado. Sem valor, está ativado.
-pub fn liberado(chave: &Key, nome: &str) -> bool {
-    chave.get_value(nome).map_or(true, |v| v.first().is_none_or(|b| b % 2 == 0))
-}
+pub use lince_agente::saude::liberado;
 
 /// O comando que abre o Lince junto com o Windows, sem janela.
 pub fn comando_de_abertura() -> String {

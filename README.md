@@ -98,7 +98,7 @@ Sem convite, o Lince só mostra os dados do próprio PC e não envia nada.
 
 ### Como os dados chegam
 
-- Um agente roda como serviço em cada PC, mede uma vez por minuto e envia para o PC do técnico.
+- Um agente roda como serviço em cada PC acompanhado, mede uma vez por minuto e envia para o PC do técnico.
 - A conversa é cifrada. O agente só fala com o Lince que criou o convite, e nada é enviado antes da aprovação.
 - Se o PC do técnico estiver desligado ou com o Lince fechado, cada PC guarda até 14 dias de medições e envia depois, de onde parou.
 - O PC do técnico guarda 90 dias.
@@ -124,7 +124,7 @@ O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.
 
 | | O quê |
 | --- | --- |
-| **Vai para o técnico**, só com convite e aprovação | Uso de memória, disco e processador; nomes dos programas que mais consomem, que travam e que abrem com o Windows; saúde das peças; falhas registradas pelo Windows; nome do PC |
+| **Vai para o técnico**, só com convite e aprovação | Uso de memória, disco e processador por minuto, o que também mostra quando o PC esteve ligado; nomes dos programas que mais consomem, que travam e que abrem com o Windows; saúde das peças; falhas registradas pelo Windows; nome do PC |
 | **Fica só no PC** | A lista completa de programas abertos e instalados; o uso do PC, com rede e GPU, guardado por 7 dias |
 | **Nunca é coletado** | Sites, títulos de janelas, arquivos, teclas e a tela |
 
@@ -173,6 +173,8 @@ cargo run -p lince -- --exemplo     # abre com dados inventados
 cargo test --workspace              # roda os testes
 .\instalador.cmd                    # gera o instalador em target\release
 ```
+
+Com o Lince já instalado, veja em [Como colaborar](CONTRIBUTING.md) como abrir uma cópia separada, onde fica cada coisa e o que conferir antes de enviar uma mudança.
 
 A interface usa o [GPUI Kit](https://gpui-kit.com/), e os dados ficam em SQLite.
 

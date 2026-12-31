@@ -46,7 +46,9 @@ impl Tela {
         let aspecto = self.aspecto.unwrap_or_else(|| primeiro(&d.problemas));
         let semana = d.linha_do_tempo.iter().filter(|f| f.t >= agora() - 7 * 86400).count();
         let l = pecas(&c, d, None);
-        let fracas: Vec<&str> = l.iter().filter(|p| !p.problemas.is_empty()).map(|p| p.nome).collect();
+        let fracas: Vec<&str> = l.iter().filter(|p| !p.problemas.is_empty()).map(|p| p.nome.as_str()).collect();
+        // PC recém-aprovado: sem medida nenhuma, "boas" seria mentira.
+        let medido = l.iter().any(|p| p.situacao != Situacao::Juntando);
         let vai = |a: Aspecto, cx: &mut Context<Self>| clique(cx, move |t, cx| { (t.aspecto, t.mira, t.falha) = (Some(a), None, None); cx.notify(); });
         let mut faixa: Vec<Stateful<Div>> = self.usos().into_iter().enumerate().map(|(i, (nome, cor))| {
             let v = d.ultimo.as_ref().filter(|_| !x.parado).and_then(CAMPOS[i]);
@@ -57,8 +59,8 @@ impl Tela {
         }).collect();
         let sem = |nome, cor, valor: String, unidade: String, nota: String, escolhido| medidor(&c, Medidor { nome, cor, canto: String::new(), valor, unidade, nota, limite: false, curva: None, de: 0., escolhido }, g);
         faixa.push(sem("Falhas", c.suave, semana.to_string(), String::new(), "em 7 dias".into(), aspecto == Aspecto::Falhas).on_click(vai(Aspecto::Falhas, cx)));
-        faixa.push(sem("Peças", if fracas.is_empty() { c.acento } else { c.ruim }, if fracas.is_empty() { "Boas".into() } else { fracas.len().to_string() }, if fracas.is_empty() { String::new() } else { "com problema".into() },
-            if fracas.is_empty() { "Nenhuma com problema".into() } else { fracas.join(", ") }, aspecto == Aspecto::Pecas).on_click(vai(Aspecto::Pecas, cx)));
+        faixa.push(sem("Peças", if !medido { c.suave } else if fracas.is_empty() { c.acento } else { c.ruim }, if !medido { "–".into() } else if fracas.is_empty() { "Boas".into() } else { fracas.len().to_string() }, if fracas.is_empty() { String::new() } else { "com problema".into() },
+            if !medido { "Ainda não medidas".into() } else if fracas.is_empty() { "Nenhuma com problema".into() } else { fracas.join(", ") }, aspecto == Aspecto::Pecas).on_click(vai(Aspecto::Pecas, cx)));
         let esquerda = match aspecto {
             Aspecto::Uso(i) => self.uso_do_pc(x, i, g, cx),
             Aspecto::Falhas => v_flex().child(self.topo_da_lista("Falhas em 30 dias", &n(d.linha_do_tempo.len() as i64, "falha", "falhas"), false, cx)).child(self.lista_de_falhas(d.linha_do_tempo.iter().map(|f| (None, f)).collect(), "Nenhuma falha registrada pelo Windows.", cx)),
@@ -180,8 +182,9 @@ fn resumo(nome: &str, parado: bool, contato: &str, d: &Diagnostico, c: &Cores) -
     let falhas = d.linha_do_tempo.iter().filter(|f| f.t >= agora() - 7 * 86400).count();
     let l = pecas(c, d, None);
     let partes = ["Memória", "Armazenamento", "Espaço em C:"].iter().filter_map(|n| l.iter().find(|p| p.nome == *n && !p.valor.is_empty())).map(|p| [p.valor.as_str(), p.sub.as_str()].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(if p.nome.starts_with("Espaço") { " " } else { ", " })).collect::<Vec<_>>().join("; ");
-    let problemas = d.problemas.iter().map(|p| format!(" {}: {}", p.titulo, p.acao.as_deref().or(p.faca.as_deref()).unwrap_or("veja os detalhes no Lince"))).collect::<Vec<_>>().join(".");
-    format!("{nome} ({}, {contato}). Memória {}, disco {}, CPU {}. {} em 7 dias. {partes}.{problemas}", primeira_maiuscula(&estado_em_palavras(situacao(&d.problemas, d.minutos_medidos)).to_lowercase()), uso(0), uso(1), uso(2), n(falhas as i64, "falha", "falhas"))
+    let problemas = d.problemas.iter().map(|p| format!(" {}: {}. {}{}", p.titulo, p.acao.as_deref().or(p.faca.as_deref()).unwrap_or("veja os detalhes no Lince").trim_end_matches('.'), confianca(p.confianca), p.porque)).collect::<String>();
+    let partes = if partes.is_empty() { String::new() } else { format!(" {partes}.") };
+    format!("{nome} ({}, {contato}). Memória {}, disco {}, CPU {}. {} em 7 dias.{partes}{problemas}", primeira_maiuscula(&estado_em_palavras(situacao(&d.problemas, d.minutos_medidos)).to_lowercase()), uso(0), uso(1), uso(2), n(falhas as i64, "falha", "falhas"))
 }
 
 #[cfg(test)]
@@ -199,6 +202,8 @@ mod testes {
             assert_eq!(primeiro(&de(nome).problemas), quer, "{nome}");
         }
         let r = resumo("X", false, "contato agora", &de("FINANCEIRO-01"), &cores());
-        assert!(r.starts_with("X (Problema, contato agora). Memória ") && r.contains("em 7 dias. 8 GB"), "{r}");
+        assert!(r.starts_with("X (Problema, contato agora). Memória ") && r.contains("em 7 dias. 8 GB") && r.contains("Causa provável. "), "{r}");
+        let r = resumo("X", false, "contato agora", &lince_central::diagnosticar_historico(&lince_central::regras::Regras::embutidas().unwrap(), Default::default(), 0, 0), &cores());
+        assert!(r.ends_with("0 falhas em 7 dias."), "{r}");
     }
 }

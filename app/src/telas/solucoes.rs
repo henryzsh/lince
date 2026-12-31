@@ -73,7 +73,7 @@ mod testes {
         Item { chave: exe.into(), nome: exe.into(), nome_nas_falhas: exe.into(), exe: exe.into(), editora: None, icone: None, grupo, ids: vec![], partes: vec![], uso: Consumo { mem_mb, ..Default::default() } }
     }
     fn problema(regra: &str) -> Problema {
-        Problema { regra: regra.into(), alvo: "Word".into(), nivel: Nivel::Atencao, quando: Quando::Hoje, confianca: Confianca::Provavel, titulo: String::new(), simples: String::new(), faca: None, acao: None, porque: String::new(), passos: vec![], aviso: None }
+        Problema { regra: regra.into(), alvo: "Word".into(), nivel: Nivel::Atencao, quando: Quando::Hoje, confianca: Confianca::Provavel, titulo: String::new(), simples: String::new(), faca: None, acao: None, compra: None, porque: String::new(), passos: vec![], aviso: None }
     }
 
     #[test]

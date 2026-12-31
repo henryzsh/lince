@@ -1,7 +1,7 @@
 //! O que as telas mostram: a leitura dos PCs da rede e a deste PC.
 use crate::{historico::{self, Ponto}, inicio, leitura::{self, Contadores, Extras, Leitor}, processos::{juntar, Consumo, Grupo, Item, Parte}, windows_api::{ajuste, rede, Rota}};
 use lince_agente::{eventos, saude, sistema::{self, agora}};
-use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::{Historico, Ocorrencia}, Central, Diagnostico, Pc, Programa, Uso};
+use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::{Historico, Ocorrencia}, Central, Diagnostico, Evento, Pc, Programa, Saude, Uso};
 use futures::channel::mpsc::UnboundedSender;
 use std::{io, path::Path, sync::{mpsc, Arc, Mutex}, thread, time::{Duration, Instant}};
 
@@ -214,6 +214,13 @@ pub enum Local {
     Diagnostico(Box<Diagnostico>),
 }
 
+/// O diagnóstico é refeito com a janela aberta: o que a pessoa conserta some, e o que aparece entra.
+const REFAZER: Duration = Duration::from_secs(10 * 60);
+
+fn deste_pc(h: &historico::Historico, eventos: Vec<Evento>, saude: Saude) -> Historico {
+    Historico { usos: h.ver(|l| l.iter().map(Ponto::uso).collect()), eventos, saude: Some(saude), ..Default::default() }
+}
+
 /// Mede este PC a cada segundo, até a janela fechar (quem recebe some e o envio falha).
 pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
     let (envia, recebe) = mpsc::channel();
@@ -222,13 +229,14 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
         thread::spawn(move || inventar(envia, c));
         return recebe;
     }
-    let e = envia.clone();
+    let (e, historico) = (envia.clone(), n.historico.clone());
     thread::spawn(move || {
-        // Registros do Windows e WMI: demoram segundos, por isso uma vez só e fora da medição.
-        let h = Historico { eventos: eventos::ler_novos(&mut Default::default()), saude: Some(saude::ler()), ..Default::default() };
-        match Regras::embutidas() {
-            Ok(r) => { let _ = e.send(Local::Diagnostico(Box::new(diagnosticar_historico(&r, h, agora(), fuso())))); }
-            Err(m) => eprintln!("regras: {m}"),
+        let regras = match Regras::embutidas() { Ok(r) => r, Err(m) => return eprintln!("regras: {m}") };
+        loop {
+            // Registros do Windows e WMI: demoram segundos, por isso poucas vezes e fora da medição.
+            let h = deste_pc(&historico, eventos::ler_novos(&mut Default::default()), saude::ler());
+            if e.send(Local::Diagnostico(Box::new(diagnosticar_historico(&regras, h, agora(), fuso())))).is_err() { return; }
+            thread::sleep(REFAZER);
         }
     });
     thread::spawn(move || {
@@ -327,6 +335,18 @@ mod testes {
         assert_eq!(a.frase(), "Lince\nCPU: 18%\nMemória: não medido\nRede: 1,6 MB/s");
         // O Windows corta em 127 letras.
         assert!(Agora::default().frase().chars().count() < 128);
+    }
+
+    #[test]
+    fn este_pc_ve_a_memoria_cheia_ha_dias() {
+        let ponto = |i: i64, mem| Ponto { t: agora() - i * 60, v: [Some(20.), Some(mem), Some(10.), None, None] };
+        let regras = |mem| {
+            let h = historico::Historico::com((0..600).rev().map(|i| ponto(i, mem)));
+            let d = diagnosticar_historico(&Regras::embutidas().unwrap(), deste_pc(&h, vec![], Saude { t: agora(), mem_mb: Some(8000), ..Default::default() }), agora(), 0);
+            (d.minutos_medidos, d.problemas.into_iter().map(|p| p.regra).collect::<Vec<_>>())
+        };
+        assert_eq!(regras(97.), (600, vec!["falta-memoria".to_string()]));
+        assert_eq!(regras(40.), (600, vec![]));
     }
 
     #[test]

@@ -28,7 +28,7 @@ gravidade = "programa_falhas"
 titulo = "{programa_nome} trava muito"
 simples = "Travou ou fechou sozinho {programa_falhas|vez|vezes} em 7 dias. O problema parece ser o próprio programa."
 faca = "Salve o trabalho com frequência e peça ao técnico para atualizar o programa."
-porque = "Na maioria das falhas medidas havia memória livre (acima de 90% em só {programa_memoria_cheia_pct}% delas).[ Peça do programa que mais falhou: {programa_modulo}.]"
+porque = "Não parece ser falta de memória: ela estava acima de 90% em {programa_memoria_cheia_pct}% das falhas medidas.[ Peça do programa que mais falhou: {programa_modulo}.]"
 passos = ["Atualize: {programa_nome}.", "Desative extensões e suplementos dele.", "Se continuar, reinstale."]
 dispara = [{ programa_nome = "Excel", programa_falhas = 3, programa_memoria_cheia_pct = 0 }]
 nao_dispara = [{ programa_nome = "Excel", programa_falhas = 3, programa_memoria_cheia_pct = 50 }, { programa_nome = "Excel", programa_falhas = 3 }]

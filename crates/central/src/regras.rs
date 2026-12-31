@@ -213,6 +213,7 @@ struct Crua {
     porque: String,
     faca: Option<String>,
     acao: Option<String>,
+    compra: Option<String>,
     #[serde(default)]
     passos: Vec<String>,
     // Exemplos para o teste. O executável só confere que existem.
@@ -238,6 +239,7 @@ struct Regra {
     porque: Texto,
     faca: Option<Texto>,
     acao: Option<Texto>,
+    compra: Option<Texto>,
     passos: Vec<Texto>,
     #[cfg_attr(not(test), allow(dead_code))]
     exemplos: [Vec<Sinais>; 2],
@@ -274,7 +276,7 @@ impl Regra {
             aviso, alvo: a, nivel: c.nivel.unwrap_or(Nivel::Atencao), quando: c.quando.unwrap_or(Quando::SemGastar), confianca: c.confianca,
             se: conds(c.se)?, piora: conds(c.piora)?, cede_para: c.cede_para,
             titulo: texto(c.titulo)?, simples: texto(c.simples)?, porque: texto(c.porque)?,
-            faca: c.faca.map(texto).transpose()?, acao: c.acao.map(texto).transpose()?,
+            faca: c.faca.map(texto).transpose()?, acao: c.acao.map(texto).transpose()?, compra: c.compra.map(texto).transpose()?,
             passos: c.passos.into_iter().map(texto).collect::<Result<_, _>>()?,
             exemplos: [exemplos(c.dispara)?, exemplos(c.nao_dispara)?],
             id: c.id,
@@ -300,6 +302,8 @@ pub struct Problema {
     pub faca: Option<String>,
     /// Vazio quando é consequência de outro problema.
     pub acao: Option<String>,
+    /// O que comprar, quando o problema é urgente e por isso fica fora de `Quando::Comprar`.
+    pub compra: Option<String>,
     pub porque: String,
     pub passos: Vec<String>,
     /// Tipo de aviso e gravidade, se este problema merece notificação.
@@ -366,6 +370,11 @@ impl Regras {
         Ok(Self { lista, nomes: toml::from_str(nomes).map_err(|e| e.to_string())? })
     }
 
+    /// As regras que apontam um problema. As da linha do tempo ficam de fora.
+    pub fn ids(&self) -> impl Iterator<Item = &str> {
+        self.lista.iter().filter(|r| r.alvo != Evento).map(|r| r.id.as_str())
+    }
+
     /// Problemas de um PC, os mais graves e urgentes primeiro. O texto de cada alvo é o nome dele: "C", "Excel"...
     pub fn problemas(&self, alvos: &[(Alvo, String, Sinais)]) -> Vec<Problema> {
         let mut v = vec![];
@@ -387,6 +396,7 @@ impl Regras {
                     simples: r.simples.dizer(s),
                     faca: r.faca.as_ref().map(|t| t.dizer(s)),
                     acao: r.acao.as_ref().map(|t| t.dizer(s)),
+                    compra: r.compra.as_ref().map(|t| t.dizer(s)),
                     porque: r.porque.dizer(s),
                     passos: r.passos.iter().map(|t| t.dizer(s)).collect(),
                 });
@@ -420,7 +430,7 @@ mod testes {
         for r in &todas().lista {
             for (i, x) in r.exemplos[0].iter().enumerate() {
                 assert!(r.vale(x), "{}: deveria disparar no exemplo {i}", r.id);
-                let textos = [&r.titulo, &r.simples, &r.porque].into_iter().chain(&r.faca).chain(&r.acao).chain(&r.passos);
+                let textos = [&r.titulo, &r.simples, &r.porque].into_iter().chain(&r.faca).chain(&r.acao).chain(&r.compra).chain(&r.passos);
                 for t in textos {
                     let (t, completo) = t.montar(x);
                     assert!(completo, "{}: \"{t}\" usa um sinal que pode faltar; ponha entre colchetes ou no exemplo", r.id);
