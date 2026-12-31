@@ -207,14 +207,11 @@ impl Tela {
         let espera = self.estado.as_ref().map_or(0, |e| e.aguardando.len());
         let abas: &[_] = if self.nucleo.central.is_some() { &[(Pagina::EstePc, "Este PC"), (Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC"), (Pagina::Ajustes, "Ajustes")] } else { &[(Pagina::EstePc, "Este PC")] };
         h_flex().gap_1().h_full().children(abas.iter().map(|&(p, nome)| {
-            let atual = self.pagina == p;
-            h_flex().id(nome).role(Role::Tab).aria_label(nome).aria_selected(atual).tab_index(0).h(px(30.)).px(px(10.)).gap(px(6.)).items_center().rounded(px(6.)).text_size(px(13.))
-                .text_color(if atual { c.tinta } else { c.suave }).when(atual, |d| d.bg(c.calmo).font_weight(FontWeight::SEMIBOLD)).when(!atual, |d| d.hover(|s| s.bg(c.calmo.opacity(0.5))))
-                .focus_visible(|s| s.border_1().border_color(c.tinta))
+            aba(&c, nome, self.pagina == p)
                 // A barra de título arrasta a janela: o clique numa aba não pode começar o arrasto.
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(move |t, _, _, cx| t.ir(p, cx)))
-                .child(nome).when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.medio).text_color(rgb(0x143039))))
+                .when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.medio).text_color(rgb(0x143039))))
         }))
     }
 

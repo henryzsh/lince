@@ -114,6 +114,14 @@ pub enum Local {
     Diagnostico(Box<Diagnostico>),
 }
 
+/// Word, não WINWORD.EXE.
+fn com_nome(regras: Option<&Regras>, mut lista: Vec<Programa>) -> Vec<Programa> {
+    if let Some(r) = regras {
+        for p in &mut lista { p.nome = r.nomes.programa(&p.nome).to_string(); }
+    }
+    lista
+}
+
 /// Mede este PC a cada segundo, até a janela fechar (quem recebe some e o envio falha).
 pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
     let (envia, recebe) = mpsc::channel();
@@ -133,13 +141,14 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
     });
     thread::spawn(move || {
         let mut m = sistema::Medidor::novo();
+        let regras = Regras::embutidas().ok();
         let (mut antes, mut quando) = (bytes_rede(), Instant::now());
         for volta in 0u32.. {
             thread::sleep(Duration::from_secs(1));
             let bytes = bytes_rede();
             let rede = bytes.saturating_sub(antes) as f64 / quando.elapsed().as_secs_f64() / 1e6;
             (antes, quando) = (bytes, Instant::now());
-            let programas = (volta % 2 == 0).then(|| m.programas());
+            let programas = (volta % 2 == 0).then(|| com_nome(regras.as_ref(), m.programas()));
             if envia.send(Local::Medida { uso: m.uso(), rede, programas }).is_err() {
                 return;
             }
@@ -155,6 +164,7 @@ fn inventar(envia: mpsc::Sender<Local>, c: Option<Arc<Central>>) {
     }
     let programas = [("chrome.exe", 1900, 6), ("WINWORD.EXE", 780, 3), ("OUTLOOK.EXE", 610, 1), ("ms-teams.exe", 540, 2), ("explorer.exe", 210, 0), ("sistema-rh.exe", 180, 4)]
         .map(|(n, mem_mb, cpu)| Programa { nome: n.into(), mem_mb, cpu: Some(cpu) }).to_vec();
+    let programas = com_nome(Regras::embutidas().ok().as_ref(), programas);
     for i in 0u32.. {
         let onda = |centro: f64, altura: f64, passo: f64| (centro + altura * (i as f64 * passo).sin() + altura * 0.5 * (i as f64 * passo * 2.7).cos()) as u8;
         let uso = Uso { t: agora(), mem: Some(onda(71., 2., 0.1)), cpu: Some(onda(24., 11., 0.4)), disco: Some(onda(14., 9., 0.55)) };
@@ -169,6 +179,14 @@ fn inventar(envia: mpsc::Sender<Local>, c: Option<Arc<Central>>) {
 #[cfg(test)]
 mod testes {
     use super::*;
+
+    #[test]
+    fn programa_aparece_com_nome_conhecido() {
+        let r = Regras::embutidas().unwrap();
+        let p = |n: &str| Programa { nome: n.into(), mem_mb: 1, cpu: None };
+        let l = com_nome(Some(&r), vec![p("WINWORD.EXE"), p("coisa-interna.exe")]);
+        assert_eq!((l[0].nome.as_str(), l[1].nome.as_str()), ("Word", "coisa-interna"));
+    }
 
     #[test]
     fn exemplo_vem_do_pior_para_o_melhor() {

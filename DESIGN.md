@@ -32,6 +32,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-30: telas em Rust no lugar de HTML, pedido do dono por causa da memória (176 MB para cerca de 45 MB).
 - 2026-12-30: "Este PC" para todos, "Todos os PCs" só para o técnico, pedido do dono.
 - 2026-12-30: cartão de problema sem contorno colorido; a forma ao lado do título já diz a gravidade (escolha do Claude).
+- 2026-12-30: "Este PC" dividido em Resumo, Uso agora, Peças e Falhas. O dono achou que tudo junto assustaria quem não é da área. O Resumo não tem porcentagem: Tranquilo, Alto (70% ou mais) e No limite (acima de 90%).
 
 ## Em aberto
 - O que evitar no visual?

@@ -8,7 +8,7 @@ Monitor de PCs Windows para quem cuida da TI. Mostra a saúde de cada máquina, 
 
 ![PC escolhido no tema claro, com a causa em linguagem simples e os detalhes técnicos abertos](docs/imagens/pc-claro.png)
 
-![Tela Este PC, com o uso ao vivo, o problema encontrado, os programas e a saúde das peças](docs/imagens/este-pc.png)
+![Resumo de Este PC, em palavras simples: como o PC está, o que fazer e o uso de agora](docs/imagens/este-pc.png)
 
 As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
 

@@ -1,6 +1,6 @@
 //! Cores e pedaços de tela que se repetem.
 use crate::dados::Situacao;
-use gpui_kit::{component::{chart::AreaChart, h_flex, v_flex, Icon}, *};
+use gpui_kit::{component::{chart::AreaChart, h_flex, v_flex, Icon}, prelude::FluentBuilder as _, *};
 
 #[derive(Clone, Copy)]
 pub struct Cores {
@@ -43,6 +43,13 @@ pub fn cartao(c: &Cores) -> Div {
 }
 pub fn pilula(c: &Cores, texto: impl Into<SharedString>) -> Div {
     div().px(px(8.)).rounded(px(10.)).bg(c.calmo).text_size(px(12.)).font_weight(FontWeight::SEMIBOLD).child(texto.into())
+}
+/// Uma aba, na barra de título ou dentro de uma tela.
+pub fn aba(c: &Cores, nome: &'static str, atual: bool) -> Stateful<Div> {
+    let c = *c;
+    h_flex().id(nome).role(Role::Tab).aria_label(nome).aria_selected(atual).tab_index(0).h(px(30.)).px(px(10.)).gap(px(6.)).items_center().rounded(px(6.)).text_size(px(13.))
+        .text_color(if atual { c.tinta } else { c.suave }).when(atual, |d| d.bg(c.calmo).font_weight(FontWeight::SEMIBOLD)).when(!atual, |d| d.hover(|s| s.bg(c.calmo.opacity(0.5))))
+        .focus_visible(|s| s.border_1().border_color(c.tinta)).child(nome)
 }
 pub fn icone(nome: &str) -> Icon {
     Icon::empty().path(format!("icons/{nome}.svg"))
@@ -120,6 +127,11 @@ pub fn media(v: impl IntoIterator<Item = u8>) -> Option<u32> {
     (quantos > 0).then(|| (soma + quantos / 2) / quantos)
 }
 
+/// Uso em uma palavra, para quem não é da área.
+pub fn em_palavras(uso: Option<u32>) -> &'static str {
+    match uso { None => "Não medido", Some(91..) => "No limite", Some(70..) => "Alto", Some(_) => "Tranquilo" }
+}
+
 /// Para a busca: "Memória" e "memoria" são a mesma coisa.
 pub fn sem_acento(s: &str) -> String {
     s.to_lowercase().chars().map(|c| match c {
@@ -130,13 +142,14 @@ pub fn sem_acento(s: &str) -> String {
 #[cfg(test)]
 mod testes {
     // Sem `*`: o GPUI também tem um `test`.
-    use super::{data, dia_curto, ha, media, n, sem_acento, tamanho};
+    use super::{data, dia_curto, em_palavras, ha, media, n, sem_acento, tamanho};
 
     #[test]
     fn textos_de_tempo_e_numero() {
         assert_eq!([ha(0), ha(89), ha(120), ha(7200), ha(3 * 86400)], ["agora", "agora", "há 2 min", "há 2 h", "há 3 dias"]);
         assert_eq!((data(0, -3 * 3600), dia_curto(0, 0)), ("31/12 21:00".into(), "qui 01".into()));
         assert_eq!((media([]), media([1, 2]), n(1, "PC", "PCs"), n(0, "PC", "PCs")), (None, Some(2), "1 PC".into(), "0 PCs".into()));
+        assert_eq!([None, Some(0), Some(69), Some(70), Some(90), Some(91)].map(em_palavras), ["Não medido", "Tranquilo", "Tranquilo", "Alto", "Alto", "No limite"]);
         assert_eq!((tamanho(512), tamanho(1536), sem_acento("Memória CHEIA")), ("512 MB".into(), "1,5 GB".into(), "memoria cheia".into()));
     }
 }
