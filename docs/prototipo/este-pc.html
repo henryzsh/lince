@@ -39,7 +39,7 @@ O recado (primeira coisa de Processos) é o que o Lince tem de próprio:
 Processos:
 - Medidores: CPU, Memória, Disco, Rede e GPU. A linha fina no alto é o teto. O clique abre Desempenho naquele recurso.
 - Colunas: CPU, Memória, Leitura de disco, Gravação de disco, Rede e GPU, com o total em cima do nome.
-  Com 1600 ou mais de largura entram PID, Threads e Identificadores. O clique na coluna ordena.
+  Com 1600 ou mais de largura, o técnico vê também PID, Threads e Identificadores. O clique na coluna ordena.
 - Por nome, a lista fica em grupos (Aplicativos, Segundo plano, Windows). Por outra coluna, vira uma lista só.
 - Cada processo tem a logo do próprio programa (o ícone do .exe), o nome e o .exe em cinza. Sem ícone, a janela genérica.
 - Não há linhas entre as fileiras. O fundo laranja claro aparece só em quem pesa.
@@ -617,7 +617,7 @@ const pid = id => id == 'system' ? 4 : 1200 + Object.keys(APPS).indexOf(id) * 13
 
 function processos() {
   const uso = USO[q.pc], ids = Object.keys(uso).filter(id => !v.fora.has(id) && !(v.semWin && APPS[id][3] == 2)), todos = ids.map(id => uso[id]), tudo = soma(Object.values(abertos()), 2), aperto = v.painel && !grande();
-  const cols = COLUNAS.filter(c => (larga() || !c[3]) && (!aperto || c[1] == 1 || c[1] == 2)), folga = larga() ? 1.18 : grande() ? .94 : 1;
+  const cols = COLUNAS.filter(c => (larga() && q.quem == 'tecnico' || !c[3]) && (!aperto || c[1] == 1 || c[1] == 2)), folga = larga() ? 1.18 : grande() ? .94 : 1;
   const maior = i => Math.max(i == 1 ? 300 : i > 2 && i < 6 ? .5 : 4, ...todos.map(x => x[i]));
   const texto = (i, x) => i == 1 ? tamanho(x) : i == 6 ? Math.round(x) + '%' : i > 6 ? inteiro(Math.round(x)) : taxa(x);
   // O fundo só aparece em quem pesa.
