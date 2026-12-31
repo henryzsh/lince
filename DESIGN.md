@@ -5,7 +5,7 @@ App de TI que acompanha PCs Windows escolhidos, mostra a saúde deles e explica 
 
 ## Público e voz
 Dois públicos na mesma tela: quem usa o PC e quem conserta.
-- **Camada simples, sempre visível:** o problema, o efeito e "O que fazer". Sem porcentagem, sigla de peça ou nome de arquivo (Word, não WINWORD). Em "Uso agora" há números, sempre com a palavra embaixo.
+- **Camada simples, sempre visível:** o problema, o efeito e "O que fazer". Sem porcentagem, sigla de peça ou nome de arquivo (Word, não WINWORD). Na tela do próprio PC há números, CPU, GPU e o nome do .exe em letra menor, pedido do dono.
 - **Detalhes técnicos, fechados:** confiança, números e passos do conserto.
 - Português simples e direto. "Não medido" quando não há dado, nunca "saudável".
 
@@ -37,6 +37,10 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: "Uso agora" segue a estrutura do Argus, com números, ícone e disco de cada programa e os dados da máquina. A palavra (Tranquilo, Alto, No limite) fica embaixo do número, e o aviso com "O que fazer" abre o painel.
 - 2026-12-31: a aba "Este PC" aparece só para o técnico. Para os outros, as partes ficam na barra de título. O nome da máquina vai para o painel.
 - 2026-12-31: protótipo em `docs/prototipo/este-pc.html`, com as medidas e o que falta ler.
+- 2026-12-31: a tela do próprio PC segue a organização do Argus, bem minimalista, pedido do dono. Substitui as três decisões de hoje sobre Uso agora, Peças e Falhas. Busca no meio do topo e, embaixo, links simples: Processos, Desempenho, Serviços, Inicialização, Conexões, Histórico, Componentes, Configurações e Sobre.
+- 2026-12-31: Processos mostra a logo do próprio programa e as colunas CPU, Memória, Leitura, Gravação, Rede e GPU. A setinha abre as partes do programa.
+- 2026-12-31: explicação só no clique. O problema aparece em uma linha no painel e no rodapé (escolha do Claude).
+- 2026-12-31: Componentes mostra a saúde das peças, e Histórico junta as falhas (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?
