@@ -1,6 +1,6 @@
 //! Configurações e Sobre.
 use super::{clique, componentes::primeira_maiuscula, pecas::*, Tela};
-use crate::{dados::{vale, Pedido, Situacao, BARRA, CARTAO, CONTINUAR, ICONE, MESA}, historico::LIMITES, inicio::Cuidado, windows_api::{abrir_como_administrador, administrador, mudar_abertura, mudar_ajuste, notificar}};
+use crate::{atualizacao, dados::{vale, Pedido, Situacao, ATUALIZACAO, BARRA, CARTAO, CONTINUAR, ICONE, MESA}, historico::LIMITES, inicio::Cuidado, windows_api::{abrir_como_administrador, administrador, mudar_abertura, mudar_ajuste, notificar}};
 use gpui_kit::{component::{h_flex, scroll::ScrollableElement as _, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 
 const REPOSITORIO: &str = "https://github.com/henryzsh/lince";
@@ -8,7 +8,7 @@ const REPOSITORIO: &str = "https://github.com/henryzsh/lince";
 impl Tela {
     pub fn reler_locais(&mut self) {
         let exemplo = self.nucleo.exemplo;
-        for x in LIMITES.iter().map(|x| (x.0, true)).chain([CONTINUAR, ICONE, CARTAO, MESA, BARRA]) { self.ligados.entry(x.0).or_insert_with(|| if exemplo { x.1 } else { vale(x) }); }
+        for x in LIMITES.iter().map(|x| (x.0, true)).chain([CONTINUAR, ICONE, CARTAO, MESA, BARRA, ATUALIZACAO]) { self.ligados.entry(x.0).or_insert_with(|| if exemplo { x.1 } else { vale(x) }); }
     }
     pub fn ligado(&self, nome: &str) -> bool {
         self.ligados.get(nome).copied().unwrap_or(true)
@@ -25,6 +25,45 @@ impl Tela {
     }
     fn pedir(&self, p: Pedido) {
         if let Some(x) = &self.nucleo.pede { let _ = x.unbounded_send(p); }
+    }
+
+    /// Em cima de qualquer tela, quando há versão nova.
+    pub fn faixa_da_versao(&self, cx: &mut Context<Self>) -> Option<Div> {
+        let c = self.cores;
+        let n = atualizacao::nova().filter(|_| !self.depois)?;
+        let titulo = format!("Lince {} disponível", n.versao);
+        let base = |sub| self.linha_de_ajuste("download", &titulo, sub).mx(px(16.)).mb(px(12.));
+        if self.atualizando { return Some(base("Baixando. O Windows vai pedir sua permissão.")); }
+        Some(base("O Lince fecha, instala e abre de novo. Seus dados continuam.")
+            .child(botao(&c, "depois", "Depois", false).on_click(cx.listener(|t, _, _, cx| { t.depois = true; cx.notify(); })))
+            .child(botao(&c, "atualizar", "Atualizar", true).on_click(cx.listener(move |t, _, _, cx| t.atualizar(n.clone(), cx)))))
+    }
+
+    fn atualizar(&mut self, n: atualizacao::Nova, cx: &mut Context<Self>) {
+        self.atualizando = true;
+        let instalar = cx.background_executor().spawn(async move { atualizacao::instalar(&n) });
+        cx.spawn(async move |this, cx| {
+            let r = instalar.await;
+            let _ = this.update(cx, |t, cx| match r {
+                Ok(()) => t.pedir(Pedido::Sair),
+                Err(e) => { t.atualizando = false; t.dizer(format!("Não atualizei: {e}. O Lince continua como estava."), cx); }
+            });
+        }).detach();
+        cx.notify();
+    }
+
+    fn procurar_versao(&mut self, cx: &mut Context<Self>) {
+        if self.nucleo.exemplo { return self.dizer("Nos dados de exemplo, nada é procurado.", cx); }
+        self.dizer("Procurando…", cx);
+        let procurar = cx.background_executor().spawn(async { atualizacao::procurar() });
+        cx.spawn(async move |this, cx| {
+            let r = procurar.await;
+            let _ = this.update(cx, |t, cx| match r {
+                Ok(Some(n)) => { t.depois = false; t.dizer(format!("Achei o Lince {}.", n.versao), cx); }
+                Ok(None) => t.dizer("Você já tem a versão mais nova.", cx),
+                Err(e) => t.dizer(format!("Não consegui procurar: {e}."), cx),
+            });
+        }).detach();
     }
 
     /// Desenho, nome e explicação. O botão ou a chave entra depois.
@@ -62,6 +101,7 @@ impl Tela {
                 let frase = if t.nucleo.exemplo { "Nos dados de exemplo, nada é enviado.".into() } else { match notificar("Teste do Lince", "Os avisos vão chegar assim. Clique para abrir o app.", "ajustes") { Ok(()) => "Aviso enviado.".to_string(), Err(e) => format!("Não consegui enviar: {e}") } };
                 t.dizer(frase, cx);
             }))))
+            .child(parte("Atualizações")).child(self.linha_de_ajuste("download", "Procurar versão nova", "Uma vez por dia, no GitHub. Nenhum dado deste PC vai junto.").child(self.chave("procurar-versao", "Procurar versão nova".into(), self.ligado(ATUALIZACAO.0), |t, l, _, cx| t.ligar(ATUALIZACAO.0, l, cx), cx)))
             .child(parte("Permissões")).child(self.linha_de_ajuste("shield", if adm { "Administrador" } else { "Usuário padrão" }, if adm { "Dá para mudar os programas que abrem para todas as contas deste PC." } else { "Mudar um programa que abre para todas as contas deste PC pede administrador." })
                 .when(!adm, |d| d.child(botao(&c, "administrador", "Abrir como administrador", false).on_click(cx.listener(|t, _, _, cx| {
                     if t.nucleo.exemplo { t.dizer("Nos dados de exemplo, nada é aberto.", cx) } else if abrir_como_administrador() { t.pedir(Pedido::Sair) } else { t.dizer("O Lince continua como usuário padrão.", cx) }
@@ -85,7 +125,7 @@ impl Tela {
                     .child("Mostra a saúde do seu PC e explica por que ele trava.").child(calmo(&c, "Está em testes e pode ter erros. Feito em 2026.")))
                 .child(v_flex().w(px(184.)).flex_shrink_0().gap(px(8.))
                     .child(botao(&c, "novidades", "Novidades", false).on_click(abre(cx, "/releases")))
-                    .child(botao(&c, "atualizacoes", "Verificar atualizações", false).on_click(abre(cx, "/releases/latest")))
+                    .child(botao(&c, "atualizacoes", "Verificar atualizações", false).on_click(cx.listener(|t, _, _, cx| t.procurar_versao(cx))))
                     .child(botao(&c, "sair", "Sair do Lince", false).on_click(cx.listener(|t, _, _, _| t.pedir(Pedido::Sair))))))
             .child(h_flex().gap(px(12.)).items_stretch()
                 .child(cartao(&c).flex_1().min_w(px(0.)).child(cima("site", lince(&c, Situacao::Atencao, 0, 40.).into_any_element(), "Site do Lince", "Endereço em breve").on_click(em_breve(cx)))

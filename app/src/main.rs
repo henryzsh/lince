@@ -1,5 +1,6 @@
 //! Lince: mostra a saúde deste PC e, no PC do técnico, a de todos os outros.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod atualizacao;
 mod dados;
 mod historico;
 mod inicio;
@@ -217,6 +218,7 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if !exemplo { atualizacao::vigiar(); }
     application().with_assets(Desenhos).run(move |cx| {
         gpui_kit::init(cx);
         cx.set_global(Aberta(None));

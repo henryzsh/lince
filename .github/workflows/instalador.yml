@@ -1,0 +1,74 @@
+# Testa e gera o instalador a cada envio. A assinatura só roda em uma tag v*, depois que a SignPath aceitar o projeto.
+# Para ligar, em Settings, Secrets and variables, Actions: o segredo SIGNPATH_TOKEN e as variáveis SIGNPATH_ORGANIZACAO,
+# SIGNPATH_PROJETO, SIGNPATH_POLITICA, SIGNPATH_CONFIG_PROGRAMAS e SIGNPATH_CONFIG_INSTALADOR.
+name: Instalador
+on:
+  push:
+  pull_request:
+permissions:
+  actions: read
+  contents: read
+env:
+  ASSINAR: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZACAO != '' }}
+jobs:
+  instalador:
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: cargo test --workspace --locked
+      - run: .\instalador.cmd
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sem-assinatura
+          path: target/release/Lince_*_x64-setup.exe
+          if-no-files-found: error
+
+      # Primeiro o que vai dentro do instalador: a SignPath não abre um instalador do NSIS para assinar.
+      - uses: actions/upload-artifact@v7
+        if: env.ASSINAR == 'true'
+        id: programas
+        with:
+          name: programas-sem-assinatura
+          path: |
+            target/release/lince.exe
+            target/release/lince-agente.exe
+            target/release/uninstall.exe
+          if-no-files-found: error
+      - uses: signpath/github-action-submit-signing-request@v3
+        if: env.ASSINAR == 'true'
+        with:
+          api-token: ${{ secrets.SIGNPATH_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZACAO }}
+          project-slug: ${{ vars.SIGNPATH_PROJETO }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLITICA }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_CONFIG_PROGRAMAS }}
+          github-artifact-id: ${{ steps.programas.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 1500
+          output-artifact-directory: target/release
+      - run: .\instalador.cmd assinado
+        if: env.ASSINAR == 'true'
+      - uses: actions/upload-artifact@v7
+        if: env.ASSINAR == 'true'
+        id: instalador
+        with:
+          name: instalador-sem-assinatura
+          path: target/release/Lince_*_x64-setup.exe
+          if-no-files-found: error
+      - uses: signpath/github-action-submit-signing-request@v3
+        if: env.ASSINAR == 'true'
+        with:
+          api-token: ${{ secrets.SIGNPATH_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZACAO }}
+          project-slug: ${{ vars.SIGNPATH_PROJETO }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLITICA }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_CONFIG_INSTALADOR }}
+          github-artifact-id: ${{ steps.instalador.outputs.artifact-id }}
+          wait-for-completion-timeout-in-seconds: 1500
+          output-artifact-directory: assinado
+      - uses: actions/upload-artifact@v7
+        if: env.ASSINAR == 'true'
+        with:
+          name: assinado
+          path: assinado
+          if-no-files-found: error

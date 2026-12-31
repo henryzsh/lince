@@ -64,6 +64,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: Componentes completo, pedido do dono: Saúde das peças, Monitores, Bandeja do sistema e Limites. Os monitores vêm desligados, atualizam a cada 2 segundos e somem quando algo ocupa a tela inteira. O resumo do ícone usa a dica do próprio Windows (escolha do Claude).
 - 2026-12-31: Inicialização desativa como o Gerenciador de Tarefas, sem apagar nada. Desativar o Lince ou a Segurança do Windows pergunta antes (escolha do Claude).
 - 2026-12-31: Todos os PCs sem nenhum PC mostra o lince e os passos de Adicionar PC, com o convite, no lugar de uma mensagem com botão (pedido do dono; desenho do Claude).
+- 2026-12-31: versão nova aparece em uma faixa em cima de qualquer tela, com Depois e Atualizar, e em um aviso do Windows por versão. Atualizar sempre pede um clique: o instalador ainda não tem assinatura digital (pedido do dono; desenho do Claude).
 
 ## Em aberto
 - O que evitar no visual?

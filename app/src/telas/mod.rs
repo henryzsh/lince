@@ -58,6 +58,9 @@ pub struct Tela {
     abre: bool,
     recado: String,
     copiado: bool,
+    /// Baixando a versão nova, e se a pessoa deixou para depois.
+    atualizando: bool,
+    depois: bool,
     /// O que acabou de acontecer, por alguns segundos. O número diz qual frase o relógio apaga.
     frase: (u64, String),
     foco: FocusHandle,
@@ -80,7 +83,7 @@ impl Tela {
         foco.focus(window, cx);
         let mut t = Self {
             cores: cores(), pagina: Pagina::EstePc, local: Default::default(), estado: None, escolhido: None, detalhe: None, erro: None,
-            vez: 0, abertos: HashSet::new(), falha: None, vista: None, aspecto: None, semana: false, mira: None, area: Default::default(), ligados: HashMap::new(), busca, avisos: vec![], abre: false, recado: String::new(), copiado: false, frase: (0, String::new()), foco, largura: px(1280.), dica: "", nucleo,
+            vez: 0, abertos: HashSet::new(), falha: None, vista: None, aspecto: None, semana: false, mira: None, area: Default::default(), ligados: HashMap::new(), busca, avisos: vec![], abre: false, recado: String::new(), copiado: false, atualizando: false, depois: false, frase: (0, String::new()), foco, largura: px(1280.), dica: "", nucleo,
         };
         t.vestir(window, cx);
         t.medir(cx);
@@ -303,7 +306,7 @@ impl Render for Tela {
             (Pagina::Adicionar, _) => self.adicionar(cx),
         };
         v_flex().id("lince").track_focus(&self.foco).on_key_down(cx.listener(Self::tecla)).relative().size_full().bg(c.fundo).text_color(c.tinta).font_family("Segoe UI").text_size(px(14.))
-            .child(self.cabecalho(largura, cx)).child(self.links(cx)).child(corpo).child(self.rodape(cx))
+            .child(self.cabecalho(largura, cx)).child(self.links(cx)).children(self.faixa_da_versao(cx)).child(corpo).child(self.rodape(cx))
             .when(!self.frase.1.is_empty(), |d| d.child(h_flex().absolute().left_0().right_0().bottom(px(44.)).justify_center()
                 .child(div().id("frase").role(Role::Status).max_w(relative(0.86)).px(px(16.)).py(px(9.)).rounded(px(6.)).bg(c.tinta).text_color(c.papel).child(self.frase.1.clone()))))
     }

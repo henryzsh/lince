@@ -55,6 +55,8 @@ pub const ICONE: (&str, bool) = ("Icone", true);
 pub const CARTAO: (&str, bool) = ("Cartao", true);
 pub const MESA: (&str, bool) = ("MonitorMesa", false);
 pub const BARRA: (&str, bool) = ("MonitorBarra", false);
+/// Procurar versão nova uma vez por dia.
+pub const ATUALIZACAO: (&str, bool) = ("ProcurarVersao", true);
 pub fn vale(x: (&str, bool)) -> bool {
     ajuste(x.0, x.1 as u32) == 1
 }

@@ -3,6 +3,7 @@ pub mod exemplo;
 pub mod regras;
 pub mod sinais;
 
+pub use lince_comum::canal::hex;
 use lince_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, VERSAO};
 pub use lince_comum::{Disco, Evento, Falha, Programa, Situacao, Uso, Volume};
 use regras::{Problema, Regras};

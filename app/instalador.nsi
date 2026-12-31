@@ -1,5 +1,6 @@
 ; Um instalador para os dois papéis. Gere com instalador.cmd, na raiz.
 ; Sem janelas: Lince-setup.exe /S /TECNICO=1   ou   /S /CONVITE="NOME CHAVE"
+; /ABRIR é de quem atualiza pelo app: espera o Lince sair e, no fim, abre de novo.
 Unicode true
 !include MUI2.nsh
 !include LogicLib.nsh
@@ -21,10 +22,17 @@ VIProductVersion "${VERSAO}.0"
 VIAddVersionKey "ProductName" "Lince"
 VIAddVersionKey "FileDescription" "Instalador do Lince"
 VIAddVersionKey "FileVersion" "${VERSAO}"
+VIAddVersionKey "ProductVersion" "${VERSAO}"
 VIAddVersionKey "LegalCopyright" ""
+
+; Para assinar: a primeira passada deixa o desinstalador em target\release, e a segunda, com /DASSINADO, leva o já assinado.
+!ifndef ASSINADO
+  !uninstfinalize 'cmd /c copy /y "%1" "..\target\release\uninstall.exe" >nul'
+!endif
 
 Var Tecnico  ; 1 no PC do técnico
 Var Convite  ; "NOME CHAVE", copiado da tela Adicionar PC
+Var Reabrir  ; 1 com /ABRIR
 Var Saida    ; o que o agente respondeu
 Var CaixaTecnico
 Var CampoConvite
@@ -104,9 +112,26 @@ Function .onInit
   ${IfNot} ${Errors}
     StrCpy $Tecnico $1
   ${EndIf}
+  ClearErrors
+  ${GetOptions} $0 "/ABRIR" $1
+  ${IfNot} ${Errors}
+    StrCpy $Reabrir 1
+  ${EndIf}
   ${GetOptions} $0 "/CONVITE=" $Convite
   ${If} $Convite != ""
     StrCpy $Tecnico 0
+  ${EndIf}
+FunctionEnd
+
+; Dando certo ou não, quem pediu a atualização volta a ter o Lince aberto.
+Function .onInstSuccess
+  ${If} $Reabrir == 1
+    Call Abrir
+  ${EndIf}
+FunctionEnd
+Function .onInstFailed
+  ${If} $Reabrir == 1
+    Call Abrir
   ${EndIf}
 FunctionEnd
 
@@ -172,12 +197,28 @@ Function SairDoPapel
 FunctionEnd
 
 Section
+  ${If} $Reabrir == 1
+  ${AndIf} ${FileExists} "$INSTDIR\lince.exe"
+    ${For} $1 1 60
+      ClearErrors
+      FileOpen $0 "$INSTDIR\lince.exe" a
+      ${IfNot} ${Errors}
+        FileClose $0
+        ${ExitFor}
+      ${EndIf}
+      Sleep 500
+    ${Next}
+  ${EndIf}
   !insertmacro EsperarFechar
   SetOutPath $INSTDIR
   File "${EXE}"
   File "..\target\release\lince-agente.exe"
   File /oname=LICENCA.txt "..\LICENSE"
-  WriteUninstaller "$INSTDIR\uninstall.exe"
+  !ifdef ASSINADO
+    File "..\target\release\uninstall.exe"
+  !else
+    WriteUninstaller "$INSTDIR\uninstall.exe"
+  !endif
   CreateShortcut "$SMPROGRAMS\Lince.lnk" "$INSTDIR\lince.exe"
 
   WriteRegStr HKLM "${DESINSTALAR}" "DisplayName" "Lince"

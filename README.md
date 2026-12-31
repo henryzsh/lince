@@ -58,7 +58,9 @@ O mesmo arquivo serve para todos os PCs e pede permissão de administrador. No f
 > [!NOTE]
 > O instalador ainda não tem assinatura digital. O Windows pode mostrar um aviso antes de abrir, e um PC com o Controle Inteligente de Aplicativos ligado pode bloquear o Lince.
 
-**Para atualizar**, saia do Lince (botão direito no ícone perto do relógio, **Sair**) e rode o instalador novo por cima. Ele mantém o papel do PC e os dados.
+**Para atualizar**, clique em **Atualizar** quando o Lince avisar que há versão nova. Ele baixa, confere o arquivo, instala e abre de novo, e o Windows pede permissão de administrador. O papel do PC e os dados continuam. Em cada PC acompanhado, alguém precisa fazer isso nele.
+
+O aviso existe a partir da 0.1.2. Nas versões anteriores, saia do Lince (botão direito no ícone perto do relógio, **Sair**) e rode o instalador novo por cima.
 
 **Para remover**, use Aplicativos instalados, nas Configurações do Windows. O agente e as medições guardadas naquele PC também são apagados.
 
@@ -101,7 +103,18 @@ O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.
 | **Fica só no PC** | A lista completa de programas abertos e instalados; o uso do PC, com rede e GPU, guardado por 7 dias |
 | **Nunca é coletado** | Sites, títulos de janelas, arquivos, teclas e a tela |
 
+Uma vez por dia, o Lince pergunta ao GitHub se há versão nova. Nenhum dado do PC vai junto, e dá para desligar em Configurações, Atualizações.
+
 Não há telemetria. Instale só com a autorização da empresa e avise quem usa o PC.
+
+## Code signing policy
+
+Política de assinatura de código. As versões publicadas até agora **não são assinadas**. O pedido à SignPath Foundation, que assina projetos de código aberto de graça, está em preparação. Se for aceito, vale o seguinte:
+
+- Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+- Só é assinado o que o GitHub gerou a partir do código deste repositório, e cada versão é aprovada à mão.
+- Quem escreve, revisa e aprova: [henryzsh](https://github.com/henryzsh).
+- O que o programa envia e para quem está em [Privacidade](#privacidade).
 
 ## Problemas comuns
 
@@ -140,7 +153,7 @@ A interface usa o [GPUI Kit](https://gpui-kit.com/), e os dados ficam em SQLite.
 
 ## Situação
 
-Versão 0.1.1, em testes. O envio entre PCs foi testado com o app e o agente no mesmo computador; falta usar em uma rede com vários PCs. Os limites das regras ainda precisam de ajuste com máquinas reais.
+Versão 0.1.2, em testes. O envio entre PCs foi testado com o app e o agente no mesmo computador; falta usar em uma rede com vários PCs. Os limites das regras ainda precisam de ajuste com máquinas reais.
 
 Achou um erro? Conte em [Problemas](https://github.com/henryzsh/lince/issues).
 

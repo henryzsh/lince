@@ -4064,7 +4064,7 @@ dependencies = [
 
 [[package]]
 name = "lince"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures",
  "gpui-kit",
@@ -4072,6 +4072,7 @@ dependencies = [
  "lince-agente",
  "lince-central",
  "raw-window-handle",
+ "serde_json",
  "time",
  "tray-icon",
  "windows 0.62.2",
@@ -4082,7 +4083,7 @@ dependencies = [
 
 [[package]]
 name = "lince-agente"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "lince-central",
  "lince-comum",
@@ -4092,12 +4093,13 @@ dependencies = [
  "time",
  "windows-service",
  "windows-sys 0.59.0",
+ "winresource",
  "wmi",
 ]
 
 [[package]]
 name = "lince-central"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "lince-comum",
  "rusqlite",
@@ -4109,7 +4111,7 @@ dependencies = [
 
 [[package]]
 name = "lince-comum"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "serde",
  "serde_json",
