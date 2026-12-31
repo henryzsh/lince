@@ -11,9 +11,9 @@ def png(svg, lado):
                         f"--window-size={lado},{lado}", f"--screenshot={t/'s.png'}", (t / "p.html").as_uri()], check=True, capture_output=True)
         return (t / "s.png").read_bytes()
 
-# Até 32 px, o desenho simples: listras e boca virariam borrão.
+# O mesmo lince do topo do app, em todos os tamanhos.
 tamanhos = [16, 20, 24, 32, 48, 64, 256]
-imagens = [png("lince-pequeno.svg" if n <= 32 else "lince.svg", n) for n in tamanhos]
+imagens = [png("lince-atencao.svg", n) for n in tamanhos]
 topo, dados, onde = struct.pack("<HHH", 0, 1, len(imagens)), b"", 6 + 16 * len(imagens)
 for n, i in zip(tamanhos, imagens):
     topo += struct.pack("<BBBBHHII", n % 256, n % 256, 0, 0, 1, 32, len(i), onde + len(dados))

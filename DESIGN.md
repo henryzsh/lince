@@ -10,7 +10,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - Português simples e direto. "Não medido" quando não há dado, nunca "saudável".
 
 ## Marca
-- Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; nos ícones do Windows até 32 px, usar `lince-pequeno.svg`. No topo e em Sobre ela nunca muda; só no recado os olhos mostram o estado do PC. Ícones do Windows: `app/icons/gerar.py`.
+- Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; o ícone do Windows, em todos os tamanhos, é o mesmo lince do topo do app, `lince-atencao.svg` (pedido do dono). No topo e em Sobre ela nunca muda; só no recado os olhos mostram o estado do PC. Ícones do Windows: `app/icons/gerar.py`.
 - Verde dos olhos: na marca e, nas telas, só no que está escolhido, ligado ou certo. No claro ele é mais escuro (`#47760f`), para dar leitura.
 - Cores: `cores()` em `app/src/telas/pecas.rs`, só claras por enquanto. Tudo em Segoe UI, sem negrito nos títulos; números grandes na versão leve.
 - O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador, rede e GPU têm cor própria.
