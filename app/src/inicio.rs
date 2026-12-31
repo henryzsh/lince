@@ -71,6 +71,14 @@ fn alvo_do_comando(c: &str) -> Option<String> {
     (!alvo.is_empty()).then_some(alvo)
 }
 
+/// Discord e outros abrem por um Update.exe vizinho, que recebe o nome do programa: `Update.exe --processStart Discord.exe`.
+fn aberto_pelo_update(c: &str) -> Option<String> {
+    let update = alvo_do_comando(c)?;
+    let (pasta, arquivo) = update.rsplit_once('\\')?;
+    if !arquivo.eq_ignore_ascii_case("update.exe") { return None; }
+    Some(format!("{pasta}\\{}", alvo_do_comando(c.split_once("--processStart ")?.1)?))
+}
+
 /// Troca %ProgramFiles% pelo valor. O que não existe fica como está.
 fn expandir(t: &str) -> String {
     let mut partes = t.split('%');
@@ -119,7 +127,8 @@ fn juntar(apps: Vec<App>, achados: Vec<Achado>, windows: &str) -> Vec<Programa> 
         let certo = alvo.as_ref().filter(|a| !a.starts_with(windows) && quantos.get(*a).copied().unwrap_or(1) == 1);
         // O atalho que o próprio Lince cria leva ao menu Iniciar, sem dizer o .exe: aí vale o nome.
         let atalho = certo.is_none() && matches!(x.cadastro, Cadastro::Windows { chave: LIBERADOS_PASTA, .. });
-        let onde = v.iter().position(|(p, a, pac)| pacote.is_some() && *pac == pacote || certo.is_some() && a.as_ref() == certo || atalho && p.app.is_some() && nome_de_arquivo(&p.nome).eq_ignore_ascii_case(&x.nome));
+        let onde = v.iter().position(|(p, a, pac)| pacote.is_some() && *pac == pacote || certo.is_some() && a.as_ref() == certo || atalho && p.app.is_some() && nome_de_arquivo(&p.nome).eq_ignore_ascii_case(&x.nome))
+            .or_else(|| { let a = minusculo(&aberto_pelo_update(&x.comando)).filter(|a| quantos.get(a) == Some(&1))?; v.iter().position(|(_, b, _)| b.as_ref() == Some(&a)) });
         match onde {
             Some(i) => {
                 let p = &mut v[i].0;
@@ -377,6 +386,17 @@ mod testes {
         let r: Vec<_> = v.iter().map(|p| (p.nome.as_str(), p.ligado, p.cadastros.len())).collect();
         assert_eq!(r, [("Chrome", true, 2), ("Word", false, 0), ("Um", false, 0), ("Dois", false, 0), ("Teams", true, 1), ("Mesmo", true, 1), ("Vigia", true, 2)]);
         assert!(v[0].comando.ends_with("--sem-janela"));
+    }
+
+    #[test]
+    fn junta_quem_abre_pelo_update() {
+        let comando = r#""C:\d\Update.exe" --processStart Discord.exe --process-start-args "--start-inactive""#;
+        for alvo in [r"C:\d\Discord.exe", r"C:\d\Update.exe"] {
+            let v = juntar(vec![app("Discord", alvo)], vec![achado("Discord", comando, true, false)], r"c:\windows\");
+            assert_eq!(v.iter().map(|p| (p.nome.as_str(), p.ligado, p.cadastros.len())).collect::<Vec<_>>(), [("Discord", true, 1)], "{alvo}");
+        }
+        assert_eq!(aberto_pelo_update(r#""C:\d\Update.exe" --processStart "Meu App.exe""#).as_deref(), Some(r"C:\d\Meu App.exe"));
+        assert_eq!([r"C:\d\Update.exe", r"C:\d\Update.exe --processStart", r"C:\d\a.exe --processStart b.exe"].map(aberto_pelo_update), [None, None, None]);
     }
 
     #[test]
