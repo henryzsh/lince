@@ -15,7 +15,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - Cores: `cores()` em `app/src/telas/pecas.rs`, só claras por enquanto. Tudo em Segoe UI, sem negrito nos títulos; números grandes na versão leve.
 - O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador, rede e GPU têm cor própria.
 - Ícones: Lucide, em `app/icons/lucide`.
-- A janela nunca rola inteira: rolam a lista, o painel e as folhas de Adicionar e Ajustes.
+- A janela nunca rola inteira: rolam a lista, o painel e as folhas de Adicionar, Componentes, Configurações e Sobre.
 - Estado sempre com texto além da cor: bolinha vermelha = problema ou atenção, verde = tudo certo, vazada = juntando dados. No lince, a bolinha vermelha é uma notificação.
 
 ## Referências
@@ -59,6 +59,10 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: sem a coluna Rede por programa: o Windows só informa isso a quem é administrador. As colunas se chamam Leitura e Gravação, sem "de disco", porque o Windows conta junto o que não é disco (escolha do Claude).
 - 2026-12-31: fechar um programa pergunta antes, pede como o X da janela e só força se a pessoa confirmar de novo. Peças do Windows, o antivírus da Microsoft e o Lince não têm o botão (escolha do Claude).
 - 2026-12-31: os botões de "Como resolver" só fecham um programa, abrem uma tela das Configurações do Windows ou copiam o recado para o técnico. Reparar o Office e acompanhar 7 dias ficam para depois de testar em um Windows de verdade (escolha do Claude).
+- 2026-12-31: as sete telas e Todos os PCs em Rust, pedido do dono: fazer tudo e ele testa na máquina dele. Os links mostram todas. Ajustes do técnico virou parte de Configurações.
+- 2026-12-31: o histórico deste PC guarda uma medida por minuto por 7 dias, em um arquivo só dele, e as falhas vêm de 30 dias. O arquivo do agente só abre para administradores (escolha do Claude).
+- 2026-12-31: Componentes tem só Saúde das peças e Limites. Monitores e Bandeja do sistema, que estão no protótipo, ficam para depois (escolha do Claude).
+- 2026-12-31: Inicialização desativa como o Gerenciador de Tarefas, sem apagar nada. Desativar o Lince ou a Segurança do Windows pergunta antes (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?

@@ -1,16 +1,16 @@
-//! O próprio PC: Processos, Histórico e Componentes. Desenho em docs/prototipo/este-pc.html.
+//! O próprio PC: Processos, e o que as outras telas dele têm em comum. Desenho em docs/prototipo/este-pc.html.
 use super::{diagnostico::{confianca, num}, pecas::*, solucoes::{solucoes, Faz, Passo}, Tela};
-use crate::{dados::{fuso, situacao, Local, Maquina, Situacao, MINIMO}, leitura::{abrir_configuracoes, fechar, Fechou}, processos::{total, Consumo, Grupo, Item}};
+use crate::{dados::{fuso, situacao, Local, Maquina, Situacao, MINIMO}, inicio::Programa, leitura::{abrir_configuracoes, fechar, Extras, Fechou}, processos::{total, Consumo, Grupo, Item}};
 use gpui_kit::{component::{h_flex, scroll::ScrollableElement as _, tooltip::Tooltip, v_flex, Sizable}, prelude::FluentBuilder as _, *};
 use lince_agente::sistema::agora;
 use lince_central::{regras::{Nivel, Problema, Valor}, Diagnostico};
 use std::{collections::{HashMap, HashSet, VecDeque}, time::Duration};
 
-const PONTOS: usize = 60;
+pub const PONTOS: usize = 60;
 const GRUPOS: [(Grupo, &str); 3] = [(Grupo::Aplicativos, "Aplicativos"), (Grupo::SegundoPlano, "Segundo plano"), (Grupo::Windows, "Windows")];
 
 #[derive(Clone, Copy, PartialEq, Default)]
-pub enum Parte { #[default] Processos, Historico, Componentes }
+pub enum Parte { #[default] Processos, Desempenho, Inicializacao, Historico, Componentes, Configuracoes, Sobre }
 
 #[derive(Clone, Copy, PartialEq, Default)]
 enum Coluna { #[default] Nome, Pid, Cpu, Memoria, Leitura, Gravacao, Gpu, Threads, Identificadores }
@@ -53,12 +53,15 @@ enum Pergunta { #[default] Nenhuma, Fechar, Fechando, Insistir }
 pub struct EstePc {
     pub parte: Parte,
     /// CPU, memória, disco, rede e GPU. `None` é "não medido".
-    curvas: [VecDeque<Option<f64>>; 5],
-    itens: Vec<Item>,
+    pub curvas: [VecDeque<Option<f64>>; 5],
+    /// Quanto da CPU era do próprio Windows, para o gráfico de Desempenho.
+    pub kernel: VecDeque<Option<f64>>,
+    pub extras: Extras,
+    pub itens: Vec<Item>,
     /// CPU e memória do último minuto de cada programa, para o painel dele.
-    por_item: HashMap<String, VecDeque<(f64, f64)>>,
-    maquina: Maquina,
-    diagnostico: Option<Box<Diagnostico>>,
+    pub por_item: HashMap<String, VecDeque<(f64, f64)>>,
+    pub maquina: Maquina,
+    pub diagnostico: Option<Box<Diagnostico>>,
     /// Vazio: aberto quando há largura.
     painel: Option<bool>,
     escolhido: Option<String>,
@@ -69,12 +72,22 @@ pub struct EstePc {
     ordem: Coluna,
     sobe: bool,
     pub sem_windows: bool,
+    /// O que Desempenho e Histórico mostram: a posição em `curvas`.
+    pub recurso: usize,
+    pub hist: usize,
+    pub hist_falhas: bool,
+    /// Em Componentes: a peça aberta e se está em Limites.
+    pub peca: Option<usize>,
+    pub limites: bool,
+    /// Quem abre com o PC, na ordem de quando a pessoa entrou na tela.
+    pub inicio: Option<Vec<Programa>>,
 }
 
 impl Default for EstePc {
     fn default() -> Self {
-        Self { parte: Parte::Processos, curvas: Default::default(), itens: vec![], por_item: HashMap::new(), maquina: Default::default(), diagnostico: None, painel: None, escolhido: None, problemas: false,
-            pergunta: Pergunta::Nenhuma, abertos: HashSet::new(), fechados: HashSet::new(), ordem: Nome, sobe: true, sem_windows: false }
+        Self { parte: Parte::Processos, curvas: Default::default(), kernel: VecDeque::new(), extras: Extras::default(), itens: vec![], por_item: HashMap::new(), maquina: Default::default(), diagnostico: None, painel: None, escolhido: None, problemas: false,
+            pergunta: Pergunta::Nenhuma, abertos: HashSet::new(), fechados: HashSet::new(), ordem: Nome, sobe: true, sem_windows: false,
+            recurso: 0, hist: 0, hist_falhas: false, peca: None, limites: false, inicio: None }
     }
 }
 
@@ -83,9 +96,11 @@ impl EstePc {
         match l {
             Local::Maquina(m) => self.maquina = m,
             Local::Diagnostico(d) => self.diagnostico = Some(d),
-            Local::Medida { uso, rede, gpu, itens } => {
+            Local::Medida { uso, rede, gpu, itens, extras } => {
                 let p = |x: Option<u8>| x.map(f64::from);
                 for (curva, v) in self.curvas.iter_mut().zip([p(uso.cpu), p(uso.mem), p(uso.disco), Some(rede), gpu]) { guardar(curva, v); }
+                guardar(&mut self.kernel, extras.kernel);
+                self.extras = extras;
                 let Some(itens) = itens else { return };
                 self.por_item.retain(|k, _| itens.iter().any(|x| x.chave == *k));
                 for x in &itens { guardar(self.por_item.entry(x.chave.clone()).or_default(), (x.uso.cpu, x.uso.mem_mb)); }
@@ -98,8 +113,22 @@ impl EstePc {
     fn item(&self) -> Option<&Item> {
         self.itens.iter().find(|x| Some(&x.chave) == self.escolhido.as_ref())
     }
-    fn agora(&self, i: usize) -> Option<f64> {
+    pub fn agora(&self, i: usize) -> Option<f64> {
         self.curvas[i].back().copied().flatten()
+    }
+    /// O teto do gráfico: 100%, ou o maior valor da rede no último minuto.
+    pub fn teto(&self, i: usize) -> f64 {
+        if i == 3 { self.curvas[3].iter().flatten().fold(1., |a: f64, b| a.max(*b)).ceil() } else { 100. }
+    }
+    /// O valor de agora e a unidade.
+    pub fn valor(&self, i: usize) -> (String, String) {
+        let total_gb = self.maquina.mem_mb as f64 / 1024.;
+        match (i, self.agora(i)) {
+            (_, None) => ("–".into(), String::new()),
+            (1, Some(v)) if total_gb > 0. => (virgula(total_gb * v / 100.), format!("/ {} GB", virgula(total_gb))),
+            (3, Some(v)) => (virgula(v), "MB/s".into()),
+            (_, Some(v)) => (format!("{v:.0}"), "%".into()),
+        }
     }
     pub fn com_painel(&self, largura: Pixels) -> bool {
         self.painel.unwrap_or(grande(largura))
@@ -114,11 +143,11 @@ fn guardar<T>(l: &mut VecDeque<T>, v: T) {
     if l.len() == PONTOS { l.pop_front(); }
     l.push_back(v);
 }
-fn grande(l: Pixels) -> bool { l >= px(1050.) }
-fn larga(l: Pixels) -> bool { l >= px(1600.) }
+pub fn grande(l: Pixels) -> bool { l >= px(1050.) }
+pub fn larga(l: Pixels) -> bool { l >= px(1600.) }
 
 /// Um texto numa caixa que cede largura e corta com reticências.
-fn corta(texto: impl Into<SharedString>) -> Div {
+pub fn corta(texto: impl Into<SharedString>) -> Div {
     div().min_w(px(0.)).truncate().child(texto.into())
 }
 
@@ -128,20 +157,23 @@ impl Tela {
         let e = &self.local;
         let margem = px(if grande(largura) { 16. } else { 12. });
         let corpo = v_flex().flex_1().min_h(px(0.)).px(margem).pt(px(4.)).pb(px(12.)).gap(px(12.));
-        let rola = |nome: &'static str, d: Div| div().id(nome).flex_1().min_h(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().pb(px(14.)).child(d.max_w(px(860.)).w_full().mx_auto()))
-            .into_any_element();
-        match (e.parte, &e.diagnostico) {
-            (Parte::Processos, d) => corpo.children(d.as_ref().and_then(|d| self.recado_do_pc(d, largura, cx))).child(self.faixa(largura))
+        match e.parte {
+            Parte::Processos => corpo.children(e.diagnostico.as_ref().and_then(|d| self.recado_do_pc(d, largura, cx))).child(self.faixa(largura, cx))
                 .child(cartao(&c).flex_1().min_h(px(0.)).flex_row().child(self.tabela(largura, cx)).when(e.com_painel(largura), |d| d.child(self.lado(largura, cx)))),
-            (_, None) => corpo.child(calmo(&c, "Lendo os registros e as peças deste PC…")),
-            (Parte::Historico, Some(d)) => corpo.child(rola("historico", self.falhas(&d.linha_do_tempo, cx))),
-            (Parte::Componentes, Some(d)) => corpo.child(rola("componentes", self.componentes(d, true))),
+            Parte::Desempenho => corpo.child(self.desempenho(largura, cx)),
+            Parte::Inicializacao => self.inicializacao(corpo, largura, cx),
+            Parte::Historico => self.historico(corpo, largura, cx),
+            Parte::Componentes => corpo.child(self.componentes(largura, cx)),
+            Parte::Configuracoes => corpo.child(self.configuracoes(cx)),
+            Parte::Sobre => corpo.child(self.sobre(cx)),
         }.into_any_element()
     }
 
     pub fn ver_parte(&mut self, p: Parte, cx: &mut Context<Self>) {
         self.local.parte = p;
-        self.todas_as_falhas = false;
+        (self.falha, self.mira, self.local.peca, self.local.limites) = (None, None, None, false);
+        if p == Parte::Inicializacao { self.ler_inicio(cx); }
+        if p == Parte::Configuracoes { self.reler_ajustes(cx); }
         cx.notify();
     }
 
@@ -172,39 +204,18 @@ impl Tela {
     }
 
     // ---------- Os medidores ----------
-    fn faixa(&self, largura: Pixels) -> Div {
+    fn faixa(&self, largura: Pixels, cx: &mut Context<Self>) -> Div {
         let (c, e, g) = (self.cores, &self.local, grande(largura));
-        let total_gb = e.maquina.mem_mb as f64 / 1024.;
-        let nomes = [("CPU", c.cpu, COLUNAS[1].ajuda), ("Memória", c.mem, COLUNAS[2].ajuda), ("Disco", c.disco, "Quanto o disco está trabalhando"), ("Rede", c.rede, "Uso da internet e da rede"), ("GPU", c.gpu, COLUNAS[5].ajuda)];
-        cartao(&c).flex_row().flex_shrink_0().h(px(if larga(largura) { 130. } else if g { 128. } else { 96. })).children(nomes.into_iter().enumerate().map(|(i, (nome, cor, ajuda))| {
-            let v = e.agora(i);
-            let teto = if i == 3 { e.curvas[3].iter().flatten().fold(1., |a: f64, b| a.max(*b)).ceil() } else { 100. };
+        let ajudas = [COLUNAS[1].ajuda, COLUNAS[2].ajuda, "Quanto o disco está trabalhando", "Uso da internet e da rede", COLUNAS[5].ajuda];
+        cartao(&c).flex_row().flex_shrink_0().h(px(if larga(largura) { 130. } else if g { 128. } else { 96. })).children(c.recursos().into_iter().zip(ajudas).enumerate().map(|(i, ((nome, cor), ajuda))| {
             // Média de 10 segundos, para a palavra não ficar trocando.
-            let palavra = if i == 3 { if v.is_some() { "Entrada e saída" } else { "Não medido" } } else { em_palavras(media(e.curvas[i].iter().rev().take(10).flatten().map(|v| *v as u8))) };
-            let limite = palavra == "No limite";
-            let (valor, unidade) = match (i, v) {
-                (_, None) => ("–".into(), String::new()),
-                (1, Some(v)) if total_gb > 0. => (virgula(total_gb * v / 100.), format!("/ {} GB", virgula(total_gb))),
-                (3, Some(v)) => (virgula(v), "MB/s".into()),
-                (_, Some(v)) => (format!("{v:.0}"), "%".into()),
-            };
-            let canto = match i { 1 if total_gb > 0. => format!("{} GB", virgula(total_gb)), 3 => format!("{teto:.0} MB/s"), _ => "100%".into() };
-            let mut d = div();
-            d.style().flex_grow = Some(if i == 0 { 1.25 } else { 1. });
-            d.id(nome).role(Role::Group).aria_label(format!("{nome}: {valor} {unidade}. {palavra}")).relative().flex_basis(px(0.)).min_w(px(0.)).h_full().px(px(if g { 16. } else { 14. })).pt(px(if g { 12. } else { 8. }))
+            let nota = if i == 3 { if e.agora(3).is_some() { "Entrada e saída" } else { "Não medido" } } else { em_palavras(media(e.curvas[i].iter().rev().take(10).flatten().map(|v| *v as u8))) };
+            let (valor, unidade) = e.valor(i);
+            let canto = match i { 1 if e.maquina.mem_mb > 0 => format!("{} GB", virgula(e.maquina.mem_mb as f64 / 1024.)), 3 => format!("{:.0} MB/s", e.teto(3)), _ => "100%".into() };
+            let desenho = (e.curvas[i].iter().flatten().count() > 1).then(|| curva(nome, e.curvas[i].iter().map(|v| v.unwrap_or(0.)), e.teto(i), PONTOS, cor));
+            medidor(&c, Medidor { nome, cor, canto, valor, unidade, nota: nota.into(), limite: nota == "No limite", curva: desenho, de: if i > 2 { 0.58 } else { 0.44 }, escolhido: false }, g)
                 .when(i > 0, |d| d.border_l_1().border_color(c.linha)).tooltip(move |w, cx| Tooltip::new(ajuda).build(w, cx))
-                // A linha fina no alto é o teto da escala.
-                .child(div().absolute().top(px(24.)).left(relative(0.3)).right_0().h(px(1.)).bg(linear_gradient(90., linear_color_stop(c.linha.opacity(0.), 0.), linear_color_stop(c.linha, 0.5))))
-                .child(div().absolute().top(px(if g { 5. } else { 4. })).right(px(16.)).text_size(px(12.)).text_color(c.suave).child(canto))
-                .when(e.curvas[i].iter().flatten().count() > 1, |d| d.child(div().absolute().top(px(25.)).bottom_0().right_0().left(relative(if i > 2 { 0.58 } else { 0.44 }))
-                    .child(curva(nome, e.curvas[i].iter().map(|v| v.unwrap_or(0.)), teto, PONTOS, cor))
-                    .child(div().absolute().inset_0().bg(linear_gradient(90., linear_color_stop(c.papel, 0.), linear_color_stop(c.papel.opacity(0.), 0.45))))))
-                .child(v_flex().relative().gap(px(if g { 3. } else { 0. }))
-                    .child(h_flex().gap(px(8.)).items_center().text_size(px(13.)).child(div().size(px(7.)).rounded_full().bg(cor)).child(nome))
-                    .child(h_flex().items_baseline().gap(px(4.)).whitespace_nowrap()
-                        .child(div().text_size(px(if g { 35. } else { 27. })).line_height(relative(1.2)).font_weight(FontWeight::LIGHT).when(limite, |d| d.text_color(c.ruim)).child(valor))
-                        .child(div().text_size(px(if g { 16. } else { 14. })).font_weight(FontWeight::LIGHT).text_color(c.suave).child(unidade)))
-                    .child(div().text_size(px(12.)).text_color(if limite { c.ruim } else { c.suave }).child(palavra)))
+                .on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.local.recurso = i; t.ver_parte(Parte::Desempenho, cx); }))
         }))
     }
 
@@ -318,9 +329,12 @@ impl Tela {
     }
 
     /// O ícone do próprio programa. Sem ele, uma janela em branco.
-    fn logo(&self, x: &Item, lado: f32) -> AnyElement {
-        match &x.icone {
-            _ if x.exe.eq_ignore_ascii_case("lince.exe") => lince(&self.cores, Situacao::Atencao, 0, lado).into_any_element(),
+    pub fn logo(&self, x: &Item, lado: f32) -> AnyElement {
+        self.logo_de(&x.exe, x.icone.as_ref(), lado)
+    }
+    pub fn logo_de(&self, exe: &str, icone_dele: Option<&std::sync::Arc<RenderImage>>, lado: f32) -> AnyElement {
+        match icone_dele {
+            _ if exe.eq_ignore_ascii_case("lince.exe") => lince(&self.cores, Situacao::Atencao, 0, lado).into_any_element(),
             Some(i) => img(ImageSource::Render(i.clone())).size(px(lado)).flex_shrink_0().into_any_element(),
             None => icone("app-window").size(px(lado)).flex_shrink_0().text_color(self.cores.suave).into_any_element(),
         }
@@ -362,7 +376,7 @@ impl Tela {
             .child(div().id(SharedString::from(chave)).size_full().child(v_flex().size_full().overflow_y_scrollbar().child(dentro)))
     }
 
-    fn topo_do_lado(&self, figura: AnyElement, nome: String, sub: Vec<String>, fecha: bool, cx: Option<&mut Context<Self>>) -> Div {
+    pub fn topo_do_lado(&self, figura: AnyElement, nome: String, sub: Vec<String>, fecha: bool, cx: Option<&mut Context<Self>>) -> Div {
         let c = self.cores;
         h_flex().p(px(18.)).gap(px(14.)).items_center().child(figura)
             .child(v_flex().flex_1().min_w(px(0.)).child(titulo(nome, 19.)).children(sub.into_iter().filter(|x| !x.is_empty()).map(|x| corta(x).text_size(px(12.)).text_color(c.suave))))
@@ -389,7 +403,7 @@ impl Tela {
         ];
         v_flex().pb(px(12.)).child(self.topo_do_lado(icone("monitor").size(px(28.)).flex_shrink_0().into_any_element(), "Este PC".into(), vec![m.nome.clone()], false, None))
             .children(itens.into_iter().map(|(desenho, cor, nome, valor, sub)| h_flex().px(px(18.)).py(px(9.)).gap(px(14.)).items_center()
-                .child(div().size(px(36.)).flex().flex_shrink_0().items_center().justify_center().rounded(px(6.)).bg(cor.opacity(0.16)).text_color(cor).child(icone(desenho).size(px(18.))))
+                .child(quadro(desenho, cor))
                 .child(v_flex().flex_1().min_w(px(0.)).child(div().text_size(px(12.)).text_color(c.suave).child(nome)).child(valor).when(!sub.is_empty(), |d| d.child(div().text_size(px(12.)).text_color(c.suave).child(sub))))))
     }
 
@@ -401,7 +415,7 @@ impl Tela {
     }
 
     /// Um problema explicado, com os passos do conserto.
-    fn problema(&self, p: &Problema, com_titulo: bool, cx: &mut Context<Self>) -> Div {
+    pub fn problema(&self, p: &Problema, com_titulo: bool, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
         let s = if p.nivel == Nivel::Problema { Situacao::Problema } else { Situacao::Atencao };
         let passos = solucoes(p, &self.local.itens);
@@ -427,11 +441,13 @@ impl Tela {
             .child(v_flex().flex_1().min_w(px(0.)).child(x.titulo).child(div().text_size(px(12.)).text_color(c.suave).child(x.porque)))
             .children(x.botao.map(|(texto, faz)| botao(&c, SharedString::from(format!("passo-{id}-{i}")), texto, i == 0).h(px(30.)).px(px(12.)).text_size(px(13.)).on_click(cx.listener(move |t, _, w, cx| match &faz {
                 Faz::Fechar(chave) => {
+                    t.ver_parte(Parte::Processos, cx);
                     t.escolher_programa(None, w.viewport_size().width, cx);
                     t.escolher_programa(Some(chave.clone()), w.viewport_size().width, cx);
                     t.local.pergunta = Pergunta::Fechar;
                 }
                 Faz::Configuracoes(tela) => if t.nucleo.exemplo { t.dizer("Nos dados de exemplo, nada é aberto.", cx) } else if !abrir_configuracoes(tela) { t.dizer("Não consegui abrir as Configurações do Windows.", cx) },
+                Faz::Inicializacao => { t.limpar_busca(w, cx); t.ver_parte(Parte::Inicializacao, cx) }
                 Faz::CopiarRecado => t.copiar_recado(&p, cx),
             }))))
     }
@@ -529,9 +545,9 @@ impl Tela {
     }
 }
 
-fn pct(v: Option<f64>) -> String {
+pub fn pct(v: Option<f64>) -> String {
     v.map_or("–".into(), |v| format!("{v:.0}%"))
 }
-fn duracao(s: i64) -> String {
+pub fn duracao(s: i64) -> String {
     match s { ..3600 => format!("{} min", s / 60), ..172_800 => format!("{} h", s / 3600), _ => format!("{} dias", s / 86400) }
 }

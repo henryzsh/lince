@@ -260,5 +260,8 @@ Section "Uninstall"
   ; O que o app grava ao rodar. shortcut: só limpa a conta que desinstala; se outras usarem, varrer HKU.
   DeleteRegKey HKCU "Software\Classes\lince"
   DeleteRegKey HKCU "Software\Classes\AppUserModelId\io.github.lince"
+  DeleteRegKey HKCU "Software\Lince"
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Lince"
+  SetShellVarContext current
+  Delete "$LOCALAPPDATA\io.github.lince\uso.txt"
 SectionEnd

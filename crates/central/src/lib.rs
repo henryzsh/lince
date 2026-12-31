@@ -4,7 +4,7 @@ pub mod regras;
 pub mod sinais;
 
 use lince_comum::{canal::{self, Canal}, Lote, Ola, Registro, Resposta, Saude, VERSAO};
-pub use lince_comum::{Disco, Programa, Situacao, Uso, Volume};
+pub use lince_comum::{Disco, Evento, Falha, Programa, Situacao, Uso, Volume};
 use regras::{Problema, Regras};
 use sinais::{Historico, Ocorrencia};
 use rusqlite::{params, Connection, OptionalExtension};
@@ -77,6 +77,12 @@ pub struct Diagnostico {
     /// Médias de memória, disco e processador por hora, desde a meia-noite de 6 dias atrás.
     pub faixa: Vec<[Option<u8>; 3]>,
     pub ultimo: Option<Uso>,
+    /// Cada minuto medido em 7 dias, para os gráficos.
+    #[serde(skip)]
+    pub usos: Vec<Uso>,
+    /// Quem mais usava na última leitura, com os nomes que as pessoas conhecem.
+    #[serde(skip)]
+    pub programas: Vec<Programa>,
 }
 
 pub struct Central {
@@ -108,7 +114,9 @@ pub fn diagnosticar_historico(regras: &Regras, mut h: Historico, agora: i64, fus
         minutos_medidos: h.usos.len(),
         sinais: alvos.swap_remove(0).2, // o primeiro alvo é sempre o PC
         faixa: sinais::faixa(&h, agora, fuso),
-        ultimo: h.usos.pop(),
+        programas: h.programas.pop().map_or(vec![], |p| p.1.into_iter().filter(|x| !sinais::do_windows(&x.nome)).map(|x| Programa { nome: regras.nomes.programa(&x.nome), ..x }).collect()),
+        ultimo: h.usos.last().cloned(),
+        usos: h.usos,
         saude: h.saude,
     }
 }
@@ -257,11 +265,6 @@ impl Central {
     pub fn tipos_de_aviso(&self) -> rusqlite::Result<Vec<TipoDeAviso>> {
         let desligados = self.desligados()?;
         Ok(regras::AVISOS.iter().map(|&(tipo, nome)| TipoDeAviso { tipo, nome, ligado: !desligados.iter().any(|d| d == tipo) }).collect())
-    }
-
-    /// `true` só na primeira chamada com este nome, mesmo depois de reabrir o app.
-    pub fn primeira_vez(&self, nome: &str) -> rusqlite::Result<bool> {
-        self.banco().execute("INSERT OR IGNORE INTO ajustes VALUES('visto: ' || ?, 1)", [nome]).map(|n| n > 0)
     }
 
     /// Desligar não marca nada como avisado: ao ligar de novo, o que ainda vale avisa.
@@ -550,10 +553,8 @@ mod testes {
         let (c, p) = central("migra");
         c.contato(&[1; 32], "PC-1").unwrap();
         c.banco().execute_batch("ALTER TABLE pcs DROP COLUMN desde").unwrap();
-        assert!(c.primeira_vez("fechar").unwrap());
         drop(c);
         let c = Central::abrir(&p).unwrap();
-        assert!(!c.primeira_vez("fechar").unwrap());
         c.contato(&[2; 32], "PC-2").unwrap();
         assert_eq!(c.pcs().unwrap().len(), 2);
     }

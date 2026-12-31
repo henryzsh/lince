@@ -1,7 +1,8 @@
 //! O que as telas mostram: a leitura dos PCs da rede e a deste PC.
-use crate::{leitura::{self, Leitor}, processos::{juntar, Consumo, Grupo, Item, Parte}, windows_api::rede};
+use crate::{historico::{self, Ponto}, inicio, leitura::{self, Contadores, Extras, Leitor}, processos::{juntar, Consumo, Grupo, Item, Parte}, windows_api::{rede, Rota}};
 use lince_agente::{eventos, saude, sistema::{self, agora}};
-use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::Historico, Central, Diagnostico, Pc, Uso};
+use lince_central::{diagnosticar_historico, exemplo, regras::{Nivel, Problema, Regras}, sinais::{Historico, Ocorrencia}, Central, Diagnostico, Pc, Programa, Uso};
+use futures::channel::mpsc::UnboundedSender;
 use std::{io, path::Path, sync::{mpsc, Arc}, thread, time::{Duration, Instant}};
 
 /// Minutos medidos para falar em "% do tempo", igual a sinais.rs.
@@ -13,12 +14,19 @@ pub fn fuso() -> i64 {
     time::UtcOffset::current_local_offset().map_or(0, |f| f.whole_seconds().into())
 }
 
-/// Meia-noite, no fuso do técnico, do primeiro dos 7 dias.
-pub fn comeco(t: i64, fuso: i64) -> i64 {
-    ((t + fuso).div_euclid(86400) - 6) * 86400 - fuso
+/// O que as telas pedem ao app inteiro.
+pub enum Pedido {
+    Mostrar(Rota),
+    /// Ligou ou desligou "Continuar ao fechar a janela".
+    Continuar,
+    Sair,
 }
 
 pub struct Nucleo {
+    /// O uso deste PC por minuto.
+    pub historico: Arc<historico::Historico>,
+    /// Vazio quando não há app em volta, como nas fotos das telas.
+    pub pede: Option<UnboundedSender<Pedido>>,
     /// Só no PC do técnico.
     pub central: Option<Arc<Central>>,
     pub exemplo: bool,
@@ -30,7 +38,10 @@ impl Nucleo {
     pub fn exemplo() -> io::Result<Self> {
         let c = Central::abrir(Path::new(":memory:"))?;
         exemplo::encher(&c, fuso()).map_err(io::Error::other)?;
-        Ok(Self { central: Some(Arc::new(c)), exemplo: true, sem_porta: None })
+        let rh = c.pcs().ok().and_then(|l| l.into_iter().find(|p| p.nome == "RH")).and_then(|p| c.diagnosticar(p.id, agora(), fuso()).ok());
+        // A rede e a GPU o agente não envia: aqui são inventadas a partir da CPU.
+        let pontos = rh.map_or(vec![], |d| d.usos.iter().map(|u| Ponto::de(u, u.cpu.map(|c| c as f32 / 12.), u.cpu.map(|c| c as f32 * 0.6))).collect());
+        Ok(Self { central: Some(Arc::new(c)), exemplo: true, sem_porta: None, historico: Arc::new(historico::Historico::com(pontos)), pede: None })
     }
 }
 
@@ -46,6 +57,17 @@ pub fn situacao(problemas: &[Problema], minutos: usize) -> Situacao {
     }
 }
 
+pub type Campo = fn(&Uso) -> Option<u8>;
+/// O que o agente mede, na ordem em que as telas do técnico mostram.
+pub const CAMPOS: [Campo; 3] = [|u| u.mem, |u| u.disco, |u| u.cpu];
+
+/// Média e quanto do tempo passou de 90%.
+pub fn contas(v: impl Iterator<Item = u8>) -> Option<(u8, u8)> {
+    let (mut soma, mut cheios, mut n) = (0usize, 0usize, 0usize);
+    for x in v { (soma, cheios, n) = (soma + x as usize, cheios + (x > 90) as usize, n + 1); }
+    (n >= MINIMO).then(|| (((soma + n / 2) / n) as u8, (100 * cheios / n) as u8))
+}
+
 pub struct Linha {
     pub pc: Pc,
     pub situacao: Situacao,
@@ -53,15 +75,19 @@ pub struct Linha {
     pub minutos: usize,
     /// `None` se o PC parou de enviar: medida velha não é medida de agora.
     pub ultimo: Option<Uso>,
-    pub parado: bool,
     pub faixa: Vec<[Option<u8>; 3]>,
-    /// Quando foi cada falha dos 7 dias da faixa.
-    pub falhas: Vec<i64>,
+    /// As falhas de 7 dias, da mais recente à mais antiga.
+    pub falhas: Vec<Ocorrencia>,
+    /// Média e parte do tempo acima de 90%, de memória, disco e CPU. `None` sem 1 hora medida.
+    pub contas: [Option<(u8, u8)>; 3],
+    pub programas: Vec<Programa>,
+    /// O disco do Windows: se é SSD, e o espaço livre e total de C:.
+    pub ssd: Option<bool>,
+    pub espaco: Option<(u32, u32)>,
 }
 
 pub struct Estado {
     pub agora: i64,
-    pub comeco: i64,
     pub pcs: Vec<Linha>,
     pub aguardando: Vec<Pc>,
 }
@@ -80,7 +106,6 @@ type Res<T> = Result<T, String>;
 
 pub fn estado(c: &Central) -> Res<Estado> {
     let (t, fuso) = (agora(), fuso());
-    let comeco = comeco(t, fuso);
     let (mut pcs, mut aguardando) = (vec![], vec![]);
     for pc in c.pcs().map_err(|e| e.to_string())? {
         if !pc.aprovado {
@@ -91,14 +116,18 @@ pub fn estado(c: &Central) -> Res<Estado> {
         let parado = parado(t, &pc);
         pcs.push(Linha {
             situacao: situacao(&d.problemas, d.minutos_medidos),
-            falhas: d.linha_do_tempo.iter().map(|f| f.t).filter(|f| *f >= comeco).collect(),
+            contas: CAMPOS.map(|campo| contas(d.usos.iter().filter_map(campo))),
+            ssd: d.saude.as_ref().and_then(|s| s.discos.iter().find(|x| x.windows == Some(true)).or(s.discos.first())?.ssd),
+            espaco: d.saude.as_ref().and_then(|s| s.volumes.iter().find(|v| v.letra == 'C').map(|v| (v.livre_gb, v.total_gb))),
+            programas: d.programas,
+            falhas: d.linha_do_tempo.into_iter().filter(|f| f.t >= t - 7 * 86400).collect(),
             ultimo: d.ultimo.filter(|_| !parado),
-            pc, parado, problemas: d.problemas, minutos: d.minutos_medidos, faixa: d.faixa,
+            pc, problemas: d.problemas, minutos: d.minutos_medidos, faixa: d.faixa,
         });
     }
     // Piores primeiro: o problema mais grave, depois o mais urgente, depois a quantidade.
     pcs.sort_by_key(|l| (l.situacao, l.problemas.first().map(|p| p.quando), std::cmp::Reverse(l.problemas.len())));
-    Ok(Estado { agora: t, comeco, pcs, aguardando })
+    Ok(Estado { agora: t, pcs, aguardando })
 }
 
 /// `None` se o PC foi removido.
@@ -117,6 +146,10 @@ pub struct Maquina {
     pub video: Option<String>,
     pub rede: Option<String>,
     pub nucleos: usize,
+    /// Núcleos de verdade e soquetes.
+    pub fisicos: Option<(usize, usize)>,
+    pub virtualizacao: Option<bool>,
+    pub endereco: Option<String>,
     pub mem_mb: u32,
     /// Quando ligou, em segundos desde 1970.
     pub desde: i64,
@@ -124,7 +157,7 @@ pub struct Maquina {
 
 pub enum Local {
     Maquina(Maquina),
-    Medida { uso: Uso, rede: f64, gpu: Option<f64>, itens: Option<Vec<Item>> },
+    Medida { uso: Uso, rede: f64, gpu: Option<f64>, itens: Option<Vec<Item>>, extras: Extras },
     Diagnostico(Box<Diagnostico>),
 }
 
@@ -149,9 +182,9 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
         let (mut antes, placa) = rede();
         let _ = envia.send(Local::Maquina(Maquina {
             nome: std::env::var("COMPUTERNAME").unwrap_or_else(|_| "Este PC".into()), processador: leitura::processador(), video: leitura::video(), rede: placa,
-            nucleos: thread::available_parallelism().map_or(0, |n| n.get()), mem_mb: sistema::memoria().map_or(0, |m| m.1), desde: agora() - leitura::ligado_ha_s(),
+            nucleos: thread::available_parallelism().map_or(0, |n| n.get()), fisicos: leitura::nucleos(), virtualizacao: Some(leitura::virtualizacao()), endereco: leitura::endereco(), mem_mb: sistema::memoria().map_or(0, |m| m.1), desde: agora() - leitura::ligado_ha_s(),
         }));
-        let (mut m, mut leitor, regras) = (sistema::Medidor::novo(), Leitor::novo(), Regras::embutidas().ok());
+        let (mut m, mut leitor, contadores, regras) = (sistema::Medidor::novo(), Leitor::novo(), Contadores::novos(), Regras::embutidas().ok());
         let mut quando = Instant::now();
         loop {
             thread::sleep(Duration::from_secs(1));
@@ -160,7 +193,7 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
             (antes, quando) = (bytes, Instant::now());
             let (processos, gpu) = leitor.ler();
             let itens = regras.as_ref().map(|r| juntar(processos, &r.nomes));
-            if envia.send(Local::Medida { uso: m.uso(), rede: por_s, gpu, itens }).is_err() {
+            if envia.send(Local::Medida { uso: m.uso(), rede: por_s, gpu, itens, extras: contadores.ler() }).is_err() {
                 return;
             }
         }
@@ -170,7 +203,7 @@ pub fn medir_este_pc(n: &Nucleo) -> mpsc::Receiver<Local> {
 
 /// Este PC no modo de exemplo: nada da máquina de quem tira a foto aparece.
 fn inventar(envia: mpsc::Sender<Local>, c: Option<Arc<Central>>) {
-    let _ = envia.send(Local::Maquina(Maquina { nome: "RH".into(), processador: Some("Intel Core i5-1235U".into()), video: Some("Intel Iris Xe".into()), rede: Some("Wi-Fi Intel AX201".into()), nucleos: 8, mem_mb: 7987, desde: agora() - 5 * 3600 }));
+    let _ = envia.send(Local::Maquina(Maquina { nome: "RH".into(), processador: Some("Intel Core i5-1235U".into()), video: Some("Intel Iris Xe".into()), rede: Some("Wi-Fi Intel AX201".into()), nucleos: 12, fisicos: Some((10, 1)), virtualizacao: Some(true), endereco: Some("192.168.0.14".into()), mem_mb: 7987, desde: agora() - 5 * 3600 }));
     if let Some(d) = c.and_then(|c| { let id = c.pcs().ok()?.into_iter().find(|p| p.nome == "RH")?.id; c.diagnosticar(id, agora(), fuso()).ok() }) {
         let _ = envia.send(Local::Diagnostico(Box::new(d)));
     }
@@ -178,12 +211,27 @@ fn inventar(envia: mpsc::Sender<Local>, c: Option<Arc<Central>>) {
         let onda = |centro: f64, altura: f64, passo: f64| centro + altura * (i as f64 * passo).sin() + altura * 0.5 * (i as f64 * passo * 2.7).cos();
         let p = |v: f64| Some(v as u8);
         let uso = Uso { t: agora(), mem: p(onda(62., 1., 0.1)), cpu: p(onda(22., 6., 0.4)), disco: p(onda(14., 4., 0.55)) };
-        if envia.send(Local::Medida { uso, rede: onda(1.5, 0.7, 0.35).max(0.), gpu: Some(onda(12., 4., 0.47)), itens: (i < 60).then(|| itens_de_exemplo(1. + 0.12 * ((59. - i as f64) * 0.5).sin())) }).is_err() {
+        let extras = Extras { kernel: Some(onda(6., 2., 0.4)), ghz: Some(onda(2.6, 0.4, 0.3)), leitura: Some(onda(1.6, 0.5, 0.5)), gravacao: Some(onda(1.5, 0.4, 0.6)), video_mb: Some(410.) };
+        if envia.send(Local::Medida { extras, uso, rede: onda(1.5, 0.7, 0.35).max(0.), gpu: Some(onda(12., 4., 0.47)), itens: (i < 60).then(|| itens_de_exemplo(1. + 0.12 * ((59. - i as f64) * 0.5).sin())) }).is_err() {
             return;
         }
         // Enche a curva de uma vez: a foto não espera um minuto.
         thread::sleep(if i < 60 { Duration::ZERO } else { Duration::from_secs(1) });
     }
+}
+
+/// Todos os programas deste PC e quais abrem com ele. Demora: chame fora da linha da janela.
+pub fn programas_do_inicio(exemplo: bool) -> Vec<inicio::Programa> {
+    if !exemplo { return inicio::listar(); }
+    let ms = "Microsoft Corporation";
+    [
+        ("Chrome", "Google LLC", false, r"C:\Program Files\Google\Chrome\Application\chrome.exe"), ("Lince", "Lince", true, r#""C:\Program Files\Lince\lince.exe" --escondido"#),
+        ("OneDrive", ms, true, r#""C:\Program Files\Microsoft OneDrive\OneDrive.exe" /background"#), ("Segurança do Windows", ms, true, r"C:\Windows\system32\SecurityHealthSystray.exe"),
+        ("Sistema do RH", "", true, r"C:\SistemaRH\sistema-rh.exe"), ("Teams", ms, true, "App da Loja: MSTeams"), ("Outlook", ms, false, r"C:\Program Files\Microsoft Office\OUTLOOK.EXE"),
+        ("Word", ms, false, r"C:\Program Files\Microsoft Office\WINWORD.EXE"), ("Excel", ms, false, r"C:\Program Files\Microsoft Office\EXCEL.EXE"), ("Bloco de Notas", ms, false, "App da Loja: Notepad"),
+        ("Calculadora", ms, false, "App da Loja: WindowsCalculator"), ("Paint", ms, false, "App da Loja: Paint"), ("Fotos", ms, false, "App da Loja: Photos"), ("Programa da impressora", "", true, r"C:\Impressora\impressora.exe"),
+    ].map(|(nome, editora, ligado, comando)| inicio::Programa { nome: nome.into(), editora: (!editora.is_empty()).then(|| editora.into()), icone: None, comando: comando.into(), ligado, app: None,
+        cadastros: vec![(if nome == "Lince" { inicio::Cadastro::Lince } else { inicio::Cadastro::Loja(String::new()) }, ligado)] }).into()
 }
 
 /// `onda` faz o uso variar um pouco, para as curvas de cada programa. Em 1, são os números da lista.
@@ -228,7 +276,7 @@ mod testes {
         assert!(e.pcs.len() > 5 && !e.aguardando.is_empty());
         assert_eq!(e.pcs[0].situacao, Situacao::Problema);
         assert!(e.pcs.windows(2).all(|p| p[0].situacao <= p[1].situacao));
-        assert!(e.pcs.iter().filter(|p| p.parado).all(|p| p.ultimo.is_none()));
+        assert!(e.pcs.iter().filter(|p| parado(e.agora, &p.pc)).all(|p| p.ultimo.is_none()));
         assert_eq!(detalhe(c, e.pcs[0].pc.id).unwrap().unwrap().pc.nome, e.pcs[0].pc.nome);
         assert!(detalhe(c, 9999).unwrap().is_none());
         // Quem ainda não foi aprovado não abre.

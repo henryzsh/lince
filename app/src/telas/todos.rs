@@ -1,26 +1,42 @@
-//! "Todos os PCs": só no PC do técnico. Resumo, lista em grupos e o painel do PC escolhido.
-use super::{pecas::*, Pagina, Tela};
-use crate::dados::{Detalhe, Estado, Linha, Situacao, MINIMO};
-use gpui_kit::{component::{button::{Button, ButtonVariants as _}, h_flex, scroll::ScrollableElement as _, v_flex, Sizable}, prelude::FluentBuilder as _, *};
-use lince_central::{regras::Quando, Uso};
+//! "Todos os PCs": só no PC do técnico. Cada cartão abre uma lista, e cada PC abre a tela dele. Só mostra o que o agente já envia.
+use super::{clique, este_pc::{corta, grande}, pecas::*, um_pc::Aspecto, Pagina, Tela};
+use crate::dados::{Estado, Linha, Situacao, CAMPOS, MINIMO};
+use gpui_kit::{component::{h_flex, v_flex}, prelude::FluentBuilder as _, *};
+use lince_central::regras::Quando;
 
 const GRUPOS: [(Situacao, &str); 4] = [(Situacao::Problema, "Com problema"), (Situacao::Atencao, "Pedem atenção"), (Situacao::Juntando, "Ainda juntando dados"), (Situacao::Bom, "Sem problemas")];
-type Campo = fn(&Uso) -> Option<u8>;
-const COLUNAS: [Campo; 3] = [|u| u.mem, |u| u.disco, |u| u.cpu];
+
+/// O que cada cartão do alto abre.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Vista { Problema, Uso(usize), Falhas }
+
+/// Um PC parado há mais de um dia pede uma olhada.
+fn contato(c: &Cores, e: &Estado, p: &Linha) -> Div {
+    let s = e.agora - p.pc.visto;
+    div().whitespace_nowrap().text_color(if s > 86400 { c.ruim } else { c.suave }).child(ha(s))
+}
 
 impl Tela {
     /// Os PCs da busca, na ordem em que aparecem.
-    pub fn achados<'a>(&self, e: &'a Estado, cx: &App) -> Vec<&'a Linha> {
+    fn achados<'a>(&self, e: &'a Estado, cx: &App) -> Vec<&'a Linha> {
         let procura = sem_acento(self.busca.read(cx).value().trim());
         e.pcs.iter().filter(|p| {
-            let tudo = p.problemas.iter().fold(p.pc.nome.clone(), |a, x| a + " " + &x.titulo);
+            let mut tudo = p.problemas.iter().fold(p.pc.nome.clone(), |a, x| a + " " + &x.titulo);
+            if self.vista == Some(Vista::Falhas) { for f in &p.falhas { tudo = tudo + " " + &f.explicacao.titulo; } }
             sem_acento(&tudo).contains(&procura)
         }).collect()
     }
 
     pub fn todos(&self, largura: Pixels, cx: &mut Context<Self>) -> AnyElement {
         let c = self.cores;
-        let Some(e) = &self.estado else { return calmo(&c, "Carregando os PCs…").flex_1().p(px(20.)).into_any_element() };
+        let Some(e) = &self.estado else { return vazio(&c, "Carregando os PCs…", false).flex_1().into_any_element() };
+        if self.escolhido.is_some() {
+            return match &self.detalhe {
+                None => vazio(&c, "Carregando…", false).flex_1(),
+                Some(Some(d)) => self.um_pc(d, largura, cx),
+                Some(None) => v_flex().flex_1().p(px(24.)).gap(px(10.)).items_start().child(titulo("Este PC não está mais na lista", 22.)).child("Ele foi removido.").child(botao(&c, "volta-lista", "Ver todos os PCs", true).on_click(cx.listener(|t, _, _, cx| t.escolher(None, cx)))),
+            }.into_any_element();
+        }
         if e.pcs.is_empty() {
             let espera = e.aguardando.len() as i64;
             let (t, x, b) = if espera > 0 {
@@ -29,109 +45,123 @@ impl Tela {
                 ("Nenhum PC ainda", "Instale o Lince em um PC e ele aparece aqui para você aprovar.".into(), "Adicionar um PC")
             };
             return v_flex().flex_1().p(px(24.)).gap(px(10.)).items_start().child(titulo(t, 22.)).child(x)
-                .child(Button::new("ir-adicionar").primary().label(b).on_click(cx.listener(|t, _, _, cx| t.ir(Pagina::Adicionar, cx)))).into_any_element();
+                .child(botao(&c, "ir-adicionar", b, true).on_click(cx.listener(|t, _, _, cx| t.ir(Pagina::Adicionar, cx)))).into_any_element();
         }
-        let painel = match (self.escolhido, &self.detalhe) {
-            (None, _) => self.plano(e, cx),
-            (Some(_), Some(Some(d))) => self.painel(d, e.agora, cx),
-            (Some(_), Some(None)) => v_flex().gap(px(8.)).child(self.topo("Este PC não está mais na lista", cx)).child("Ele foi removido."),
-            (Some(_), None) => calmo(&c, "Carregando…"),
+        let l = self.achados(e, cx);
+        let g = grande(largura);
+        let (esquerda, direita) = match self.vista {
+            Some(Vista::Falhas) => self.falhas_de_todos(&l, cx),
+            Some(Vista::Uso(i)) => (self.por_uso(e, l, i, g, cx), self.plano(e, cx)),
+            v => (self.por_grupo(e, &l, v.is_some(), g, cx), self.plano(e, cx)),
         };
-        v_flex().flex_1().min_h(px(0.)).px(px(14.)).pb(px(12.)).gap(px(12.))
-            .child(self.medidores(e))
-            .child(h_flex().flex_1().min_h(px(0.)).gap(px(12.)).items_stretch()
-                .child(self.lista(e, largura, cx))
-                .child(cartao(&c).id("painel").role(Role::Complementary).aria_label(if self.escolhido.is_some() { "PC escolhido" } else { "Plano de ação" }).w(px(if largura < px(1100.) { 330. } else { 400. })).flex_shrink_0()
-                    // A chave por PC faz o painel de outro PC começar do topo.
-                    .child(div().id(("painel-de", self.escolhido.unwrap_or(0) as usize)).size_full().child(v_flex().size_full().overflow_y_scrollbar().p(px(14.)).child(painel)))))
-            .into_any_element()
+        self.duas_partes(self.cartoes(e, g, cx), esquerda, direita, "frota", largura).into_any_element()
     }
 
-    /// O conjunto dos PCs: média de agora e a curva de 7 dias.
-    fn medidores(&self, e: &Estado) -> Div {
+    /// O conjunto dos PCs: a média de agora e a curva de 7 dias.
+    fn cartoes(&self, e: &Estado, g: bool, cx: &mut Context<Self>) -> Vec<Stateful<Div>> {
         let c = self.cores;
         let nivel = |s| e.pcs.iter().filter(|p| p.situacao == s).count();
-        let (ruins, atencao, parados) = (nivel(Situacao::Problema), nivel(Situacao::Atencao), e.pcs.iter().filter(|p| p.parado).count());
-        let nota = [(atencao, "em atenção"), (parados, "sem enviar")].iter().filter(|x| x.0 > 0).map(|(q, t)| format!("{q} {t}")).collect::<Vec<_>>().join(" · ");
-        let mut por_dia = [0u32; 7];
-        for f in e.pcs.iter().flat_map(|p| &p.falhas) { por_dia[((f - e.comeco) / 86400).clamp(0, 6) as usize] += 1; }
-        let uso = |nome: &'static str, cor: Hsla, i: usize| {
-            let agora: Vec<u8> = e.pcs.iter().filter_map(|p| COLUNAS[i](p.ultimo.as_ref()?)).collect();
+        // O segundo clique no mesmo cartão volta para a lista toda.
+        let vai = |v: Vista, cx: &mut Context<Self>| clique(cx, move |t, cx| { (t.vista, t.falha) = (if t.vista == Some(v) { None } else { Some(v) }, None); cx.notify(); });
+        let sem = |nome, cor, valor: usize, unidade: String, nota: String, v| medidor(&c, Medidor { nome, cor, canto: String::new(), valor: valor.to_string(), unidade, nota, limite: false, curva: None, de: 0., escolhido: self.vista == Some(v) }, g);
+        let mut l = vec![sem("Com problema", c.ruim, nivel(Situacao::Problema), format!("de {}", n(e.pcs.len() as i64, "PC", "PCs")), match nivel(Situacao::Atencao) { 0 => "nenhum em atenção".into(), x => format!("{x} em atenção") }, Vista::Problema).on_click(vai(Vista::Problema, cx))];
+        l.extend(self.usos().into_iter().enumerate().map(|(i, (nome, cor))| {
+            let agora: Vec<u8> = e.pcs.iter().filter_map(|p| CAMPOS[i](p.ultimo.as_ref()?)).collect();
             let cheios = agora.iter().filter(|v| **v > 90).count();
             // Só as horas medidas, em sequência: noites e fins de semana desligados não picotam a curva.
             let horas: Vec<f64> = (0..168).filter_map(|h| media(e.pcs.iter().filter_map(|p| p.faixa.get(h)?[i]))).map(f64::from).collect();
-            medidor(&c, Medidor {
-                nome, cor, canto: "7 dias", cor_valor: c.tinta,
-                valor: media(agora.iter().copied()).map_or("–".into(), |v| v.to_string()),
-                unidade: if agora.is_empty() { String::new() } else { "%".into() },
-                nota: match (agora.len(), cheios) { (0, _) => "sem medição agora".into(), (_, 0) => "média · nenhum no limite".into(), _ => format!("média · {cheios} acima de 90%") },
-            }, (horas.len() > 1).then(|| { let q = horas.len(); curva(nome, horas, 100., q, cor) }))
-        };
-        h_flex().gap(px(12.)).flex_shrink_0()
-            .child(medidor(&c, Medidor { nome: "Com problema", cor: c.ruim, canto: "", valor: ruins.to_string(), cor_valor: if ruins > 0 { c.ruim } else { c.tinta },
-                unidade: format!("de {}", n(e.pcs.len() as i64, "PC", "PCs")), nota: if nota.is_empty() { "nenhum em atenção".into() } else { nota } }, None))
-            .child(uso("Memória", c.mem, 0)).child(uso("Disco", c.disco, 1)).child(uso("CPU", c.cpu, 2))
-            .child(medidor(&c, Medidor { nome: "Falhas", cor: c.suave, canto: "7 dias", valor: por_dia.iter().sum::<u32>().to_string(), cor_valor: c.tinta, unidade: String::new(), nota: format!("{} hoje", por_dia[6]) }, Some(barras(&por_dia, c.suave))))
+            medidor(&c, Medidor { nome, cor, canto: "7 dias".into(), valor: media(agora.iter().copied()).map_or("–".into(), |v| v.to_string()), unidade: if agora.is_empty() { String::new() } else { "%".into() },
+                nota: match (agora.len(), cheios) { (0, _) => "sem medida agora".into(), (_, 0) => if g { "média dos PCs" } else { "média" }.into(), _ => format!("média, {cheios} no limite") }, limite: false,
+                curva: (horas.len() > 1).then(|| { let q = horas.len(); curva(nome, horas, 100., q, cor) }), de: 0.44, escolhido: self.vista == Some(Vista::Uso(i)) }, g).on_click(vai(Vista::Uso(i), cx))
+        }));
+        l.push(sem("Falhas", c.suave, e.pcs.iter().map(|p| p.falhas.len()).sum(), String::new(), "em 7 dias".into(), Vista::Falhas).on_click(vai(Vista::Falhas, cx)));
+        l
     }
 
-    fn lista(&self, e: &Estado, largura: Pixels, cx: &mut Context<Self>) -> Div {
+    /// A linha de um PC. O clique abre a tela dele.
+    fn linha_do_pc(&self, p: &Linha, aspecto: Option<Aspecto>, g: bool, cx: &mut Context<Self>) -> Stateful<Div> {
+        let (c, id) = (self.cores, p.pc.id);
+        h_flex().id(("pc", id as usize)).role(Role::Button).aria_label(format!("Abrir {}", p.pc.nome)).tab_index(0).h(px(if g { 36. } else { 31. })).flex_shrink_0().pl(px(16.)).items_center().cursor_pointer().hover(|s| s.bg(c.calmo.opacity(0.35))).focus_visible(|s| s.bg(c.calmo.opacity(0.6)))
+            .on_click(cx.listener(move |t, _, _, cx| t.abrir_pc(id, aspecto, cx))).child(sinal(&c, p.situacao)).child(corta(p.pc.nome.clone()).w(px(if g { 126. } else { 122. })).flex_shrink_0().pr(px(8.)))
+    }
+
+    fn quente(&self, d: Div, v: Option<u8>) -> Div {
+        calor(&self.cores, d, match v { Some(91..) => 1., Some(70..) => 0.4, _ => 0. }).child(v.map_or("–".into(), |v| format!("{v}%")))
+    }
+
+    fn por_grupo(&self, e: &Estado, l: &[&Linha], so_problemas: bool, g: bool, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
-        let achados = self.achados(e, cx);
-        let busca = self.busca.read(cx).value().trim().to_string();
-        let larga = largura >= px(1180.);
-        // Com pouca largura somem disco e processador: continuam no painel.
-        let usos = if larga { 0..3 } else { 0..1 };
-        let num = |t: String| div().w(px(84.)).flex_shrink_0().px(px(6.)).text_right().child(t);
-        let cabeca = |t: &'static str| num(t.into()).text_size(px(12.));
-        let linha = || h_flex().px(px(10.)).gap(px(6.)).items_center();
-        let mut corpo = v_flex();
-        for (s, nome) in GRUPOS {
-            let grupo: Vec<_> = achados.iter().filter(|p| p.situacao == s).collect();
+        let num = |w: f32| h_flex().w(px(w)).h_full().flex_shrink_0().pr(px(12.)).justify_end().items_center().whitespace_nowrap();
+        let usos = if g { 0..3 } else { 0..1 };
+        let mut v = v_flex().pb(px(8.)).when(so_problemas, |d| d.child(self.topo_da_lista("PCs que precisam de você", "", true, cx)))
+            .child(h_flex().h(px(38.)).flex_shrink_0().pl(px(34.)).items_center().border_b_1().border_color(c.linha).text_size(px(12.)).text_color(c.suave).child(div().w(px(if g { 126. } else { 122. })).flex_shrink_0().child("PC")).child(corta("O que está acontecendo").flex_1())
+                .children(usos.clone().map(|i| num(72.).child(self.usos()[i].0))).child(num(62.).child("Falhas")).child(num(if g { 92. } else { 78. }).child("Contato")));
+        let mut achou = false;
+        for (s, nome) in GRUPOS.into_iter().take(if so_problemas { 2 } else { 4 }) {
+            let grupo: Vec<_> = l.iter().filter(|p| p.situacao == s).collect();
             if grupo.is_empty() { continue; }
-            corpo = corpo.child(linha().h(px(32.)).bg(c.calmo.opacity(0.4)).text_size(px(12.)).text_color(c.suave)
-                .child(h_flex().flex_1().gap_2().child(div().font_weight(FontWeight::SEMIBOLD).text_color(c.de(s)).child(nome)).child(pilula(&c, n(grupo.len() as i64, "PC", "PCs"))))
-                .children(usos.clone().map(|i| num(media(grupo.iter().filter_map(|p| COLUNAS[i](p.ultimo.as_ref()?))).map_or("–".into(), |v| format!("{v}%")))))
-                .child(num(grupo.iter().map(|p| p.falhas.len()).sum::<usize>().to_string())).child(num(String::new())));
-            for p in grupo {
-                let id = p.pc.id;
-                let atual = self.escolhido == Some(id);
-                let oque = if p.problemas.is_empty() {
-                    if s == Situacao::Juntando { format!("{} de {MINIMO}", n(p.minutos as i64, "minuto medido", "minutos medidos")) } else { "Tudo certo".into() }
-                } else { p.problemas.iter().map(|x| x.titulo.as_str()).collect::<Vec<_>>().join(" · ") };
-                corpo = corpo.child(linha().id(("pc", id as usize)).role(Role::Button).aria_label(format!("{}: {oque}", p.pc.nome)).aria_selected(atual).tab_index(0)
-                    .h(px(36.)).border_b_1().border_color(c.linha).text_size(px(13.))
-                    .when(atual, |d| d.bg(c.calmo)).when(!atual, |d| d.hover(|s| s.bg(c.calmo.opacity(0.45)))).focus_visible(|s| s.border_1().border_color(c.tinta))
-                    .on_click(cx.listener(move |t, _, _, cx| t.escolher(Some(id), cx)))
-                    .child(sinal(&c, s)).child(div().w(px(130.)).flex_shrink_0().truncate().font_weight(FontWeight::SEMIBOLD).child(p.pc.nome.clone()))
-                    .child(div().flex_1().min_w(px(0.)).truncate().text_color(if p.problemas.is_empty() { c.suave } else { c.tinta }).child(oque))
-                    .children(usos.clone().map(|i| {
-                        let v = p.ultimo.as_ref().and_then(COLUNAS[i]);
-                        let quente = match v { Some(91..) => 0.5, Some(70..) => 0.2, _ => 0. };
-                        num(v.map_or("–".into(), |v| format!("{v}%"))).h_full().flex().items_center().justify_end().bg(c.calor.opacity(quente))
-                    }))
-                    .child(num(p.falhas.len().to_string()).when(p.falhas.is_empty(), |d| d.text_color(c.suave)))
-                    .child(num(ha(e.agora - p.pc.visto)).text_color(if p.parado { c.ruim } else { c.suave })));
-            }
+            achou = true;
+            v = v.child(h_flex().h(px(if g { 34. } else { 28. })).flex_shrink_0().pl(px(16.)).gap(px(10.)).items_center().bg(c.calmo.opacity(0.28)).child(nome).child(pilula(&c, n(grupo.len() as i64, "PC", "PCs"))))
+                .children(grupo.into_iter().map(|p| {
+                    let oque = if !p.problemas.is_empty() { p.problemas.iter().map(|x| x.titulo.as_str()).collect::<Vec<_>>().join(", ") } else if s == Situacao::Juntando { format!("{} de {MINIMO} minutos medidos", p.minutos) } else { "Tudo certo".into() };
+                    self.linha_do_pc(p, None, g, cx).child(corta(oque).flex_1().pr(px(8.)).when(p.problemas.is_empty(), |d| d.text_color(c.suave)))
+                        .children(usos.clone().map(|i| self.quente(num(72.), p.ultimo.as_ref().and_then(CAMPOS[i])))).child(num(62.).when(p.falhas.is_empty(), |d| d.text_color(c.suave)).child(p.falhas.len().to_string())).child(num(if g { 92. } else { 78. }).child(contato(&c, e, p)))
+                }));
         }
-        let vazio = achados.is_empty();
-        cartao(&c).flex_1().min_w(px(0.))
-            .child(h_flex().px(px(12.)).pt(px(10.)).pb(px(6.)).gap_2().items_end().child(titulo(n(achados.len() as i64, "PC", "PCs"), 16.))
-                .when(!busca.is_empty(), |d| d.child(calmo(&c, format!("com “{busca}”, de {}", e.pcs.len())))))
-            .child(linha().pb(px(5.)).text_size(px(12.)).text_color(c.suave).border_b_1().border_color(c.linha)
-                .child(div().w(px(152.)).flex_shrink_0().child("PC")).child(div().flex_1().min_w(px(0.)).truncate().child("O que está acontecendo"))
-                .children(usos.map(|i| cabeca(["Memória", "Disco", "CPU"][i]))).child(cabeca("Falhas")).child(cabeca("Contato")))
-            .child(div().id("lista").role(Role::List).aria_label("Lista de PCs").flex_1().min_h(px(0.)).child(v_flex().size_full().overflow_y_scrollbar().child(corpo)
-                .when(vazio, |d| d.child(v_flex().p(px(14.)).gap(px(8.)).items_start().child("Nenhum PC com esse nome ou problema.")
-                    .child(Button::new("limpar").label("Limpar busca").on_click(cx.listener(|t, _, w, cx| t.limpar_busca(w, cx))))))))
+        v.when(!achou, |d| d.child(if so_problemas && self.busca.read(cx).value().trim().is_empty() { vazio(&c, "Nenhum PC precisa de você agora.", true) } else { vazio(&c, "Nenhum PC com esse nome ou problema.", false) }))
     }
 
-    /// O painel sem nenhum PC escolhido.
+    /// Do mais cheio para o mais livre. Sem medida agora vai para o fim.
+    fn por_uso(&self, e: &Estado, mut l: Vec<&Linha>, i: usize, g: bool, cx: &mut Context<Self>) -> Div {
+        let c = self.cores;
+        l.sort_by_key(|p| std::cmp::Reverse(p.ultimo.as_ref().and_then(CAMPOS[i]).map_or(-1, i32::from)));
+        let num = |w: f32| h_flex().w(px(w)).h_full().flex_shrink_0().pr(px(12.)).justify_end().items_center().whitespace_nowrap();
+        let nada = l.is_empty();
+        v_flex().pb(px(8.)).child(self.topo_da_lista(&format!("{} em cada PC", self.usos()[i].0), "Do mais cheio para o mais livre", true, cx))
+            .child(h_flex().h(px(30.)).flex_shrink_0().pl(px(34.)).items_center().border_b_1().border_color(c.linha).text_size(px(12.)).text_color(c.suave).child(div().w(px(if g { 126. } else { 122. })).flex_shrink_0().child("PC")).child(corta(if i == 1 { "Disco" } else { "Quem mais usa" }).flex_1())
+                .child(num(72.).child("Agora")).child(num(100.).child("Média 7 dias")).child(num(112.).child("Acima de 90%")).when(g, |d| d.child(num(if g { 92. } else { 78. }).child("Contato"))))
+            .children(l.into_iter().map(|p| {
+                let quem = if i == 1 {
+                    [p.ssd.map(|s| if s { "SSD" } else { "HD" }.to_string()), p.espaco.map(|x| format!("{} GB livres", x.0))].into_iter().flatten().collect::<Vec<_>>().join(", ")
+                } else {
+                    p.programas.iter().max_by_key(|x| if i == 0 { x.mem_mb } else { x.cpu.unwrap_or(0).into() }).map_or(String::new(), |x| if i == 0 { format!("{}, {}", x.nome, tamanho(x.mem_mb)) } else { x.cpu.map_or(x.nome.clone(), |v| format!("{}, {v}%", x.nome)) })
+                };
+                let traco = || "–".to_string();
+                self.linha_do_pc(p, Some(Aspecto::Uso(i)), g, cx).child(corta(if quem.is_empty() { "Não medido".into() } else { quem }).flex_1().pr(px(8.))).child(self.quente(num(72.), p.ultimo.as_ref().and_then(CAMPOS[i])))
+                    .child(num(100.).child(p.contas[i].map_or_else(traco, |x| format!("{}%", x.0)))).child(num(112.).when(p.contas[i].is_none_or(|x| x.1 == 0), |d| d.text_color(c.suave)).child(p.contas[i].map_or_else(traco, |x| format!("{}% do tempo", x.1))))
+                    .when(g, |d| d.child(num(if g { 92. } else { 78. }).child(contato(&c, e, p))))
+            })).when(nada, |d| d.child(vazio(&c, "Nenhum PC com esse nome ou problema.", false)))
+    }
+
+    /// As falhas de todos, da mais nova à mais velha, e ao lado o que mais se repete.
+    fn falhas_de_todos(&self, l: &[&Linha], cx: &mut Context<Self>) -> (Div, Div) {
+        let c = self.cores;
+        let mut todas: Vec<_> = l.iter().flat_map(|p| p.falhas.iter().map(|f| (Some((p.pc.id, p.pc.nome.as_str())), f))).collect();
+        todas.sort_by_key(|x| std::cmp::Reverse(x.1.t));
+        let mut quem: Vec<(&str, i64, &str, usize)> = vec![];
+        for (pc, f) in &todas {
+            let Some((id, nome)) = pc else { continue };
+            let t = f.explicacao.titulo.as_str();
+            let oque = t.strip_suffix(" parou de responder").or_else(|| t.strip_suffix(" fechou com erro")).unwrap_or(t);
+            match quem.iter_mut().find(|x| x.0 == oque && x.1 == *id) { Some(x) => x.3 += 1, None => quem.push((oque, *id, nome, 1)) }
+        }
+        quem.sort_by_key(|x| std::cmp::Reverse(x.3));
+        let lado = self.topo_do_plano("O que mais se repete", "Muitas falhas do mesmo programa no mesmo PC costumam ter uma causa só.")
+            .children(quem.into_iter().take(20).enumerate().map(|(i, (oque, id, nome, q))| h_flex().px(px(18.)).py(px(9.)).gap(px(10.)).items_center().border_t_1().border_color(c.linha).child(div().flex_1().min_w(px(0.)).child(format!("{oque}: {}", n(q as i64, "vez", "vezes"))))
+                .child(botao(&c, ("repete", i), nome.to_string(), false).h(px(28.)).px(px(10.)).text_size(px(13.)).on_click(cx.listener(move |t, _, _, cx| t.abrir_pc(id, Some(Aspecto::Falhas), cx))))));
+        let nota = n(todas.len() as i64, "falha", "falhas");
+        (v_flex().child(self.topo_da_lista("Falhas em 7 dias", &nota, true, cx)).child(self.lista_de_falhas(todas, "Nenhuma falha para mostrar.", cx)), lado)
+    }
+
+    fn topo_do_plano(&self, nome: &'static str, nota: &'static str) -> Div {
+        v_flex().pb(px(10.)).child(v_flex().px(px(18.)).pt(px(16.)).pb(px(12.)).gap(px(3.)).child(titulo(nome, 19.)).child(calmo(&self.cores, nota)))
+    }
+
+    /// O que fazer em todos os PCs, do mais urgente ao que custa dinheiro.
     fn plano(&self, e: &Estado, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
-        if e.pcs.iter().all(|p| p.problemas.is_empty()) {
-            return v_flex().gap(px(6.)).child(titulo("Nada para resolver", 18.)).child(calmo(&c, "Escolha um PC na lista para ver a saúde dele."));
-        }
-        let mut v = v_flex().gap(px(8.)).child(titulo("Plano de ação", 18.)).child(calmo(&c, "Escolha um PC na lista para ver a causa e o conserto."));
+        if e.pcs.iter().all(|p| p.problemas.is_empty()) { return self.topo_do_plano("Nada para resolver", "Clique em um PC para ver tudo sobre ele."); }
+        let mut v = self.topo_do_plano("Plano de ação", "Clique em um PC para ver tudo sobre ele.");
         for (quando, nome) in [(Quando::Hoje, "Fazer hoje"), (Quando::SemGastar, "Resolver sem gastar"), (Quando::Comprar, "Vale comprar")] {
             let mut acoes: Vec<(&str, Vec<(i64, &str)>)> = vec![];
             for p in &e.pcs {
@@ -142,31 +172,10 @@ impl Tela {
             }
             if acoes.is_empty() { continue; }
             acoes.sort_by_key(|a| std::cmp::Reverse(a.1.len()));
-            v = v.child(titulo(nome, 14.).pt(px(6.)).text_color(if quando == Quando::Hoje { c.ruim } else { c.suave }))
-                .children(acoes.into_iter().enumerate().map(|(i, (a, quem))| v_flex().gap(px(4.)).pb(px(8.)).border_b_1().border_color(c.linha).child(div().font_weight(FontWeight::SEMIBOLD).child(a.to_string()))
-                    .child(h_flex().flex_wrap().gap(px(5.)).children(quem.into_iter().map(|(id, nome)| Button::new(SharedString::from(format!("plano-{nome}-{i}-{id}-{}", quando as u8))).small().outline().label(nome.to_string())
-                        .on_click(cx.listener(move |t, _, _, cx| t.escolher(Some(id), cx))))))));
+            v = v.child(v_flex().px(px(18.)).py(px(12.)).gap(px(12.)).border_t_1().border_color(c.linha).child(titulo(nome, 15.).text_color(c.suave)).children(acoes.into_iter().enumerate().map(|(i, (a, quem))| v_flex().gap(px(6.)).child(a.to_string())
+                .child(h_flex().flex_wrap().gap(px(6.)).children(quem.into_iter().map(|(id, nome)| botao(&c, SharedString::from(format!("plano-{i}-{id}-{}", quando as u8)), nome.to_string(), false).h(px(28.)).px(px(10.)).text_size(px(13.))
+                    .on_click(cx.listener(move |t, _, _, cx| t.abrir_pc(id, None, cx)))))))));
         }
         v
-    }
-
-    fn topo(&self, nome: &str, cx: &mut Context<Self>) -> Div {
-        h_flex().justify_between().items_start().child(titulo(nome.to_string(), 18.).flex_1().min_w(px(0.)))
-            .child(Button::new("fechar-painel").ghost().small().icon(icone("x")).accessibility_label("Fechar e ver o plano de ação").on_click(cx.listener(|t, _, _, cx| t.escolher(None, cx))))
-    }
-
-    fn painel(&self, x: &Detalhe, agora: i64, cx: &mut Context<Self>) -> Div {
-        let c = self.cores;
-        let (d, minutos) = (&x.d, x.d.minutos_medidos);
-        let contato = ha(agora - x.pc.visto);
-        let (id, nome) = (x.pc.id, x.pc.nome.clone());
-        v_flex().gap(px(10.)).text_size(px(14.))
-            .child(self.topo(&x.pc.nome, cx))
-            .child(h_flex().flex_wrap().gap_2().child(self.estado_do_pc(d, false)).child(calmo(&c, if x.parado { format!("sem enviar {contato}") } else { format!("último contato {contato}") })))
-            .when(x.parado, |v| v.child(calmo(&c, "O PC pode estar desligado ou fora da rede. O que ele medir enquanto isso chega quando voltar, até 14 dias.")))
-            .when(minutos < MINIMO, |v| v.child(calmo(&c, format!("{} nos últimos 7 dias. Com 1 hora já dá para apontar falta de memória, disco ou processador no limite.", n(minutos as i64, "minuto medido", "minutos medidos")))))
-            .child(self.problemas(d, if minutos < MINIMO { "Nada encontrado até agora." } else { "Nenhum problema em 7 dias." }, cx))
-            .child(self.componentes(d, false)).child(self.semana(d, agora)).child(self.falhas(&d.linha_do_tempo, cx))
-            .child(h_flex().pt(px(8.)).child(Button::new("remover").danger().outline().label("Remover este PC").on_click(cx.listener(move |t, _, w, cx| t.pedir_remocao(id, nome.clone(), w, cx)))))
     }
 }

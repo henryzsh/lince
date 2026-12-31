@@ -9,6 +9,8 @@ pub enum Faz {
     Fechar(String),
     /// Uma tela das Configurações do Windows, no endereço `ms-settings:`.
     Configuracoes(&'static str),
+    /// A tela que diz quem abre com o PC.
+    Inicializacao,
     CopiarRecado,
 }
 
@@ -22,7 +24,7 @@ fn passo(titulo: impl Into<String>, porque: impl Into<String>, botao: Option<(&'
 pub fn solucoes(p: &Problema, itens: &[Item]) -> Vec<Passo> {
     let recado = || Some(("Copiar recado", Faz::CopiarRecado));
     let abre = |t| Some(("Abrir", Faz::Configuracoes(t)));
-    let menos = || passo("Deixar menos programas abrindo com o PC", "O que não abre sozinho não ocupa o PC.", Some(("Escolher", Faz::Configuracoes("startupapps"))));
+    let menos = || passo("Deixar menos programas abrindo com o PC", "O que não abre sozinho não ocupa o PC.", Some(("Escolher", Faz::Inicializacao)));
     let maior = |uso: fn(&Item) -> f64, porque: &str| {
         itens.iter().filter(|x| x.deixe_aberto().is_none()).max_by(|a, b| uso(a).total_cmp(&uso(b))).map(|x| passo(format!("Fechar: {}", x.nome), porque, Some(("Fechar", Faz::Fechar(x.chave.clone())))))
     };

@@ -11,6 +11,9 @@ const MINIMO: usize = 60;
 const JANELA: i64 = 600;
 /// Partes do Windows que juntam o uso de outros programas: apontar para elas não ajuda ninguém.
 const IGNORAR: [&str; 5] = ["memory compression", "svchost.exe", "system", "registry", "secure system"];
+pub fn do_windows(programa: &str) -> bool {
+    IGNORAR.contains(&programa.to_lowercase().as_str())
+}
 
 /// Tudo em ordem de horário.
 #[derive(Default)]
@@ -43,7 +46,7 @@ fn mais_comum<T: Ord>(v: impl Iterator<Item = T>) -> Option<T> {
 }
 
 fn lider(lista: &[lince_comum::Programa], peso: fn(&lince_comum::Programa) -> u32) -> Option<&str> {
-    lista.iter().filter(|p| peso(p) > 0 && !IGNORAR.contains(&p.nome.to_lowercase().as_str())).max_by_key(|p| peso(p)).map(|p| p.nome.as_str())
+    lista.iter().filter(|p| peso(p) > 0 && !do_windows(&p.nome)).max_by_key(|p| peso(p)).map(|p| p.nome.as_str())
 }
 fn por_memoria(p: &lince_comum::Programa) -> u32 { p.mem_mb }
 fn por_cpu(p: &lince_comum::Programa) -> u32 { p.cpu.unwrap_or(0).into() }

@@ -2,13 +2,15 @@
 use lince_central::Aviso;
 use std::{error::Error, fs::OpenOptions, io::Write, path::Path, ptr::{null, null_mut}, thread, time::Duration};
 use windows::{core::h, UI::Notifications::{ToastNotification, ToastNotificationManager, ToastTemplateType}};
-use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
+use windows_registry::{Key, CURRENT_USER, LOCAL_MACHINE};
 use windows_sys::Win32::{Foundation::*, Storage::FileSystem::*, System::Pipes::*, UI::WindowsAndMessaging::{AllowSetForegroundWindow, ASFW_ANY}};
 
 /// É o nome pelo qual o Windows conhece as notificações do app.
 const IDENTIDADE: &str = "io.github.lince";
 const ENDERECO: &str = "lince:";
 pub const ESCONDIDO: &str = "--escondido";
+/// Quem abre assim espera o Lince anterior sair.
+pub const TROCA: &str = "--trocar";
 const INICIO: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 
 /// Quem escolhe é o instalador, que precisa de administrador: ninguém vira técnico pelo app.
@@ -21,6 +23,8 @@ pub fn tecnico() -> bool {
 pub enum Rota {
     /// Deixa a pessoa na tela em que estava.
     Mesma,
+    /// O próprio PC, de onde vêm os avisos de limite.
+    EstePc,
     Pcs,
     Pc(i64),
     Ajustes,
@@ -32,12 +36,14 @@ pub fn rota<S: AsRef<str>>(args: &[S]) -> Rota {
     match d.strip_prefix("pc/").and_then(|n| n.parse::<u32>().ok()) {
         Some(n) => Rota::Pc(n.into()),
         None if d == "ajustes" => Rota::Ajustes,
+        None if d == "este" => Rota::EstePc,
         None => Rota::Pcs,
     }
 }
 
 /// `false` se o Lince deste usuário já está aberto: ele recebe os argumentos e mostra a janela.
-pub fn unico(args: &[String], avisa: impl Fn(Rota) + Send + 'static) -> bool {
+/// Sem `chamar`, só tenta, sem incomodar o outro.
+pub fn unico(args: &[String], chamar: bool, avisa: impl Fn(Rota) + Send + 'static) -> bool {
     let nome = format!(r"\\.\pipe\lince-{}", std::env::var("USERNAME").unwrap_or_default());
     let nome_w = lince_agente::sistema::texto_w(&nome);
     // FIRST_PIPE_INSTANCE: só um consegue criar.
@@ -45,6 +51,7 @@ pub fn unico(args: &[String], avisa: impl Fn(Rota) + Send + 'static) -> bool {
         CreateNamedPipeW(nome_w.as_ptr(), PIPE_ACCESS_INBOUND | FILE_FLAG_FIRST_PIPE_INSTANCE, PIPE_TYPE_BYTE | PIPE_WAIT | PIPE_REJECT_REMOTE_CLIENTS, 1, 0, 512, 0, null())
     };
     if canal == INVALID_HANDLE_VALUE {
+        if !chamar { return false; }
         // Sem isto o Windows não deixa o outro processo trazer a janela para a frente.
         unsafe { AllowSetForegroundWindow(ASFW_ANY) };
         let pedido = args.iter().find(|a| a.starts_with(ENDERECO)).map_or("abrir", String::as_str);
@@ -118,15 +125,55 @@ pub fn textos(mut novos: Vec<Aviso>) -> Vec<(String, String, String)> {
     vec![(format!("{total} problemas novos"), format!("{}{resto}", nomes.join(", ")), String::new())]
 }
 
+/// Os ajustes desta conta. Sem valor guardado, vale o padrão.
+const AJUSTES: &str = r"Software\Lince";
+pub fn ajuste(nome: &str, padrao: u32) -> u32 {
+    CURRENT_USER.open(AJUSTES).and_then(|k| k.get_u32(nome)).unwrap_or(padrao)
+}
+pub fn mudar_ajuste(nome: &str, valor: u32) -> Result<(), String> {
+    CURRENT_USER.create(AJUSTES).and_then(|k| k.set_u32(nome, valor)).map_err(|e| e.to_string())
+}
+
+/// O Lince segue aberto, perto do relógio, quando a janela fecha.
+pub fn continua() -> bool {
+    ajuste("Continuar", 1) == 1
+}
+
+pub fn administrador() -> bool {
+    unsafe { windows_sys::Win32::UI::Shell::IsUserAnAdmin() != 0 }
+}
+
+/// Abre outro Lince como administrador. `true` se a pessoa deixou: aí este precisa sair, porque só pode haver um.
+pub fn abrir_como_administrador() -> bool {
+    use lince_agente::sistema::texto_w;
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let r = unsafe { windows_sys::Win32::UI::Shell::ShellExecuteW(null_mut(), texto_w("runas").as_ptr(), texto_w(&exe.to_string_lossy()).as_ptr(), texto_w(TROCA).as_ptr(), null(), windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL) };
+    r as usize > 32
+}
+
 pub fn abre_com_windows() -> bool {
-    CURRENT_USER.open(INICIO).and_then(|k| k.get_string("Lince")).is_ok()
+    CURRENT_USER.open(INICIO).and_then(|k| k.get_string("Lince")).is_ok() && CURRENT_USER.open(LIBERADOS).map_or(true, |k| liberado(&k, "Lince"))
+}
+
+/// Onde o Windows guarda quem a pessoa desativou, sem apagar o cadastro.
+pub const LIBERADOS: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+/// O primeiro byte ímpar quer dizer desativado. Sem valor, está ativado.
+pub fn liberado(chave: &Key, nome: &str) -> bool {
+    chave.get_value(nome).map_or(true, |v| v.first().is_none_or(|b| b % 2 == 0))
+}
+
+/// O comando que abre o Lince junto com o Windows, sem janela.
+pub fn comando_de_abertura() -> String {
+    std::env::current_exe().map_or(String::new(), |e| format!("\"{}\" {ESCONDIDO}", e.display()))
 }
 
 pub fn mudar_abertura(ligar: bool) -> Result<(), String> {
     let mudar = || -> Result<(), Box<dyn Error>> {
         let k = CURRENT_USER.create(INICIO)?;
         if ligar {
-            k.set_string("Lince", format!("\"{}\" {ESCONDIDO}", std::env::current_exe()?.display()))?;
+            // A pessoa pode ter desativado pelo Gerenciador de Tarefas.
+            if let Ok(k) = CURRENT_USER.options().read().write().open(LIBERADOS) { if !liberado(&k, "Lince") { k.remove_value("Lince")?; } }
+            k.set_string("Lince", comando_de_abertura())?;
         } else {
             k.remove_value("Lince")?;
         }
@@ -163,7 +210,7 @@ mod testes {
     #[test]
     fn endereco_de_fora_so_abre_tela_conhecida() {
         let r = |a: &str| rota(&["lince.exe", a]);
-        assert_eq!([r("lince:pc/12"), r("lince:ajustes"), r("lince:"), r("--escondido")], [Rota::Pc(12), Rota::Ajustes, Rota::Pcs, Rota::Mesma]);
+        assert_eq!([r("lince:pc/12"), r("lince:ajustes"), r("lince:este"), r("lince:"), r("--escondido")], [Rota::Pc(12), Rota::Ajustes, Rota::EstePc, Rota::Pcs, Rota::Mesma]);
         for ruim in ["lince:pc/1';alert(1)//", "lince:pc/-1", "lince://pc/1", "lince:pc/99999999999"] {
             assert_eq!(r(ruim), Rota::Pcs, "{ruim}");
         }

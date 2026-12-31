@@ -1,23 +1,23 @@
 //! Lince: mostra a saúde deste PC e, no PC do técnico, a de todos os outros.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod dados;
+mod historico;
+mod inicio;
 mod leitura;
 mod processos;
 mod telas;
 mod windows_api;
 
-use dados::{fuso, Nucleo};
+use dados::{fuso, Nucleo, Pedido};
 use futures::{channel::mpsc::{unbounded, UnboundedSender}, StreamExt};
 use gpui_kit::{component::TitleBar, *};
 use lince_central::{agora, Central};
 use std::{borrow::Cow, error::Error, net::TcpListener, path::PathBuf, sync::Arc, thread, time::Duration};
 use telas::Tela;
 use tray_icon::{menu::{Menu, MenuEvent, MenuItem}, Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent};
-use windows_api::{notificar, registrar, rota, tecnico, textos, unico, Rota, ESCONDIDO};
+use windows_api::{ajuste, continua, mudar_ajuste, notificar, registrar, rota, tecnico, textos, unico, Rota, ESCONDIDO, TROCA};
 
 const PORTA: &str = "0.0.0.0:4780";
-
-enum Pedido { Mostrar(Rota), Sair }
 
 /// Os desenhos do app junto com os ícones prontos.
 struct Desenhos;
@@ -29,7 +29,7 @@ impl AssetSource for Desenhos {
             $(concat!("icons/", $n, ".svg") => Some(&include_bytes!(concat!("../icons/lucide/", $n, ".svg"))[..]),)*
             _ => None,
         } } }
-        match icones!("activity", "app-window", "battery", "cpu", "folder", "hard-drive", "memory-stick", "monitor", "wrench", "x", "zap") {
+        match icones!("activity", "app-window", "battery", "book-open", "circle-dot", "cpu", "download", "external-link", "file-text", "folder", "github", "hard-drive", "memory-stick", "messages-square", "monitor", "network", "power", "shield", "tag", "triangle-alert", "wrench", "x", "zap") {
             Some(b) => Ok(Some(b.into())),
             None => assets::Assets.load(nome),
         }
@@ -39,7 +39,7 @@ impl AssetSource for Desenhos {
     }
 }
 
-/// A janela aberta, se houver. No PC do técnico ela é destruída ao fechar: perto do relógio, o app quase não pesa.
+/// A janela aberta, se houver. Ela é destruída ao fechar: perto do relógio, o app quase não pesa.
 struct Aberta(Option<(AnyWindowHandle, WeakEntity<Tela>)>);
 impl Global for Aberta {}
 
@@ -60,13 +60,14 @@ fn mostrar(n: &Arc<Nucleo>, rota: Rota, cx: &mut App) {
     let n = n.clone();
     open_window(opcoes, cx, move |w, cx| {
         w.set_window_title("Lince");
-        let fica = n.central.is_some() && !n.exemplo;
-        let c = n.central.clone();
+        let (exemplo, tecnico) = (n.exemplo, n.central.is_some());
         w.on_window_should_close(cx, move |_, cx| {
             cx.set_global(Aberta(None));
             // Quem fecha no X acha que encerrou: conta uma vez que não.
-            if fica && c.as_ref().is_some_and(|c| c.primeira_vez("fechar").unwrap_or(false)) {
-                if let Err(e) = notificar("O Lince continua aberto", "Ele segue recebendo e avisando, perto do relógio. Para encerrar, clique com o botão direito no ícone e escolha Sair.", "") {
+            if !exemplo && continua() && ajuste("AvisouFechar", 0) == 0 {
+                let _ = mudar_ajuste("AvisouFechar", 1);
+                let faz = if tecnico { "recebendo e avisando" } else { "guardando o uso deste PC e avisando" };
+                if let Err(e) = notificar("O Lince continua aberto", &format!("Ele segue {faz}, perto do relógio. Para encerrar, clique com o botão direito no ícone e escolha Sair."), "") {
                     eprintln!("não mostrei o aviso: {e}");
                 }
             }
@@ -92,13 +93,19 @@ fn vigiar(c: Arc<Central>) {
     }
 }
 
-fn preparar_tecnico() -> Result<Nucleo, Box<dyn Error>> {
+/// Com `tecnico`, também recebe dos outros PCs.
+fn preparar(tecnico: bool, pede: UnboundedSender<Pedido>) -> Result<Nucleo, Box<dyn Error>> {
     // As duas variáveis servem para testar sem mexer nos dados de verdade nem abrir a porta para a rede.
     let pasta = match std::env::var_os("LINCE_DADOS") {
         Some(p) => PathBuf::from(p),
         None => PathBuf::from(std::env::var_os("LOCALAPPDATA").ok_or("o Windows não informou a pasta de dados")?).join("io.github.lince"),
     };
     std::fs::create_dir_all(&pasta)?;
+    // Sem registro o app funciona igual, só não notifica.
+    if let Err(e) = registrar(&pasta) { eprintln!("não registrei as notificações: {e}"); }
+    let historico = Arc::<historico::Historico>::default();
+    historico.clone().guardar(&pasta);
+    if !tecnico { return Ok(Nucleo { central: None, exemplo: false, sem_porta: None, historico, pede: Some(pede) }); }
     let central = Arc::new(Central::abrir(&pasta.join("lince.db"))?);
     let endereco = std::env::var("LINCE_ESCUTA").unwrap_or_else(|_| PORTA.into());
     let sem_porta = match TcpListener::bind(&endereco) {
@@ -116,8 +123,6 @@ fn preparar_tecnico() -> Result<Nucleo, Box<dyn Error>> {
             })
         }
     };
-    // Sem registro o app funciona igual, só não notifica.
-    if let Err(e) = registrar(&pasta) { eprintln!("não registrei as notificações: {e}"); }
     let c = central.clone();
     thread::spawn(move || vigiar(c));
     let c = central.clone();
@@ -125,12 +130,12 @@ fn preparar_tecnico() -> Result<Nucleo, Box<dyn Error>> {
         if let Err(e) = c.limpar(agora()) { eprintln!("não apaguei os dados antigos: {e}"); }
         thread::sleep(Duration::from_secs(6 * 3600));
     });
-    Ok(Nucleo { central: Some(central), exemplo: false, sem_porta })
+    Ok(Nucleo { central: Some(central), exemplo: false, sem_porta, historico, pede: Some(pede) })
 }
 
 /// O ícone some quando o valor devolvido é solto.
-fn bandeja(pede: UnboundedSender<Pedido>) -> Result<TrayIcon, Box<dyn Error>> {
-    let (ver, sair) = (MenuItem::new("Abrir o Lince", true, None), MenuItem::new("Sair e parar de receber", true, None));
+fn bandeja(pede: UnboundedSender<Pedido>, tecnico: bool) -> Result<TrayIcon, Box<dyn Error>> {
+    let (ver, sair) = (MenuItem::new("Abrir o Lince", true, None), MenuItem::new(if tecnico { "Sair e parar de receber" } else { "Sair" }, true, None));
     let menu = Menu::with_items(&[&ver, &sair])?;
     let (p, id) = (pede.clone(), sair.id().clone());
     MenuEvent::set_event_handler(Some(Arc::new(move |e: MenuEvent| { let _ = p.unbounded_send(if e.id == id { Pedido::Sair } else { Pedido::Mostrar(Rota::Mesma) }); })));
@@ -147,10 +152,17 @@ fn main() {
     let (exemplo, escondido) = (tem("--exemplo"), tem(ESCONDIDO));
     let (pede, mut pedidos) = unbounded();
     if !exemplo {
+        // Quem veio de "Abrir como administrador" espera o Lince anterior sair.
+        let tentativas = if tem(TROCA) { 50 } else { 1 };
         let p = pede.clone();
-        if !unico(&args, move |r| { let _ = p.unbounded_send(Pedido::Mostrar(r)); }) { return; }
+        let sozinho = (0..tentativas).any(|i| {
+            if i > 0 { thread::sleep(Duration::from_millis(100)); }
+            let p = p.clone();
+            unico(&args, i + 1 == tentativas, move |r| { let _ = p.unbounded_send(Pedido::Mostrar(r)); })
+        });
+        if !sozinho { return; }
     }
-    let nucleo = if exemplo { Nucleo::exemplo().map_err(Into::into) } else if tecnico() { preparar_tecnico() } else { Ok(Nucleo { central: None, exemplo: false, sem_porta: None }) };
+    let nucleo = if exemplo { Nucleo::exemplo().map(|n| Nucleo { pede: Some(pede.clone()), ..n }).map_err(Into::into) } else { preparar(tecnico(), pede.clone()) };
     let nucleo = match nucleo {
         Ok(n) => Arc::new(n),
         Err(e) => {
@@ -158,18 +170,27 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let fica = nucleo.central.is_some() && !exemplo;
+    let fica = !exemplo && continua();
     application().with_assets(Desenhos).run(move |cx| {
         gpui_kit::init(cx);
         cx.set_global(Aberta(None));
         cx.set_quit_mode(if fica { QuitMode::Explicit } else { QuitMode::LastWindowClosed });
-        let icone = if fica { bandeja(pede.clone()).inspect_err(|e| eprintln!("sem ícone perto do relógio: {e}")).ok() } else { None };
+        let tecnico = nucleo.central.is_some();
+        let por_icone = move || bandeja(pede.clone(), tecnico).inspect_err(|e| eprintln!("sem ícone perto do relógio: {e}")).ok();
+        let mut icone = if fica { por_icone() } else { None };
         // Sem ícone não haveria como voltar: abre a janela mesmo que peçam escondido.
-        if !(fica && escondido && icone.is_some()) { mostrar(&nucleo, rota(&args), cx); }
+        if !(escondido && icone.is_some()) { mostrar(&nucleo, rota(&args), cx); }
         cx.spawn(async move |cx| {
-            let _icone = icone;
             while let Some(p) = pedidos.next().await {
-                let _ = cx.update(|cx| match p { Pedido::Mostrar(r) => mostrar(&nucleo, r, cx), Pedido::Sair => cx.quit() });
+                let _ = cx.update(|cx| match p {
+                    Pedido::Mostrar(r) => mostrar(&nucleo, r, cx),
+                    Pedido::Continuar => {
+                        icone = if continua() { icone.take().or_else(&por_icone) } else { None };
+                        // Sem ícone, ficar aberto sem janela deixaria o app perdido.
+                        cx.set_quit_mode(if icone.is_some() { QuitMode::Explicit } else { QuitMode::LastWindowClosed });
+                    }
+                    Pedido::Sair => cx.quit(),
+                });
             }
         }).detach();
     });

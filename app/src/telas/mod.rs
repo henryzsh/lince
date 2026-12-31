@@ -1,10 +1,16 @@
 //! A janela: marca, busca, links, a tela atual e o rodapé. Todo texto que vem de um PC é só texto.
+mod componentes;
+mod configuracoes;
+mod desempenho;
 mod diagnostico;
 mod este_pc;
+mod historico;
+mod inicializacao;
 mod pecas;
 mod solucoes;
 mod tecnico;
 mod todos;
+mod um_pc;
 
 use crate::{dados::{self, Detalhe, Estado, Nucleo, Situacao}, windows_api::{abre_com_windows, Rota}};
 use gpui_kit::{
@@ -14,12 +20,12 @@ use gpui_kit::{
 use lince_central::{Central, TipoDeAviso};
 use este_pc::Parte;
 use pecas::*;
-use std::{collections::HashSet, sync::Arc, time::Duration};
+use std::{cell::Cell, collections::{HashMap, HashSet}, rc::Rc, sync::Arc, time::Duration};
 
 const ATUALIZAR: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, PartialEq)]
-pub enum Pagina { EstePc, Todos, Adicionar, Ajustes }
+pub enum Pagina { EstePc, Todos, Adicionar }
 
 pub struct Tela {
     nucleo: Arc<Nucleo>,
@@ -34,7 +40,18 @@ pub struct Tela {
     /// Só a leitura mais nova vale: a pessoa pode já ter escolhido outro PC.
     vez: u64,
     abertos: HashSet<String>,
-    todas_as_falhas: bool,
+    /// A falha explicada agora, em qualquer lista de falhas.
+    falha: Option<String>,
+    /// O cartão escolhido em Todos os PCs, e o do PC aberto.
+    vista: Option<todos::Vista>,
+    aspecto: Option<um_pc::Aspecto>,
+    /// Os gráficos mostram 7 dias, e não 24 horas.
+    semana: bool,
+    /// Onde está o ponteiro no gráfico aberto, e onde o gráfico está na janela.
+    mira: Option<usize>,
+    area: Rc<Cell<Bounds<Pixels>>>,
+    /// As chaves guardadas no registro desta conta.
+    ligados: HashMap<&'static str, bool>,
     busca: Entity<InputState>,
     avisos: Vec<TipoDeAviso>,
     abre: bool,
@@ -48,6 +65,12 @@ pub struct Tela {
     dica: &'static str,
 }
 
+/// Um clique que só mexe na tela. Fora de um `listener`, para um mesmo clique servir a vários botões.
+fn clique<F: Fn(&mut Tela, &mut Context<Tela>) + 'static>(cx: &mut Context<Tela>, f: F) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static + use<F> {
+    let tela = cx.entity().downgrade();
+    move |_, _, cx| { let _ = tela.update(cx, |t, cx| f(t, cx)); }
+}
+
 impl Tela {
     pub fn nova(nucleo: Arc<Nucleo>, rota: Rota, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let busca = cx.new(|cx| InputState::new(window, cx));
@@ -56,12 +79,12 @@ impl Tela {
         foco.focus(window, cx);
         let mut t = Self {
             cores: cores(), pagina: Pagina::EstePc, local: Default::default(), estado: None, escolhido: None, detalhe: None, erro: None,
-            vez: 0, abertos: HashSet::new(), todas_as_falhas: false, busca, avisos: vec![], abre: false, recado: String::new(), copiado: false, frase: (0, String::new()), foco, largura: px(1280.), dica: "", nucleo,
+            vez: 0, abertos: HashSet::new(), falha: None, vista: None, aspecto: None, semana: false, mira: None, area: Default::default(), ligados: HashMap::new(), busca, avisos: vec![], abre: false, recado: String::new(), copiado: false, frase: (0, String::new()), foco, largura: px(1280.), dica: "", nucleo,
         };
         t.vestir(window, cx);
         t.medir(cx);
+        t.reler_ajustes(cx);
         if t.nucleo.central.is_some() {
-            t.reler_ajustes(cx);
             t.abrir_rota(rota, cx);
             t.carregar(cx);
             cx.spawn(async move |this, cx| loop {
@@ -120,25 +143,27 @@ impl Tela {
     }
 
     pub fn abrir_rota(&mut self, r: Rota, cx: &mut Context<Self>) {
-        if self.nucleo.central.is_none() { return; }
         match r {
             Rota::Mesma => {}
-            Rota::Pcs => { self.pagina = Pagina::Todos; self.escolher(None, cx); }
-            Rota::Pc(id) => { self.pagina = Pagina::Todos; self.escolher(Some(id), cx); }
-            Rota::Ajustes => self.ir(Pagina::Ajustes, cx),
+            Rota::EstePc => { self.ir(Pagina::EstePc, cx); self.ver_parte(Parte::Processos, cx); }
+            Rota::Ajustes => { self.ir(Pagina::EstePc, cx); self.ver_parte(Parte::Configuracoes, cx); }
+            _ if self.nucleo.central.is_none() => {}
+            Rota::Pcs => { self.ir(Pagina::Todos, cx); self.escolher(None, cx); }
+            Rota::Pc(id) => { self.ir(Pagina::Todos, cx); self.abrir_pc(id, None, cx); }
         }
     }
 
     fn ir(&mut self, p: Pagina, cx: &mut Context<Self>) {
         self.pagina = p;
         self.frase.1.clear();
-        (self.copiado, self.todas_as_falhas) = (false, false);
+        (self.copiado, self.falha, self.mira) = (false, None, None);
         self.recado.clear();
         cx.notify();
     }
 
     fn escolher(&mut self, id: Option<i64>, cx: &mut Context<Self>) {
-        if self.escolhido != id { self.detalhe = None; self.todas_as_falhas = false; }
+        if self.escolhido != id { self.detalhe = None; }
+        (self.falha, self.mira) = (None, None);
         self.escolhido = id;
         self.carregar(cx);
         cx.notify();
@@ -146,7 +171,8 @@ impl Tela {
 
     fn reler_ajustes(&mut self, cx: &mut Context<Self>) {
         if let Some(Ok(a)) = self.nucleo.central.as_ref().map(|c| c.tipos_de_aviso()) { self.avisos = a; }
-        self.abre = abre_com_windows();
+        self.abre = if self.nucleo.exemplo { true } else { abre_com_windows() };
+        self.reler_locais();
         cx.notify();
     }
 
@@ -180,7 +206,8 @@ impl Tela {
     fn dica_da_busca(&self) -> Option<&'static str> {
         match self.pagina {
             Pagina::EstePc if self.local.parte == Parte::Processos => Some("Pesquisar programa"),
-            Pagina::Todos => Some("Buscar PC ou problema"),
+            Pagina::EstePc if self.local.parte == Parte::Inicializacao => Some("Pesquisar programa"),
+            Pagina::Todos if self.escolhido.is_none() => Some("Buscar PC ou problema"),
             _ => None,
         }
     }
@@ -190,24 +217,14 @@ impl Tela {
         let na_busca = self.busca.read(cx).focus_handle(cx).is_focused(window);
         match e.keystroke.key.as_str() {
             "f" if e.keystroke.modifiers.control => {
-                if self.dica_da_busca().is_none() { self.local.parte = Parte::Processos; self.pagina = Pagina::EstePc; }
+                if self.dica_da_busca().is_none() { self.pagina = Pagina::EstePc; self.ver_parte(Parte::Processos, cx); }
                 self.busca.update(cx, |b, cx| { b.focus(window, cx); b.select_all(window, cx); });
                 cx.notify();
             }
             "escape" if na_busca => { self.limpar_busca(window, cx); self.foco.focus(window, cx); }
             "escape" if self.pagina == Pagina::Todos && self.escolhido.is_some() => self.escolher(None, cx),
+            "escape" if self.pagina == Pagina::Todos => { self.vista = None; cx.notify(); }
             "escape" if self.pagina == Pagina::EstePc => self.soltar(window.viewport_size().width, cx),
-            seta @ ("up" | "down") if self.pagina == Pagina::Todos => {
-                let Some(estado) = &self.estado else { return };
-                let ids: Vec<i64> = self.achados(estado, cx).iter().map(|p| p.pc.id).collect();
-                let atual = ids.iter().position(|i| Some(*i) == self.escolhido);
-                let alvo = match (atual, seta) { (None, _) => 0, (Some(i), "up") => i.saturating_sub(1), (Some(i), _) => (i + 1).min(ids.len().saturating_sub(1)) };
-                if let Some(id) = ids.get(alvo) {
-                    // Sem isto o contorno ficaria na linha em que a pessoa clicou.
-                    if !na_busca { self.foco.focus(window, cx); }
-                    self.escolher(Some(*id), cx);
-                }
-            }
             _ => {}
         }
     }
@@ -215,18 +232,21 @@ impl Tela {
     fn links(&self, cx: &mut Context<Self>) -> Div {
         let c = self.cores;
         let e = &self.local;
-        let base = h_flex().flex_shrink_0().h(px(42.)).px(px(8.)).items_center();
+        let base = h_flex().flex_shrink_0().h(px(if self.largura < px(1050.) { 36. } else { 42. })).px(px(8.)).items_center();
         if self.pagina != Pagina::EstePc {
             let espera = self.estado.as_ref().map_or(0, |e| e.aguardando.len());
-            return base.child(h_flex().id("voltar").role(Role::Button).aria_label("Voltar para este PC").tab_index(0).h_full().px(px(10.)).gap(px(4.)).items_center().cursor_pointer().text_color(c.suave).hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.underline())
-                    .child(icone("chevron-left").small()).child("Voltar para este PC").on_click(cx.listener(|t, _, w, cx| { t.limpar_busca(w, cx); t.ir(Pagina::EstePc, cx) })))
-                .children([(Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC"), (Pagina::Ajustes, "Ajustes")].map(|(p, nome)| elo(&c, nome, self.pagina == p)
-                    .on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ir(p, cx) }))
+            // De dentro de um PC, a volta é para a lista.
+            let no_pc = self.pagina == Pagina::Todos && self.escolhido.is_some();
+            let volta = if no_pc { "Voltar para todos os PCs" } else { "Voltar para este PC" };
+            return base.child(h_flex().id("voltar").role(Role::Button).aria_label(volta).tab_index(0).h_full().px(px(10.)).gap(px(4.)).items_center().cursor_pointer().text_color(c.suave).hover(|s| s.text_color(c.tinta)).focus_visible(|s| s.underline())
+                    .child(icone("chevron-left").small()).child(volta).on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); if no_pc { t.escolher(None, cx) } else { t.ir(Pagina::EstePc, cx) } })))
+                .children([(Pagina::Todos, "Todos os PCs"), (Pagina::Adicionar, "Adicionar PC")].map(|(p, nome)| elo(&c, nome, self.pagina == p)
+                    .on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ir(p, cx); if p == Pagina::Todos { t.vista = None; t.escolher(None, cx); } }))
                     .when(p == Pagina::Adicionar && espera > 0, |d| d.child(pilula(&c, espera.to_string()).bg(c.ruim).text_color(rgb(0xffffff))))));
         }
         let ferramenta = |id: &'static str, desenho: &'static str, ajuda: &'static str, ligada: bool| div().id(id).role(Role::Button).aria_label(ajuda).aria_selected(ligada).tab_index(0).size(px(32.)).flex().items_center().justify_center().rounded(px(6.)).border_1().border_color(c.linha).bg(c.papel).cursor_pointer()
             .text_color(if ligada { c.acento } else { c.tinta }).hover(|s| s.bg(c.calmo)).focus_visible(|s| s.border_color(c.acento)).tooltip(move |w, cx| Tooltip::new(ajuda).build(w, cx)).child(icone(desenho).size(px(18.)));
-        base.children([(Parte::Processos, "Processos"), (Parte::Historico, "Histórico"), (Parte::Componentes, "Componentes")].map(|(p, nome)| elo(&c, nome, e.parte == p).on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ver_parte(p, cx) }))))
+        base.children([(Parte::Processos, "Processos"), (Parte::Desempenho, "Desempenho"), (Parte::Inicializacao, "Inicialização"), (Parte::Historico, "Histórico"), (Parte::Componentes, "Componentes"), (Parte::Configuracoes, "Configurações"), (Parte::Sobre, "Sobre")].map(|(p, nome)| elo(&c, nome, e.parte == p).on_click(cx.listener(move |t, _, w, cx| { t.limpar_busca(w, cx); t.ver_parte(p, cx) }))))
             .child(div().flex_1())
             .when(e.parte == Parte::Processos, |d| d.child(h_flex().gap(px(8.)).pr(px(8.))
                 .child(ferramenta("sem-windows", "eye-off", "Esconder os processos do Windows", e.sem_windows).on_click(cx.listener(|t, _, _, cx| { t.local.sem_windows = !t.local.sem_windows; cx.notify(); })))
@@ -242,7 +262,7 @@ impl Tela {
             Some(e) if !e.pcs.is_empty() => base.child(n(e.pcs.len() as i64, "PC", "PCs")).child(format!("Último envio {}", ha(e.agora - e.pcs.iter().map(|p| p.pc.visto).max().unwrap_or(0)))),
             _ => base,
         };
-        let base = base.child(div().flex_1().id("aviso").role(Role::Status).truncate().when(self.pagina != Pagina::Ajustes, |d| d.child(self.recado.clone())));
+        let base = base.child(div().flex_1().id("aviso").role(Role::Status).truncate().child(self.recado.clone()));
         match (&self.nucleo.sem_porta, self.nucleo.exemplo) {
             (Some(e), _) => base.child(div().text_color(c.ruim).child(e.clone())),
             (None, true) => base.child("Dados de exemplo, estes PCs não existem"),
@@ -278,7 +298,6 @@ impl Render for Tela {
             (_, Some(e)) => v_flex().flex_1().p(px(24.)).gap(px(8.)).child(titulo("Não consegui ler os dados", 22.)).child(e.clone()).child(calmo(&c, "Tento de novo a cada 30 segundos.")).into_any_element(),
             (Pagina::Todos, _) => self.todos(largura, cx),
             (Pagina::Adicionar, _) => self.adicionar(cx),
-            (Pagina::Ajustes, _) => self.ajustes(cx),
         };
         v_flex().id("lince").track_focus(&self.foco).on_key_down(cx.listener(Self::tecla)).relative().size_full().bg(c.fundo).text_color(c.tinta).font_family("Segoe UI").text_size(px(14.))
             .child(self.cabecalho(largura, cx)).child(self.links(cx)).child(corpo).child(self.rodape(cx))

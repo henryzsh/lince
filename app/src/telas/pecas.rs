@@ -24,6 +24,10 @@ pub fn cores() -> Cores {
 }
 
 impl Cores {
+    /// Os cinco recursos, na ordem em que o app mostra.
+    pub fn recursos(&self) -> [(&'static str, Hsla); 5] {
+        [("CPU", self.cpu), ("Memória", self.mem), ("Disco", self.disco), ("Rede", self.rede), ("GPU", self.gpu)]
+    }
     pub fn de(&self, s: Situacao) -> Hsla {
         match s { Situacao::Problema | Situacao::Atencao => self.ruim, Situacao::Juntando => self.suave, Situacao::Bom => self.acento }
     }
@@ -72,27 +76,120 @@ pub fn icone(nome: &str) -> Icon {
     Icon::empty().path(format!("icons/{nome}.svg"))
 }
 
+/// O quadradinho colorido com o desenho de uma peça.
+pub fn quadro(desenho: &str, cor: Hsla) -> Div {
+    div().size(px(36.)).flex().flex_shrink_0().items_center().justify_center().rounded(px(6.)).bg(cor.opacity(0.16)).text_color(cor).child(icone(desenho).size(px(18.)))
+}
+
+/// Uma célula que pode ficar laranja: só em quem mais usa.
+pub fn calor(c: &Cores, d: Div, forca: f64) -> Div {
+    d.when(forca > 0., |d| d.bg(c.calor.opacity(forca.min(1.) as f32 * 0.48)))
+}
+
+/// Uma de poucas opções, lado a lado.
+pub fn opcao(c: &Cores, id: impl Into<ElementId>, texto: &'static str, atual: bool) -> Stateful<Div> {
+    let c = *c;
+    h_flex().id(id).role(Role::Button).aria_label(texto).aria_selected(atual).tab_index(0).h(px(26.)).px(px(12.)).rounded(px(5.)).items_center().cursor_pointer().text_size(px(13.)).whitespace_nowrap()
+        .when(atual, |d| d.bg(c.papel).border_1().border_color(c.linha)).when(!atual, |d| d.text_color(c.suave).border_1().border_color(c.calmo).hover(|s| s.text_color(c.tinta))).focus_visible(|s| s.border_color(c.acento)).child(texto)
+}
+pub fn opcoes(c: &Cores) -> Div {
+    h_flex().flex_shrink_0().p(px(2.)).rounded(px(7.)).bg(c.calmo)
+}
+
+/// Uma lista que diz por que está vazia.
+pub fn vazio(c: &Cores, texto: impl Into<SharedString>, bom: bool) -> Div {
+    h_flex().p(px(24.)).justify_center().items_center().text_color(c.suave).when(bom, |d| d.child(sinal(c, Situacao::Bom))).child(texto.into())
+}
+
+/// Nome em cinza e valor, um embaixo do outro.
+pub fn dado(c: &Cores, nome: impl Into<SharedString>, valor: impl Into<SharedString>, nota: &str) -> Div {
+    v_flex().min_w(px(0.)).child(div().text_size(px(12.)).text_color(c.suave).child(nome.into()))
+        .child(h_flex().items_baseline().gap(px(6.)).whitespace_nowrap().child(div().text_size(px(20.)).font_weight(FontWeight::LIGHT).child(valor.into())).child(div().text_size(px(12.)).text_color(c.suave).child(nota.to_string())))
+}
+pub fn fato(c: &Cores, nome: impl Into<SharedString>, valor: impl Into<SharedString>) -> Div {
+    h_flex().gap(px(16.)).justify_between().text_size(px(13.)).child(div().flex_shrink_0().text_color(c.suave).child(nome.into())).child(div().min_w(px(0.)).truncate().child(valor.into()))
+}
+
+/// O cartão de um número, com a tendência ao fundo.
 pub struct Medidor {
     pub nome: &'static str,
     pub cor: Hsla,
-    pub canto: &'static str,
+    /// O teto da escala, no canto.
+    pub canto: String,
     pub valor: String,
-    pub cor_valor: Hsla,
     pub unidade: String,
     pub nota: String,
+    pub limite: bool,
+    pub curva: Option<AnyElement>,
+    /// Onde a curva começa: quem tem número comprido precisa de mais espaço.
+    pub de: f32,
+    pub escolhido: bool,
 }
 
-pub fn medidor(c: &Cores, m: Medidor, grafico: Option<AnyElement>) -> Stateful<Div> {
-    cartao(c).id(m.nome).role(Role::Group).aria_label(format!("{}: {} {}. {}", m.nome, m.valor, m.unidade, m.nota)).flex_1().min_w(px(0.)).h(px(156.))
-        .child(v_flex().px(px(14.)).pt(px(10.))
-            .child(h_flex().justify_between().text_size(px(13.)).text_color(c.suave)
-                .child(h_flex().gap_2().items_center().min_w(px(0.)).child(div().size(px(8.)).flex_shrink_0().rounded(px(2.)).bg(m.cor)).child(div().truncate().child(m.nome)))
-                .child(m.canto))
-            .child(h_flex().items_end().gap_1()
-                .child(titulo(m.valor, 28.).line_height(px(36.)).text_color(m.cor_valor))
-                .child(div().text_size(px(13.)).line_height(px(26.)).text_color(c.suave).child(m.unidade)))
-            .child(div().text_size(px(12.)).text_color(c.suave).truncate().child(m.nota)))
-        .child(div().flex_1().w_full().min_h(px(0.)).children(grafico))
+/// `g`: a janela é grande. Quem chama põe o clique e a largura.
+pub fn medidor(c: &Cores, m: Medidor, g: bool) -> Stateful<Div> {
+    let c = *c;
+    let mut d = div();
+    d.style().flex_grow = Some(1.);
+    d.id(m.nome).role(Role::Button).aria_label(format!("{}: {} {}. {}", m.nome, m.valor, m.unidade, m.nota)).aria_selected(m.escolhido).tab_index(0).relative().flex_basis(px(0.)).min_w(px(0.)).h_full().px(px(if g { 16. } else { 14. })).pt(px(if g { 12. } else { 8. }))
+        .group(m.nome).cursor_pointer().focus_visible(|s| s.bg(c.calmo.opacity(0.6)))
+        // A linha fina no alto é o teto da escala.
+        .when(m.curva.is_some(), |d| d.child(div().absolute().top(px(24.)).left(relative(0.3)).right_0().h(px(1.)).bg(linear_gradient(90., linear_color_stop(c.linha.opacity(0.), 0.), linear_color_stop(c.linha, 0.5))))
+            .child(div().absolute().top(px(if g { 5. } else { 4. })).right(px(16.)).text_size(px(12.)).text_color(c.suave).child(m.canto)))
+        .when_some(m.curva, |d, x| d.child(div().absolute().top(px(25.)).bottom_0().right_0().left(relative(m.de)).child(x)
+            .child(div().absolute().inset_0().bg(linear_gradient(90., linear_color_stop(c.papel, 0.), linear_color_stop(c.papel.opacity(0.), 0.45))))))
+        .child(v_flex().relative().gap(px(if g { 3. } else { 0. }))
+            .child(h_flex().gap(px(8.)).items_center().text_size(px(13.)).whitespace_nowrap().child(div().size(px(7.)).flex_shrink_0().rounded_full().bg(m.cor)).child(m.nome))
+            .child(h_flex().items_baseline().gap(px(4.)).whitespace_nowrap()
+                .child(div().text_size(px(if g { 35. } else { 27. })).line_height(relative(1.2)).font_weight(FontWeight::LIGHT).when(m.limite, |d| d.text_color(c.ruim)).child(m.valor))
+                .child(div().text_size(px(if g { 16. } else { 14. })).font_weight(FontWeight::LIGHT).text_color(c.suave).child(m.unidade)))
+            .child(div().text_size(px(12.)).truncate().text_color(if m.limite { c.ruim } else { c.suave }).child(m.nota)))
+        .child(div().absolute().left_0().right_0().bottom_0().h(px(3.)).when(m.escolhido, |d| d.bg(c.acento)).when(!m.escolhido, |d| d.group_hover(m.nome, |s| s.bg(c.linha))))
+}
+
+// ---------- Gráficos ----------
+/// A linha e o que fica embaixo dela. Onde falta medida, a linha se interrompe.
+fn pintar(b: Bounds<Pixels>, v: &[Option<f64>], teto: f64, cor: Hsla, cheio: bool, tracos: bool, window: &mut Window) {
+    let passo = b.size.width / (v.len().max(2) - 1) as f32;
+    let ponto = |i: usize, y: f64| point(b.origin.x + passo * i as f32, b.origin.y + b.size.height * (1. - (y / teto).clamp(0., 1.) as f32));
+    let base = b.origin.y + b.size.height;
+    let mut i = 0;
+    while i < v.len() {
+        let mut trecho = vec![];
+        while let Some(Some(y)) = v.get(i) { trecho.push(ponto(i, *y)); i += 1; }
+        i += 1;
+        let (Some(a), Some(z)) = (trecho.first().copied(), trecho.last().copied()) else { continue };
+        if trecho.len() == 1 {
+            // Uma medida sozinha entre dois buracos ainda precisa aparecer.
+            window.paint_quad(fill(Bounds::centered_at(a, size(px(3.), px(3.))), cor));
+            continue;
+        }
+        if cheio {
+            let mut p = PathBuilder::fill();
+            p.move_to(point(a.x, base));
+            for x in &trecho { p.line_to(*x); }
+            p.line_to(point(z.x, base));
+            p.close();
+            if let Ok(p) = p.build() { window.paint_path(p, linear_gradient(180., linear_color_stop(cor.opacity(0.26), 0.), linear_color_stop(cor.opacity(0.04), 1.))); }
+        }
+        let mut p = PathBuilder::stroke(px(if tracos { 1.4 } else { 1.8 }));
+        if tracos { p = p.dash_array(&[px(4.), px(3.)]); }
+        p.move_to(a);
+        for x in &trecho[1..] { p.line_to(*x); }
+        if let Ok(p) = p.build() { window.paint_path(p, cor); }
+    }
+}
+
+/// Um gráfico grande. `segunda` é uma linha tracejada por cima. Devolve também onde ele foi desenhado, para achar o ponteiro.
+pub fn grafico(c: &Cores, v: Vec<Option<f64>>, segunda: Option<Vec<Option<f64>>>, teto: f64, cor: Hsla, area: std::rc::Rc<std::cell::Cell<Bounds<Pixels>>>) -> AnyElement {
+    let linha = c.linha;
+    canvas(move |b, _, _| area.set(b), move |b, _, window, _| {
+        for i in 0..=4 {
+            window.paint_quad(fill(Bounds::new(point(b.origin.x, b.origin.y + (b.size.height - px(1.)) * (i as f32 / 4.)), size(b.size.width, px(1.))), linha));
+        }
+        pintar(b, &v, teto, cor, true, false, window);
+        if let Some(s) = &segunda { pintar(b, s, teto, cor, false, true, window); }
+    }).size_full().into_any_element()
 }
 
 /// `pontos` maior que a lista deixa espaço para o que ainda não foi medido.
@@ -102,12 +199,6 @@ pub fn curva(id: &'static str, v: impl IntoIterator<Item = f64>, teto: f64, pont
         .x_axis(false).y_axis(false).grid(false).linear().stroke(cor)
         .fill(linear_gradient(0., linear_color_stop(cor.opacity(0.35), 1.), linear_color_stop(cor.opacity(0.02), 0.)))
         .into_any_element()
-}
-
-pub fn barras(v: &[u32], cor: Hsla) -> AnyElement {
-    let maior = v.iter().copied().max().unwrap_or(0).max(1) as f32;
-    h_flex().size_full().items_end().px(px(14.)).pt(px(8.)).gap(px(6.))
-        .children(v.iter().map(|x| div().flex_1().rounded_t(px(2.)).bg(cor).h(relative(*x as f32 / maior)).min_h(px(1.)))).into_any_element()
 }
 
 // ---------- Textos ----------
@@ -129,12 +220,15 @@ pub fn ha(s: i64) -> String {
 pub fn data(t: i64, fuso: i64) -> String {
     time::OffsetDateTime::from_unix_timestamp(t + fuso).map_or_else(|_| "data inválida".into(), |d| format!("{:02}/{:02} {:02}:{:02}", d.day(), u8::from(d.month()), d.hour(), d.minute()))
 }
-pub fn dia_curto(t: i64, fuso: i64) -> String {
-    time::OffsetDateTime::from_unix_timestamp(t + fuso).map_or_else(|_| String::new(), |d| {
-        format!("{} {:02}", ["seg", "ter", "qua", "qui", "sex", "sáb", "dom"][d.weekday().number_days_from_monday() as usize], d.day())
-    })
+/// "31/12"
+pub fn dia_mes(t: i64, fuso: i64) -> String {
+    data(t, fuso).chars().take(5).collect()
 }
-
+/// "12.345"
+pub fn inteiro(x: u64) -> String {
+    let t = x.to_string();
+    t.chars().enumerate().fold(String::new(), |a, (i, c)| a + if i > 0 && (t.len() - i) % 3 == 0 { "." } else { "" } + &c.to_string())
+}
 pub fn tamanho(mb: u32) -> String {
     if mb >= 1024 { format!("{:.1} GB", mb as f32 / 1024.).replace('.', ",") } else { format!("{mb} MB") }
 }
@@ -171,16 +265,17 @@ pub fn sem_acento(s: &str) -> String {
 #[cfg(test)]
 mod testes {
     // Sem `*`: o GPUI também tem um `test`.
-    use super::{data, dia_curto, em_palavras, ha, hora, media, n, sem_acento, tamanho, taxa};
+    use super::{data, dia_mes, em_palavras, ha, hora, inteiro, media, n, sem_acento, tamanho, taxa};
 
     #[test]
     fn textos_de_tempo_e_numero() {
         assert_eq!([ha(0), ha(89), ha(120), ha(7200), ha(3 * 86400)], ["agora", "agora", "há 2 min", "há 2 h", "há 3 dias"]);
-        assert_eq!((data(0, -3 * 3600), dia_curto(0, 0)), ("31/12 21:00".into(), "qui 01".into()));
+        assert_eq!((data(0, -3 * 3600), dia_mes(0, 0)), ("31/12 21:00".into(), "01/01".into()));
         assert_eq!((media([]), media([1, 2]), n(1, "PC", "PCs"), n(0, "PC", "PCs")), (None, Some(2), "1 PC".into(), "0 PCs".into()));
         assert_eq!([None, Some(0), Some(69), Some(70), Some(90), Some(91)].map(em_palavras), ["Não medido", "Normal", "Normal", "Alto", "Alto", "No limite"]);
         assert_eq!((tamanho(512), tamanho(1536), sem_acento("Memória CHEIA")), ("512 MB".into(), "1,5 GB".into(), "memoria cheia".into()));
         assert_eq!([taxa(0.001), taxa(0.5), taxa(2.34)], ["0", "512 KB/s", "2,3 MB/s"]);
+        assert_eq!([0, 999, 1000, 1234567].map(inteiro), ["0", "999", "1.000", "1.234.567"]);
         assert_eq!((hora(3600, 7200, 0), hora(-60, 7200, 0)), ("hoje, 01:00".into(), "31/12 23:59".into()));
     }
 }

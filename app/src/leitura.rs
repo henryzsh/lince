@@ -8,7 +8,7 @@ use windows_sys::{
     Wdk::System::{SystemInformation::NtQuerySystemInformation, Threading::NtQueryInformationProcess},
     Win32::{
         Foundation::*, Graphics::{Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED}, Gdi::*}, Storage::FileSystem::*,
-        System::{Performance::*, SystemInformation::GetTickCount64, Threading::*}, UI::{Shell::ShellExecuteW, WindowsAndMessaging::*},
+        System::{Performance::*, SystemInformation::{GetLogicalProcessorInformationEx, GetTickCount64, RelationProcessorCore, RelationProcessorPackage}, Threading::*}, UI::{Shell::ShellExecuteW, WindowsAndMessaging::*},
     },
 };
 
@@ -146,7 +146,7 @@ fn ficha(caminho: &str) -> Ficha {
     Ficha { descricao, editora, icone: icone(caminho) }
 }
 
-fn versao(caminho: &str) -> (Option<String>, Option<String>) {
+pub fn versao(caminho: &str) -> (Option<String>, Option<String>) {
     let w = texto_w(caminho);
     unsafe {
         let t = GetFileVersionInfoSizeExW(FILE_VER_GET_LOCALISED, w.as_ptr(), &mut 0);
@@ -164,8 +164,42 @@ fn versao(caminho: &str) -> (Option<String>, Option<String>) {
     }
 }
 
+/// Os pontos de um desenho do Windows, de cima para baixo.
+unsafe fn pontos_de(dc: HDC, b: HBITMAP, lado: usize) -> Option<Vec<u8>> {
+    let mut info: BITMAPINFO = zeroed();
+    info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: lado as i32, biHeight: -(lado as i32), biPlanes: 1, biBitCount: 32, ..zeroed() };
+    let mut v = vec![0u8; lado * lado * 4];
+    (GetDIBits(dc, b, 0, lado as u32, v.as_mut_ptr() as _, &mut info, DIB_RGB_COLORS) != 0).then_some(v)
+}
+
+fn figura(cor: Vec<u8>, lado: usize) -> Option<Arc<RenderImage>> {
+    // O GPUI quer azul, verde, vermelho: a mesma ordem do Windows.
+    Some(Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::from_raw(lado as u32, lado as u32, cor)?)])))
+}
+
+/// Um desenho que o Windows entrega já misturado com a transparência. Quem chama continua dono dele.
+pub fn figura_pronta(desenho: *mut c_void, lado: usize) -> Option<Arc<RenderImage>> {
+    unsafe {
+        let mut b: BITMAP = zeroed();
+        if GetObjectW(desenho, size_of::<BITMAP>() as i32, &mut b as *mut _ as _) == 0 || b.bmWidth != lado as i32 || b.bmHeight.abs() != lado as i32 { return None; }
+        let dc = GetDC(null_mut());
+        let v = pontos_de(dc, desenho, lado);
+        ReleaseDC(null_mut(), dc);
+        let mut v = v?;
+        desmisturar(&mut v);
+        figura(v, lado)
+    }
+}
+
+fn desmisturar(v: &mut [u8]) {
+    for p in v.chunks_mut(4) {
+        let a = p[3] as u32;
+        if a > 0 && a < 255 { for x in &mut p[..3] { *x = (*x as u32 * 255 / a).min(255) as u8; } }
+    }
+}
+
 /// O ícone do próprio .exe, com 32 px.
-fn icone(caminho: &str) -> Option<Arc<RenderImage>> {
+pub fn icone(caminho: &str) -> Option<Arc<RenderImage>> {
     const L: usize = 32;
     unsafe {
         let mut h: HICON = null_mut();
@@ -176,13 +210,8 @@ fn icone(caminho: &str) -> Option<Arc<RenderImage>> {
         let ok = GetIconInfo(h, &mut i) != 0;
         DestroyIcon(h);
         if !ok { return None; }
-        let mut info: BITMAPINFO = zeroed();
-        info.bmiHeader = BITMAPINFOHEADER { biSize: size_of::<BITMAPINFOHEADER>() as u32, biWidth: L as i32, biHeight: -(L as i32), biPlanes: 1, biBitCount: 32, ..zeroed() };
         let dc = GetDC(null_mut());
-        let mut ler = |b: HBITMAP| {
-            let mut v = vec![0u8; L * L * 4];
-            (!b.is_null() && GetDIBits(dc, b, 0, L as u32, v.as_mut_ptr() as _, &mut info, DIB_RGB_COLORS) != 0).then_some(v)
-        };
+        let ler = |b: HBITMAP| (!b.is_null()).then(|| pontos_de(dc, b, L)).flatten();
         let (cor, mascara) = (ler(i.hbmColor), ler(i.hbmMask));
         ReleaseDC(null_mut(), dc);
         DeleteObject(i.hbmColor);
@@ -193,15 +222,14 @@ fn icone(caminho: &str) -> Option<Arc<RenderImage>> {
             let m = mascara?;
             for (p, m) in cor.chunks_mut(4).zip(m.chunks(4)) { p[3] = if m[0] == 0 { 255 } else { 0 }; }
         }
-        // O GPUI quer azul, verde, vermelho: a mesma ordem do Windows.
-        Some(Arc::new(RenderImage::new(vec![image::Frame::new(image::RgbaImage::from_raw(L as u32, L as u32, cor)?)])))
+        figura(cor, L)
     }
 }
 
 // ---------- GPU ----------
-struct Gpu { consulta: isize, contador: isize }
+pub struct Gpu { consulta: isize, contador: isize }
 impl Gpu {
-    fn nova() -> Option<Self> {
+    pub fn nova() -> Option<Self> {
         unsafe {
             let mut g = Gpu { consulta: 0, contador: 0 };
             if PdhOpenQueryW(null(), 0, &mut g.consulta) != 0 { return None; }
@@ -211,19 +239,26 @@ impl Gpu {
             Some(g)
         }
     }
+    /// O uso do PC desde a leitura anterior.
+    pub fn total(&self) -> Option<f64> {
+        self.ler().map(|x| x.0)
+    }
     fn ler(&self) -> Option<(f64, HashMap<u32, f64>)> {
         unsafe {
             if PdhCollectQueryData(self.consulta) != 0 { return None; }
-            let (mut bytes, mut n) = (0, 0);
-            PdhGetFormattedCounterArrayW(self.contador, PDH_FMT_DOUBLE, &mut bytes, &mut n, null_mut());
-            if bytes == 0 { return None; }
-            let mut b = vec![0u64; bytes as usize / 8 + 1];
-            if PdhGetFormattedCounterArrayW(self.contador, PDH_FMT_DOUBLE, &mut bytes, &mut n, b.as_mut_ptr() as _) != 0 { return None; }
-            let l = std::slice::from_raw_parts(b.as_ptr() as *const PDH_FMT_COUNTERVALUE_ITEM_W, n as usize);
-            let nomes: Vec<(String, f64)> = l.iter().filter(|x| matches!(x.FmtValue.CStatus, PDH_CSTATUS_VALID_DATA | PDH_CSTATUS_NEW_DATA)).map(|x| (de_ptr(x.szName), x.FmtValue.Anonymous.doubleValue)).collect();
-            Some(gpu_por_processo(nomes.iter().map(|x| (x.0.as_str(), x.1))))
+            varios(self.contador).map(|l| gpu_por_processo(l.iter().map(|x| (x.0.as_str(), x.1))))
         }
     }
+}
+/// O valor de cada parte de um contador com `*`.
+unsafe fn varios(contador: isize) -> Option<Vec<(String, f64)>> {
+    let (mut bytes, mut n) = (0, 0);
+    PdhGetFormattedCounterArrayW(contador, PDH_FMT_DOUBLE, &mut bytes, &mut n, null_mut());
+    if bytes == 0 { return None; }
+    let mut b = vec![0u64; bytes as usize / 8 + 1];
+    if PdhGetFormattedCounterArrayW(contador, PDH_FMT_DOUBLE, &mut bytes, &mut n, b.as_mut_ptr() as _) != 0 { return None; }
+    let l = std::slice::from_raw_parts(b.as_ptr() as *const PDH_FMT_COUNTERVALUE_ITEM_W, n as usize);
+    Some(l.iter().filter(|x| matches!(x.FmtValue.CStatus, PDH_CSTATUS_VALID_DATA | PDH_CSTATUS_NEW_DATA)).map(|x| (de_ptr(x.szName), x.FmtValue.Anonymous.doubleValue)).collect())
 }
 impl Drop for Gpu {
     fn drop(&mut self) { unsafe { PdhCloseQuery(self.consulta); } }
@@ -231,6 +266,84 @@ impl Drop for Gpu {
 unsafe fn de_ptr(p: PWSTR) -> String {
     let n = (0..).take_while(|i| *p.add(*i) != 0).count();
     String::from_utf16_lossy(std::slice::from_raw_parts(p, n))
+}
+
+// ---------- Os números de Desempenho ----------
+/// O que a tela Desempenho mostra além das curvas. `None` é "não medido".
+#[derive(Clone, Debug, Default)]
+pub struct Extras {
+    /// Parte da CPU usada pelo próprio Windows, em %.
+    pub kernel: Option<f64>,
+    pub ghz: Option<f64>,
+    /// MB por segundo, somando os discos.
+    pub leitura: Option<f64>,
+    pub gravacao: Option<f64>,
+    pub video_mb: Option<f64>,
+}
+
+pub struct Contadores { consulta: isize, um: [isize; 4], video: [isize; 2], mhz: Option<u32> }
+impl Contadores {
+    pub fn novos() -> Self {
+        unsafe {
+            let mut c = Self { consulta: 0, um: [0; 4], video: [0; 2], mhz: windows_registry::LOCAL_MACHINE.open(r"HARDWARE\DESCRIPTION\System\CentralProcessor\0").and_then(|k| k.get_u32("~MHz")).ok() };
+            if PdhOpenQueryW(null(), 0, &mut c.consulta) != 0 { return c; }
+            // Contador que este Windows não tem fica em zero, e a tela diz que não mediu.
+            let nomes = [r"\Processor Information(_Total)\% Privileged Time", r"\Processor Information(_Total)\% Processor Performance", r"\PhysicalDisk(_Total)\Disk Read Bytes/sec", r"\PhysicalDisk(_Total)\Disk Write Bytes/sec"];
+            for (h, nome) in c.um.iter_mut().zip(nomes).chain(c.video.iter_mut().zip([r"\GPU Adapter Memory(*)\Dedicated Usage", r"\GPU Adapter Memory(*)\Shared Usage"])) {
+                if PdhAddEnglishCounterW(c.consulta, texto_w(nome).as_ptr(), 0, h) != 0 { *h = 0; }
+            }
+            PdhCollectQueryData(c.consulta);
+            c
+        }
+    }
+    pub fn ler(&self) -> Extras {
+        unsafe {
+            if self.consulta == 0 || PdhCollectQueryData(self.consulta) != 0 { return Extras::default(); }
+            let um = |i: usize| {
+                let mut v: PDH_FMT_COUNTERVALUE = zeroed();
+                (self.um[i] != 0 && PdhGetFormattedCounterValue(self.um[i], PDH_FMT_DOUBLE, null_mut(), &mut v) == 0).then(|| v.Anonymous.doubleValue)
+            };
+            let video: Vec<f64> = self.video.iter().filter(|c| **c != 0).filter_map(|c| varios(*c)).map(|l| l.iter().map(|x| x.1).sum()).collect();
+            Extras {
+                kernel: um(0), ghz: um(1).zip(self.mhz).map(|(p, m)| p / 100. * m as f64 / 1000.).filter(|g| *g > 0.),
+                leitura: um(2).map(|b| b / 1048576.), gravacao: um(3).map(|b| b / 1048576.), video_mb: (!video.is_empty()).then(|| video.iter().sum::<f64>() / 1048576.),
+            }
+        }
+    }
+}
+impl Drop for Contadores {
+    fn drop(&mut self) { unsafe { if self.consulta != 0 { PdhCloseQuery(self.consulta); } } }
+}
+
+/// Núcleos e soquetes de verdade, sem contar os lógicos.
+pub fn nucleos() -> Option<(usize, usize)> {
+    let conta = |tipo| unsafe {
+        let mut bytes = 0;
+        GetLogicalProcessorInformationEx(tipo, null_mut(), &mut bytes);
+        let mut b = vec![0u64; bytes as usize / 8 + 1];
+        if bytes == 0 || GetLogicalProcessorInformationEx(tipo, b.as_mut_ptr() as _, &mut bytes) == 0 { return None; }
+        // Cada item diz o próprio tamanho.
+        let (mut i, mut n) = (0usize, 0usize);
+        while i + 8 <= bytes as usize {
+            let t = ((b.as_ptr() as *const u8).add(i + 4) as *const u32).read_unaligned() as usize;
+            if t == 0 { break; }
+            (i, n) = (i + t, n + 1);
+        }
+        (n > 0).then_some(n)
+    };
+    Some((conta(RelationProcessorCore)?, conta(RelationProcessorPackage)?))
+}
+
+pub fn virtualizacao() -> bool {
+    // Com o Hyper-V ligado, o Windows diz que não há suporte: quem responde é o próprio processador.
+    unsafe { IsProcessorFeaturePresent(PF_VIRT_FIRMWARE_ENABLED) != 0 || std::arch::x86_64::__cpuid(1).ecx >> 31 == 1 }
+}
+
+/// O endereço deste PC na rede. Nada é enviado: só pergunta ao Windows por onde sairia.
+pub fn endereco() -> Option<String> {
+    let s = std::net::UdpSocket::bind("0.0.0.0:0").ok()?;
+    s.connect("192.0.2.1:9").ok()?;
+    s.local_addr().ok().map(|a| a.ip().to_string())
 }
 
 // ---------- Leitura ----------

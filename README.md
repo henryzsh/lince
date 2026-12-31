@@ -6,9 +6,9 @@ Monitor de PCs Windows para quem cuida da TI. Mostra a saúde de cada máquina, 
 
 ![Tela do próprio PC: o lince avisa que o Word trava muito e, embaixo, os programas abertos com o que cada um usa](docs/imagens/este-pc.png)
 
-![Lista de PCs do técnico agrupada por gravidade, com medidores no topo e o plano de ação ao lado](docs/imagens/inicio.png)
+![Todos os PCs do técnico, agrupados por gravidade, com cartões no topo que abrem listas e o plano de ação ao lado](docs/imagens/inicio.png)
 
-![PC escolhido na lista, com a causa em linguagem simples e o que fazer](docs/imagens/pc.png)
+![Um PC aberto pelo técnico: o uso de memória em 24 horas e, ao lado, a causa e o conserto](docs/imagens/pc.png)
 
 As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
 
@@ -17,6 +17,8 @@ As imagens usam dados inventados. Para ver o app assim: `lince.exe --exemplo`.
 - **Explica em duas camadas.** O problema e o que fazer, em português simples. A causa, os números e os passos do conserto ficam em "Detalhes técnicos".
 - **Ajuda a resolver.** Cada problema conhecido traz os passos do conserto. Antes de fechar um programa, o Lince pergunta, e ele nunca oferece fechar o Windows nem o antivírus da Microsoft.
 - **Diz o que não sabe.** Cada causa vem marcada como confirmada, provável ou sem causa clara. O que não foi medido aparece como "não medido".
+- **Controla o que abre com o PC.** Uma lista com todos os programas e uma chave em cada um. Desativar não desinstala.
+- **Mostra o histórico.** Uso das últimas 24 horas ou dos últimos 7 dias, e as falhas de 30 dias.
 - **Avisa pelo Windows.** Disco com defeito, tela azul, pouco espaço, programa que trava sempre, memória no limite. O mesmo problema não repete por 7 dias.
 - **Pesa pouco.** Nos testes, o agente usou cerca de 2 MB de memória própria. Ele mede uma vez por minuto.
 - **Fica na sua rede.** Não há nuvem, conta nem telemetria.
@@ -34,6 +36,8 @@ Se a rede do PC do técnico estiver marcada como **Pública**, o Windows bloquei
 
 Sem convite, o Lince só mostra os dados do próprio PC e não envia nada.
 
+Ao fechar a janela, o Lince continua aberto perto do relógio, para guardar o histórico e avisar. Dá para desligar isso em **Configurações**.
+
 Para instalar sem janelas: `/S /TECNICO=1` ou `/S /CONVITE="NOME CHAVE"`. O código do PC fica em `C:\Program Files\Lince\instalacao.txt`.
 
 O instalador não tem assinatura digital. O Windows pode mostrar um aviso, e um PC com o Controle Inteligente de Aplicativos ligado pode bloquear o Lince.
@@ -45,7 +49,7 @@ Funciona em Windows 11 de 64 bits. No Windows 10 deve funcionar, mas ainda não 
 ## Privacidade
 **Coleta:** uso de memória, disco e processador; nomes dos programas que mais consomem, que travam e que abrem com o Windows; saúde das peças; falhas registradas pelo Windows; nome do PC.
 
-**Fica só no PC:** a lista completa de programas abertos. Ela é lida com a janela do Lince aberta e nunca é enviada.
+**Fica só no PC:** a lista completa de programas abertos, lida só com a janela do Lince aberta; a lista de programas instalados; e o uso do PC, incluindo rede e placa de vídeo, guardado a cada minuto por 7 dias.
 
 **Não coleta:** sites, títulos de janelas, arquivos, teclas nem a tela.
 
@@ -62,14 +66,6 @@ cargo test --workspace
 cargo run -p lince -- --exemplo
 .\instalador.cmd
 ```
-
-| Pasta | O que tem |
-|---|---|
-| `crates/agente` | Serviço que mede e envia |
-| `crates/central` | Recebe, guarda, diagnostica e decide os avisos |
-| `crates/comum` | Formato dos dados e conexão cifrada |
-| `app` | Aplicativo e instalador. As telas são em Rust, com [GPUI Kit](https://crates.io/crates/gpui-kit) |
-| `regras` | Diagnósticos |
 
 ## Situação
 Versão 0.1.0. Testado em um PC só. Os limites das regras ainda precisam de ajuste com máquinas reais.
