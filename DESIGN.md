@@ -16,7 +16,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador e rede têm cor própria.
 - Ícones: Lucide, em `app/icons/lucide`.
 - A janela nunca rola inteira: rolam a lista, o painel e as folhas de Adicionar e Ajustes.
-- Estado sempre com forma e texto além da cor: losango = problema, quadrado = atenção, círculo = tudo certo, círculo vazado = juntando dados.
+- Estado sempre com texto além da cor: bolinha vermelha = problema ou atenção, verde = tudo certo, vazada = juntando dados. No lince, a bolinha vermelha é uma notificação.
 
 ## Referências
 - Plugged: janela própria, como um app.
@@ -49,6 +49,8 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: só tema claro por enquanto, pedido do dono. Substitui "tema escuro, conforme o Windows". A tela atualiza a cada 1 segundo e o histórico guarda 30 dias, sem ajuste.
 - 2026-12-31: a cabeça do lince é a mesma no topo, no recado e em Sobre, pedido do dono. Sobre diz que está em beta, o ano, o site (em breve) e o repositório. Sem guia de boas-vindas por enquanto.
 - 2026-12-31: Inicialização é a mesma lista do Gerenciador de Tarefas, só para ligar e desligar (escolha do Claude).
+- 2026-12-31: bolinha vermelha em cima do lince e no rodapé, como notificação, pedido do dono: o quadradinho laranja não se entendia. Substitui losango e quadrado.
+- 2026-12-31: cada problema conhecido traz "Como resolver", com passos e botão, pedido do dono. Depois do conserto, o Lince acompanha 7 dias antes de dizer se resolveu (escolha do Claude).
 
 ## Em aberto
 - O que evitar no visual?

@@ -19,7 +19,8 @@ Abra o protótipo em "Tela cheia" para ver como fica maximizado.
 Cores: as de .claro, no começo do estilo, entram no lugar das cores de cores(), em pecas.rs.
   Fundo cinza bem claro, cartões quase brancos, linhas finas e verde só no que está escolhido, ligado ou certo.
   Cores dos medidores: a CPU é azul e a rede é verde-água, para não brigar com o verde da marca.
-  Losango, quadrado e círculo continuam sendo os sinais de problema, atenção e tudo certo.
+  Sinais: bolinha vermelha (problema ou atenção), verde (tudo certo) e vazada (juntando dados), sempre com o texto ao lado.
+  Vermelho também em "No limite" e "travou 5×". Laranja, só no fundo de quem mais usa.
 Letras: Segoe UI Variable, sem negrito. Números grandes em Segoe UI Light.
 
 Cabeçalho em duas linhas:
@@ -29,10 +30,14 @@ Cabeçalho em duas linhas:
 
 O recado (primeira coisa de Processos) é o que o Lince tem de próprio:
 - A cabeça do lince mostra o estado pelos olhos: fechados (tudo certo), abertos (atenção), arregalados (problema).
-  O sinal ao lado repete o estado. Base: docs/marca/lince.svg; só os olhos mudam.
+  A bolinha vermelha em cima dele é uma notificação, com o número de problemas que esperam a pessoa. Sem problema, sem
+  bolinha. No topo da janela ela vai sem número. Base: docs/marca/lince.svg; só os olhos mudam.
   É a mesma cabeça, com os mesmos olhos, ao lado do nome Lince, em Sobre e nas listas.
 - Uma frase, o problema principal explicado e um botão, que abre todos os problemas no painel.
-- Cada problema termina em ação: fechar o programa, ver quando travou, copiar um recado pronto para o técnico.
+- Cada problema traz "Como resolver": até 3 passos, do mais fácil ao que resolve de vez, cada um com um botão.
+  O que fecha programas pergunta antes. O que só o técnico faz vira "Copiar recado".
+- Depois de um conserto feito pelo Lince, a bolinha some e o recado vira "O Lince está acompanhando". Ele compara as falhas de
+  antes e dos 7 dias seguintes e diz se resolveu. Nunca diga que resolveu na hora do conserto.
 - Textos novos em relação a regras.rs: "Falta memória" explica que apagar arquivos não resolve; "Disco lento demais" diz
   que dá para manter os arquivos; "acima de 90% em só 0% delas" virou "não passou de 90% em nenhuma delas".
 
@@ -62,6 +67,22 @@ A janela não rola: cada lista e cada painel rolam por conta própria.
 Medidas em px (larga / 1280x820 / menos de 1050 de largura): lince 64 / 64 / 46, cabeçalho 52 / 52 / 46, links 42 / 42 / 36,
 medidores 130 / 128 / 96, painel 340 / 340 / 300, fileira 30 / 36 / 29, rodapé 32 / 32 / 30, margem 16 / 16 / 12.
 
+Soluções para os problemas que as regras (regras/*.toml) já reconhecem. Sugestão: um campo novo na regra com os passos, e a
+lista fechada de ações no app (a regra escolhe a ação, nunca um comando livre). Teste cada uma no Windows antes de entregar:
+- programa-trava, Office: atualizar (OfficeC2RClient.exe /update user), abrir sem suplementos (winword /safe, excel /safe,
+  outlook /safe) e reparar (abrir ms-settings:appsfeatures). Só no Office instalado por Clique para Executar.
+- programa-trava, outros: atualizar pelo winget quando ele conhecer o programa; senão, abrir ms-settings:appsfeatures.
+- programa-trava-por-memoria: levar ao problema de memória.
+- falta-memoria, memoria-no-limite, memoria-esgotou: fechar quem mais ocupa e abrir Inicialização.
+- muita-coisa-ao-ligar: abrir Inicialização.
+- pouco-espaco, disco-quase-cheio, espaco-diminuindo: abrir ms-settings:storagesense e esvaziar a Lixeira (pergunta antes).
+- video-reiniciou, tela-azul: abrir o Windows Update (ms-settings:windowsupdate). O driver do fabricante fica com o técnico.
+- processador-no-limite: fechar o programa que está no topo.
+- hd-lento, hd-antigo: abrir Inicialização e copiar recado (trocar por SSD).
+- disco-com-defeito, erros-de-disco, disco-gasto: primeiro copiar os arquivos importantes, depois o recado. Não rode reparo de
+  disco: pode piorar.
+- defeito-de-hardware, quedas e PC quente: só orientação e recado. O Lince não conserta peça.
+
 O que já existe: uso de CPU, memória, disco e rede do PC, programas (5 a 8), peças, problemas, falhas e o que inicia com o PC.
 
 O que falta fazer, do mais fácil ao mais difícil. Dá para entregar uma aba por vez, começando por Processos:
@@ -85,7 +106,7 @@ Teclado: links, fileiras, setinhas e chaves recebem foco e respondem a Enter.
 /* Tema claro neutro, escolhido pelo dono, com o verde dos olhos do lince no que está escolhido, ligado ou certo. Entra no lugar das cores de cores(), em app/src/telas/pecas.rs. */
 .claro {
   --fundo:#f3f3f3; --papel:#fbfbfb; --tinta:#1b1b1b; --suave:#5e5e64; --linha:#e2e2e5; --calmo:#e9e9ec; --acento:#47760f; --sobre-acento:#ffffff;
-  --ruim:#b3261e; --medio-texto:#965300; --bom:#47760f; --calor:#f3b65c;
+  --ruim:#b3261e; --bom:#47760f; --calor:#f3b65c;
   --mem:#6b54d6; --disco:#b07100; --cpu:#2a6fca; --rede:#0c8783; --gpu:#cf3268; color-scheme:light;
 }
 *, *::before, *::after { box-sizing:border-box; }
@@ -154,12 +175,11 @@ ol, ul { padding:0; list-style:none; }
 .logo { width:20px; height:20px; flex:none; }
 .logo.traco { color:var(--suave); }
 .sinal { display:inline-block; width:10px; height:10px; flex:none; background:currentColor; }
-.sinal.problema { color:var(--ruim); transform:rotate(45deg) scale(.86); }
-.sinal.atencao { color:var(--medio-texto); }
+.sinal.problema, .sinal.atencao { color:var(--ruim); border-radius:50%; }
 .sinal.bom { color:var(--bom); border-radius:50%; }
 .sinal.juntando { background:none; border:2px solid var(--suave); border-radius:50%; }
 .estado { display:flex; align-items:center; gap:8px; font-weight:600; }
-.limite { color:var(--medio-texto) !important; }
+.limite { color:var(--ruim) !important; }
 .ponto { width:7px; height:7px; border-radius:50%; flex:none; background:var(--cor); }
 .quad { width:8px; height:8px; border-radius:2px; }
 .pilula { flex:none; padding:0 8px; border-radius:9px; background:var(--calmo); font-size:12px; }
@@ -182,7 +202,10 @@ details li { display:flex; gap:8px; }
 .recado > div { flex:1; min-width:0; } .recado h1 { font-size:21px; } .recado p { margin-top:2px; color:var(--suave); } .recado p b { font-weight:400; color:var(--tinta); }
 .recado .bot { flex:none; min-height:36px; padding:0 16px; }
 .lince { position:relative; flex:none; width:64px; height:64px; } .lince svg { width:100%; height:100%; }
-.lince .sinal { position:absolute; right:-3px; bottom:0; scale:1.35; outline:3px solid var(--papel); }
+.aviso { position:absolute; top:-3px; right:-7px; min-width:22px; height:22px; padding:0 6px; border:2px solid var(--papel); border-radius:11px; background:var(--ruim); color:#fff; font:600 12px/18px "Segoe UI", system-ui, sans-serif; text-align:center; }
+.marca .lince { width:32px; height:32px; } .marca .aviso { top:-1px; right:-3px; min-width:0; width:12px; height:12px; padding:0; border-color:var(--fundo); }
+.passos { display:grid; gap:14px; margin-top:8px; } .passos li { display:grid; grid-template-columns:12px minmax(0,1fr) auto; gap:10px; align-items:center; } .passos li > .nota:first-child { align-self:start; margin-top:2px; }
+.passos .bot { flex:none; min-height:30px; padding:0 12px; font-size:13px; } .feito { display:flex; align-items:center; gap:6px; color:var(--bom); } .feito .i { width:16px; height:16px; flex:none; }
 .painel .topo .lince { width:48px; height:48px; }
 .frota .grupo-lin .nomeia { grid-column:1 / -1; }
 .volta { display:flex; align-items:center; gap:6px; } .volta .i { transform:rotate(180deg); }
@@ -242,7 +265,7 @@ button.seta:hover { color:var(--tinta); }
 .grupo-lin { min-height:34px; background:color-mix(in srgb, var(--calmo) 28%, transparent); }
 .grupo-lin .num { color:var(--suave); }
 .filho .nomeia { padding-left:44px; color:var(--suave); }
-.etiqueta { flex:none; padding:0 9px; border:1px solid currentColor; border-radius:10px; color:var(--medio-texto); font-size:12px; white-space:nowrap; }
+.etiqueta { flex:none; padding:0 9px; border:1px solid currentColor; border-radius:10px; color:var(--ruim); font-size:12px; white-space:nowrap; }
 .pe { flex:none; display:flex; justify-content:space-between; gap:20px; padding:9px 16px; border-top:1px solid var(--linha); font-size:12px; color:var(--suave); }
 .mono { font-family:"Cascadia Mono", Consolas, monospace; font-size:12.5px; color:var(--suave); white-space:nowrap; }
 .chave { position:relative; width:38px; height:20px; flex:none; border:1px solid var(--suave); border-radius:10px; }
@@ -346,7 +369,7 @@ button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent)
   .barra { height:46px; grid-template-columns:1fr 320px 1fr; } .busca { height:30px; }
   .links { height:36px; font-size:13px; } .link { padding:0 8px; } .links .fim { gap:5px; } .bot { min-height:28px; } .bot.so { width:28px; }
   #corpo { gap:10px; padding:2px 12px 6px; } .rodape { height:30px; padding:0 12px; }
-  .recado { gap:12px; padding:6px 12px; } .recado h1 { font-size:16px; } .recado p { font-size:12.5px; line-height:1.35; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .recado .bot { min-height:32px; padding:0 12px; font-size:13px; } .lince { width:46px; height:46px; } .painel .topo .lince { width:40px; height:40px; }
+  .recado { gap:12px; padding:6px 12px; } .recado h1 { font-size:16px; } .recado p { font-size:12.5px; line-height:1.35; margin:0; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .recado .bot { min-height:32px; padding:0 12px; font-size:13px; } .recado .lince { width:46px; height:46px; } .painel .topo .lince { width:40px; height:40px; }
   .faixa { height:96px; } .med { padding:4px 12px; } .med .teto { top:3px; right:12px; font-size:11px; } .med::after { top:20px; } .med .nome { font-size:12px; } .med .grande { margin-top:0; font-size:26px; } .med .grande small { font-size:12px; } .med .palavra { font-size:11px; } .med .graf { inset:21px 0 4px 48%; } .med:nth-child(n+4) .graf { left:66%; }
   .lin { min-height:29px; font-size:13px; } .simples .lin { gap:12px; } .cabeca { min-height:34px; font-size:12px; } .procs .cabeca { min-height:48px; } .num { padding-right:10px; } .mono { font-size:12px; }
   .area.dois { grid-template-columns:minmax(0,1fr) 300px; }
@@ -378,6 +401,7 @@ button.item:hover { background:color-mix(in srgb, var(--calmo) 35%, transparent)
 <g id="painel"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M15 3v18"/></g>
 <g id="power"><path d="M12 2v10" /> <path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></g>
 <g id="shield"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" /></g>
+<g id="certo"><path d="M20 6 9 17l-5-5"/></g>
 <g id="cima"><path d="m18 15-6-6-6 6"/></g>
 <g id="baixo"><path d="m6 9 6 6 6-6"/></g>
 <g id="olho"><path d="M2 12s3.500-7 10-7 10 7 10 7-3.500 7-10 7S2 12 2 12"/><circle cx="12" cy="12" r="3"/></g>
@@ -493,7 +517,7 @@ const RECURSOS = [['cpu', 'CPU'], ['mem', 'Memória'], ['disco', 'Disco'], ['red
 const q = { pc: 'atencao', tam: innerWidth < 700 ? '900x560' : '1280x820', quem: 'pessoa', aba: 'processos', ...Object.fromEntries(new URLSearchParams(location.hash.slice(1))) };
 const largura = () => parseInt(q.tam), grande = () => largura() >= 1050, larga = () => largura() >= 1600;
 let v, curvas, volta; // v: o que está aberto na janela
-const zerar = () => { v = { painel: grande(), sel: null, problema: null, abertos: new Set(), fechados: new Set(), ordem: 0, sobe: true, semWin: false, encerrar: false, fora: new Set(), rec: 0, hist: 0, periodo: '24', baixo: 'processos', falha: null, peca: null, busca: '', inicio: INICIO.map(x => !!x[3]), sec: { componentes: 'pecas' }, liga: { continua: true, icone: true, cartao: true, memoria: true, disco: true, falhas: true } }; };
+const zerar = () => { v = { feito: {}, fazendo: null, painel: grande(), sel: null, problema: null, abertos: new Set(), fechados: new Set(), ordem: 0, sobe: true, semWin: false, encerrar: false, fora: new Set(), rec: 0, hist: 0, periodo: '24', baixo: 'processos', falha: null, peca: null, busca: '', inicio: INICIO.map(x => !!x[3]), sec: { componentes: 'pecas' }, liga: { continua: true, icone: true, cartao: true, memoria: true, disco: true, falhas: true } }; };
 
 // ---------- Textos ----------
 const n = (x, um, varios) => `${x} ${x == 1 ? um : varios}`;
@@ -553,18 +577,32 @@ const curva = (i, fixa, comKernel) => `<svg class="curva" ${fixa ? '' : `data-cu
 const quadro = p => `<span class="quadro" ${p.cor ? `style="--cor:var(--${p.cor})"` : ''}>${icone(p.icone)}</span>`;
 const vazio = (texto, s) => `<div class="vazio">${s ? sinal(s) : ''}${texto}</div>`;
 const tecnico = p => `<details><summary>${icone('direita')}Detalhes técnicos</summary><div class="dentro"><p>${p.porque}</p>${p.passos ? `<ol>${p.passos.map((x, i) => `<li><span>${i + 1}.</span><span>${x}</span></li>`).join('')}</ol>` : ''}</div></details>`;
-const explica = (p, aqui) => { const id = aqui && p.alvo != 'disco' && Object.keys(abertos()).find(id => p.faca.includes(APPS[id][0]) && id != v.sel); return `<div class="texto"><p>${p.simples}</p><div><h3 class="t">O que fazer</h3><p>${p.faca}</p></div>${aqui ? `<div class="faz">${id && p.alvo == 'memoria' ? `<button class="bot" data-k="fe-${id}" data-fecha="${id}">Fechar ${APPS[id][0]}</button>` : ''}${p.alvo == 'programa' ? '<button class="bot" data-k="quando" data-a="quando">Ver quando travou</button>' : ''}<button class="bot" data-k="rec-${p.titulo}" data-recado="${p.titulo}">Copiar recado para o técnico</button></div>` : ''}${tecnico(p)}</div>`; };
-/** O lince mostra como está o PC pelos olhos: fechados (tudo certo), abertos (atenção), arregalados (problema). O sinal ao lado repete o estado. */
+/** Soluções: [título, por quê, botão, o que faz]. A primeira é a mais fácil. 'conserta' é feita pelo Lince; depois dela ele acompanha por 7 dias. */
+const MENOS = ['Deixar menos programas abrindo com o PC', 'O que não abre sozinho não ocupa o PC.', 'Escolher', { ir: 'inicio' }];
+const SOLUCOES = {
+  'Word trava muito': [['Atualizar o Office', 'As atualizações corrigem travamentos.', 'Atualizar', { conserta: 'Office atualizado', pergunta: 'O Word, o Excel e o Outlook vão fechar para atualizar. Salve o que estiver aberto.' }],
+    ['Abrir o Word sem suplementos', 'Se assim ele não travar, a culpa é de um suplemento.', 'Abrir', { diz: 'No app pronto, o Word abre em modo de segurança.' }],
+    ['Reparar o Office', 'Se ainda travar. Seus documentos ficam como estão.', 'Reparar', { diz: 'No app pronto, abre a tela do Windows que repara o Office.' }]],
+  'Falta memória': [['Fechar o Chrome', 'É o que mais ocupa agora.', 'Fechar', { fecha: 'chrome' }], MENOS, ['Pôr mais memória', 'Só isto resolve de vez. Precisa do técnico.', 'Copiar recado', { recado: 1 }]],
+  'Disco lento demais': [MENOS, ['Trocar o disco por um SSD', 'Só isto resolve de vez. Dá para manter seus arquivos.', 'Copiar recado', { recado: 1 }]],
+  'Chrome trava por falta de memória': [['Resolver a falta de memória', 'É ela que derruba o Chrome. Reinstalar não adianta.'], ['Ligar a Economia de memória', 'No Chrome, abra Configurações e depois Desempenho.']],
+};
+const acompanha = x => v.feito[x.titulo], ativos = () => pc().problemas.filter(x => !acompanha(x));
+const passo = (x, [titulo, porque, botao, faz], i) => { const id = `${x.titulo}|${i}`, feito = faz?.conserta && acompanha(x) || faz?.fecha && v.fora.has(faz.fecha);
+  return `<li><span class="nota">${i + 1}</span><div>${titulo}<div class="nota">${porque}</div></div>${!botao ? '' : feito ? `<span class="feito">${icone('certo')}Feito</span>` : v.fazendo == id ? '<span class="nota">Fazendo…</span>' : `<button class="bot ${i ? '' : 'forte'}" data-k="so-${id}" data-passo="${id}">${botao}</button>`}</li>`; };
+const explica = (p, aqui) => { const l = aqui && SOLUCOES[p.titulo]; return `<div class="texto"><p>${p.simples}</p>${acompanha(p) && aqui ? `<p class="feito">${icone('certo')}${acompanha(p)} hoje. Em 7 dias o Lince diz se resolveu.</p>` : ''}${l ? `<div><h3 class="t">Como resolver</h3><ol class="passos">${l.map((y, i) => passo(p, y, i)).join('')}</ol></div>${p.alvo == 'programa' ? `<div class="faz"><button class="bot" data-k="quando" data-a="quando">Ver quando travou</button><button class="bot" data-k="rec-${p.titulo}" data-recado="${p.titulo}">Copiar recado para o técnico</button></div>` : ''}` : `<div><h3 class="t">O que fazer</h3><p>${p.faca}</p></div>`}${tecnico(p)}</div>`; };
+/** O lince mostra como está o PC pelos olhos: fechados (tudo certo), abertos (atenção), arregalados (problema). A bolinha é uma notificação: quantos problemas esperam a pessoa. */
 const OLHOS = {
   bom: '<path fill="none" stroke="#0E1A1E" stroke-width="9" stroke-linecap="round" d="M52 134q26 24 54 10M204 134q-26 24-54 10"/>',
   atencao: '<g fill="#0E1A1E"><path d="M48 124H112A32 32 0 0 1 48 124ZM144 124H208A32 32 0 0 1 144 124Z" stroke="#0E1A1E" stroke-width="8" stroke-linejoin="round"/></g><path fill="#B9F23F" d="M56 128H104A24 24 0 0 1 56 128ZM152 128H200A24 24 0 0 1 152 128Z"/><g fill="#0E1A1E"><path d="M75 128h12v10a6 8 0 0 1-12 0ZM169 128h12v10a6 8 0 0 1-12 0Z"/></g>',
   problema: '<g fill="#0E1A1E"><circle cx="80" cy="138" r="30"/><circle cx="176" cy="138" r="30"/></g><g fill="#B9F23F"><circle cx="80" cy="138" r="22"/><circle cx="176" cy="138" r="22"/></g><g fill="#0E1A1E"><ellipse cx="82" cy="138" rx="6" ry="14"/><ellipse cx="174" cy="138" rx="6" ry="14"/></g>',
 };
 const rosto = s => { const d = document.getElementById('cabeca').innerHTML.split(/(?=<path)/).filter(x => !/M44 112|M212 112|M60 125|M196 125/.test(x)).join('').replace('</svg>', ''); return d + OLHOS[s] + '</svg>'; };
-const lince = s => `<span class="lince">${rosto(s)}${sinal(s)}</span>`;
+const lince = (s, quantos) => `<span class="lince">${rosto(s)}${quantos ? `<span class="aviso">${quantos}</span>` : ''}</span>`;
 function recado() {
-  const p = pc(), l = p.problemas;
-  return `<section class="cartao recado ${p.situacao}" aria-label="Como está este PC">${lince(p.situacao)}<div><h1 class="t">${FRASES[p.situacao]}</h1><p>${l.length ? `<b>${l[0].titulo}.</b> ${l[0].simples}` : 'Nenhum problema nos últimos 7 dias. Não precisa fazer nada.'}</p></div>${l.length ? `<button class="bot forte" data-k="resolver" data-a="aviso">${l.length > 1 ? `Ver os ${l.length} problemas` : 'Ver o que fazer'}</button>` : ''}</section>`;
+  const p = pc(), l = ativos(), feitos = p.problemas.filter(acompanha), x = l[0];
+  const [titulo, texto] = x ? [FRASES[p.situacao], `<b>${x.titulo}.</b> ${x.simples}`] : feitos.length ? ['O Lince está acompanhando', `${acompanha(feitos[0])} hoje. Em 7 dias ele diz se resolveu.`] : [FRASES.bom, 'Nenhum problema nos últimos 7 dias. Não precisa fazer nada.'];
+  return `<section class="cartao recado" aria-label="Como está este PC">${lince(p.situacao, l.length)}<div><h1 class="t">${titulo}</h1><p>${texto}</p></div>${p.problemas.length ? `<button class="bot ${x ? 'forte' : ''}" data-k="resolver" data-a="aviso">${!x ? 'Ver' : l.length > 1 ? `Resolver os ${l.length} problemas` : 'Resolver'}</button>` : ''}</section>`;
 }
 const fechar = acao => `<button class="fechar" data-k="fechar" data-a="${acao}" aria-label="Fechar">${icone('x')}</button>`;
 const tabela = (cols, dentro, esq, dir, para) => `<p class="para">${para}</p><section class="cartao area"><div class="quadro-tab"><div class="tab rola simples" style="--cols:${cols}">${dentro}</div><div class="pe"><span>${esq}</span><span>${dir}</span></div></div></section>`;
@@ -595,7 +633,7 @@ const faixa = () => `<section class="cartao faixa" aria-label="Agora">${RECURSOS
 
 function painel() {
   const p = pc();
-  if (v.problema != null) return `<aside class="painel rola"><div class="topo"><div><h2 class="t">O que está acontecendo</h2></div>${fechar('voltar')}</div>${p.problemas.map(x => `<div class="caso"><h3 class="t">${sinal(x.s)}${x.titulo}</h3>${explica(x, 1)}</div>`).join('')}</aside>`;
+  if (v.problema != null) return `<aside class="painel rola"><div class="topo"><div><h2 class="t">O que está acontecendo</h2></div>${fechar('voltar')}</div>${p.problemas.map(x => `<div class="caso"><h3 class="t">${sinal(acompanha(x) ? 'juntando' : x.s)}${x.titulo}</h3>${explica(x, 1)}</div>`).join('')}</aside>`;
   if (v.sel) {
     const [nome, exe, editora, grupo] = APPS[v.sel], u = USO[q.pc][v.sel], tudo = soma(Object.values(abertos()), 2), x = doPrograma(v.sel);
     const mini = (i, titulo, valor, f) => `<div class="mini" style="--cor:var(--${RECURSOS[i][0]})"><span class="nota">${titulo}</span><b ${i ? '' : `data-parte="${u[2] / tudo}"`}>${valor}</b><div class="graf">${curva(i, desenho(curvas[i].map(f), i ? 200 : 100))}</div></div>`;
@@ -680,7 +718,7 @@ const TELAS = {
     const amostra = (nome, i, cor) => `<div class="medidor" style="--cor:var(--${cor})"><span>${nome}</span><span class="trilho"><i data-larga="${i}"></i></span><b data-pct="${i}"></b></div>`;
     const cartao = (id, t, sub, foto) => `<section class="cartao miniatura"><div><div class="linha-t"><span>${t}</span>${chave(id, v.liga[id], t)}</div><p class="nota">${sub}</p></div><div class="previa" aria-hidden="true">${foto}</div></section>`;
     return comMenu([['pecas', 'Saúde das peças', 'cpu'], ['monitores', 'Monitores', 'monitor'], ['bandeja', 'Bandeja do sistema', 'bandeja'], ['limites', 'Limites', 'aviso']], {
-      pecas: () => `<p class="para">${(r => r ? `Nenhuma peça quebrada. ${r == 1 ? 'Uma está fraca' : r + ' estão fracas'} para o seu uso. Clique para saber mais.` : 'Nenhuma peça com problema.')(pecas().filter(x => x.problema).length)}</p>` + pecas().map((x, i) => `<section class="cartao"><button class="ajuste limpo" data-k="x${i}" data-qual="${i}" aria-expanded="${v.peca == i}">${quadro(x)}<div>${x.nome}<div class="nota">${x.valor}${x.sub ? ' · ' + x.sub : ''}</div></div><span class="nomeia">${sinal(x.s)}${x.texto}</span></button>${v.peca == i && x.problema ? explica(x.problema) : ''}</section>`).join(''),
+      pecas: () => `<p class="para">${(r => r ? `Nenhuma peça quebrada. ${r == 1 ? 'Uma está fraca' : r + ' estão fracas'} para o seu uso. Clique para saber mais.` : 'Nenhuma peça com problema.')(pecas().filter(x => x.problema).length)}</p>` + pecas().map((x, i) => `<section class="cartao"><button class="ajuste limpo" data-k="x${i}" data-qual="${i}" aria-expanded="${v.peca == i}">${quadro(x)}<div>${x.nome}<div class="nota">${x.valor}${x.sub ? ' · ' + x.sub : ''}</div></div><span class="nomeia">${sinal(x.s)}${x.texto}</span></button>${v.peca == i && x.problema ? explica(x.problema, 1) : ''}</section>`).join(''),
       monitores: () => cartao('mesa', 'Monitor da área de trabalho', 'Mostra as medidas em uma pequena janela na área de trabalho.', `<div class="janelinha">${amostra('CPU', 0, 'cpu')}${amostra('Memória', 1, 'mem')}${amostra('GPU', 4, 'gpu')}</div>`) + cartao('barra', 'Monitor da barra de tarefas', 'Mostra as medidas na barra de tarefas. Clique nelas para abrir o Lince.', '<div class="tarefas"><span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span><span>10:24</span></div>'),
       bandeja: () => linha('olho', 'Mostrar o ícone perto do relógio', '', chave('icone', v.liga.icone, 'Mostrar o ícone')) + linha('app', 'Cartão ao passar o cursor', 'Mostra CPU, memória e rede sem abrir o Lince.', chave('cartao', v.liga.cartao, 'Cartão ao passar o cursor')),
       limites: () => linha('memory-stick', 'Avisar quando faltar memória', 'Acima de 90% por um bom tempo.', chave('memoria', v.liga.memoria, 'Avisar quando faltar memória')) + linha('hard-drive', 'Avisar quando o disco não der conta', 'Acima de 90% por um bom tempo.', chave('disco', v.liga.disco, 'Avisar quando o disco não der conta')) + linha('aviso', 'Avisar quando um programa travar muito', '3 vezes ou mais em 7 dias.', chave('falhas', v.liga.falhas, 'Avisar quando um programa travar muito')),
@@ -688,7 +726,7 @@ const TELAS = {
   },
   configuracoes: () => `<div class="rola" style="flex:1"><div class="folha"><h2 class="t">Inicialização</h2>${linha('power', 'Abrir com o Windows', 'Abre sem janela, perto do relógio.', chave(1, v.inicio[1], 'Abrir com o Windows', 'chave'))}${linha('app', 'Continuar ao fechar a janela', 'Para encerrar, use o ícone perto do relógio.', chave('continua', v.liga.continua, 'Continuar ao fechar a janela'))}
       <h2 class="t">Permissões</h2>${linha('shield', 'Usuário padrão', 'Medir a rede de cada processo pede permissão de administrador.', '<button class="bot" data-k="so-Abrir como administrador" data-so="Abrir como administrador">Abrir como administrador</button>')}${linha('olho', 'Privacidade', 'Não coleta sites, títulos de janelas, arquivos, teclas nem a tela.')}</div></div>`,
-  sobre: () => `<div class="rola" style="flex:1"><div class="folha"><section class="cartao capa">${lince(pc().situacao)}<div><h1 class="t">Lince <span class="pilula">Beta 0.1.0</span></h1><p>Mostra a saúde do seu PC e explica por que ele trava.</p><p class="nota">Está em testes e pode ter erros. Feito em 2026.</p></div><div class="pilha">${['Novidades', 'Verificar atualizações', 'Sair do Lince'].map(x => `<button class="bot" data-k="so-${x}" data-so="${x}">${x}</button>`).join('')}</div></section>
+  sobre: () => `<div class="rola" style="flex:1"><div class="folha"><section class="cartao capa">${lince(pc().situacao, ativos().length)}<div><h1 class="t">Lince <span class="pilula">Beta 0.1.0</span></h1><p>Mostra a saúde do seu PC e explica por que ele trava.</p><p class="nota">Está em testes e pode ter erros. Feito em 2026.</p></div><div class="pilha">${['Novidades', 'Verificar atualizações', 'Sair do Lince'].map(x => `<button class="bot" data-k="so-${x}" data-so="${x}">${x}</button>`).join('')}</div></section>
       <section class="cartao site">${icone('globo')}<div>Site<div class="nota">Em breve</div></div></section>
       <section class="cartao site">${icone('github')}<div>Repositório no GitHub<div class="nota">github.com/henryzsh/lince</div></div>${['Relatar erro do Lince', 'Lançamentos'].map(x => `<button class="bot" data-k="so-${x}" data-so="${x}">${x}</button>`).join('')}</section></div></div>`,
 };
@@ -709,7 +747,7 @@ TELAS.todos = () => {
   const l = FROTA.filter(x => bate(x.nome, ...x.problemas.map(p => p.titulo))), nomes = { problema: 'Com problema', atencao: 'Pedem atenção', juntando: 'Ainda juntando dados', bom: 'Sem problemas' }, pct = x => x == null ? '–' : x + '%';
   const lista = ord.map(s => { const g = l.filter(x => x.s == s); return g.length ? `<div class="lin grupo-lin"><span class="nomeia">${nomes[s]}<span class="pilula">${n(g.length, 'PC', 'PCs')}</span></span></div>` + g.map(x => `<div class="lin clica ${v.pc == x.nome ? 'sel' : ''}" data-k="pc-${x.nome}" data-pc="${x.nome}" tabindex="0" role="button" aria-pressed="${v.pc == x.nome}"><span class="nomeia">${sinal(s)}<span class="corta">${x.nome}</span></span><span class="corta ${x.problemas.length ? '' : 'suave'}">${x.problemas.map(p => p.titulo).join(', ') || (s == 'juntando' ? '25 de 60 minutos medidos' : 'Tudo certo')}</span>${x.uso.slice(0, grande() ? 3 : 1).map(u => `<span class="num calor" style="--f:${u > 90 ? 1 : u >= 70 ? .4 : 0}">${pct(u)}</span>`).join('')}<span class="num ${x.falhas ? '' : 'zero'}">${x.falhas}</span><span class="num ${x.visto.includes('dias') ? 'limite' : 'suave'}">${x.visto}</span></div>`).join('') : ''; }).join('');
   const x = FROTA.find(x => x.nome == v.pc);
-  const lado = x ? `<div class="topo">${lince(x.s == 'juntando' ? 'atencao' : x.s)}<div><h2 class="t">${x.nome}</h2><span class="nota">${ESTADO[x.s]}. Último contato ${x.visto}</span></div>${fechar('fecharPC')}</div>${x.uso[0] == null ? '<div class="texto suave">O PC pode estar desligado ou fora da rede.</div>' : ''}${x.problemas.map(p => `<div class="caso"><h3 class="t">${sinal(p.s)}${p.titulo}</h3>${explica(p)}</div>`).join('') || `<div class="texto"><p>${x.s == 'juntando' ? 'Com 1 hora medida já dá para apontar falta de memória ou disco no limite.' : 'Nenhum problema em 7 dias.'}</p></div>`}`
+  const lado = x ? `<div class="topo">${lince(x.s == 'juntando' ? 'atencao' : x.s, x.problemas.length)}<div><h2 class="t">${x.nome}</h2><span class="nota">${ESTADO[x.s]}. Último contato ${x.visto}</span></div>${fechar('fecharPC')}</div>${x.uso[0] == null ? '<div class="texto suave">O PC pode estar desligado ou fora da rede.</div>' : ''}${x.problemas.map(p => `<div class="caso"><h3 class="t">${sinal(p.s)}${p.titulo}</h3>${explica(p)}</div>`).join('') || `<div class="texto"><p>${x.s == 'juntando' ? 'Com 1 hora medida já dá para apontar falta de memória ou disco no limite.' : 'Nenhum problema em 7 dias.'}</p></div>`}`
     : `<div class="topo"><div><h2 class="t">Plano de ação</h2><span class="nota">Escolha um PC para ver a causa e o conserto.</span></div></div>${[['hoje', 'Fazer hoje'], ['gratis', 'Resolver sem gastar'], ['comprar', 'Vale comprar']].map(([id, nome]) => { const a = {}; FROTA.forEach(y => y.problemas.forEach(p => p.acao[0] == id && (a[p.acao[1]] ??= []).push(y.nome))); return `<div class="caso"><h3 class="t suave">${nome}</h3>${Object.entries(a).map(([oque, quem]) => `<div class="tarefa"><p>${oque}</p>${quem.map(y => `<button class="bot" data-k="pl-${y}-${oque}" data-pc="${y}">${y}</button>`).join('')}</div>`).join('')}</div>`; }).join('')}`;
   return `<section class="cartao faixa">${med('ruim', 'Com problema', conta('problema'), ` de ${FROTA.length} PCs`, `${conta('atencao')} em atenção`)}${uso('mem', 'Memória', 0)}${uso('disco', 'Disco', 1)}${uso('cpu', 'CPU', 2)}${med('suave', 'Falhas', FROTA.reduce((a, x) => a + x.falhas, 0), '', 'em 7 dias')}</section>
     <section class="cartao area dois"><div class="quadro-tab"><div class="tab rola simples frota" style="--cols:${grande() ? '150px minmax(0,1fr) 76px 60px 60px 60px 80px' : '112px minmax(0,1fr) 66px 50px 68px'}"><div class="lin cabeca"><span>PC</span><span>O que está acontecendo</span><span class="num">Memória</span>${grande() ? '<span class="num">Disco</span><span class="num">CPU</span>' : ''}<span class="num">Falhas</span><span class="num">Contato</span></div>${lista || vazio('Nenhum PC com esse nome ou problema.')}</div></div><aside class="painel rola">${lado}</aside></section>`;
@@ -739,11 +777,11 @@ function ferramentas() {
 let antes;
 function mostrar() {
   const foco = document.activeElement?.dataset?.k, rolagem = [...janela.querySelectorAll('.rola')].map(e => e.scrollTop), onde = [q.aba, q.pc].join(), lado = [v.sel, v.problema, v.pc].join(), aba = q.aba == 'todos' ? ['todos', 'Todos os PCs', 'Buscar PC ou problema'] : ABAS.find(a => a[0] == q.aba), p = pc();
-  mesa.className = 'claro'; controles(); document.getElementById('marca').innerHTML = rosto(p.situacao) + 'Lince'; { const b = document.getElementById('todos'); b.hidden = q.quem != 'tecnico'; b.setAttribute('aria-pressed', q.aba == 'todos'); }
+  mesa.className = 'claro'; controles(); document.getElementById('marca').innerHTML = `<span class="lince">${rosto(p.situacao)}${ativos().length ? '<span class="aviso"></span>' : ''}</span>Lince`; { const b = document.getElementById('todos'); b.hidden = q.quem != 'tecnico'; b.setAttribute('aria-pressed', q.aba == 'todos'); }
   campo.parentElement.style.visibility = aba[2] ? '' : 'hidden'; campo.placeholder = aba[2] || ''; campo.setAttribute('aria-label', aba[2] || 'Buscar'); if (campo.value != v.busca) campo.value = v.busca;
   document.getElementById('links').innerHTML = q.aba == 'todos' ? `<button class="link volta" data-k="p-processos" data-ir="processos">${icone('direita')}Voltar para este PC</button>` : ABAS.map(([id, nome]) => `<button class="link ${q.aba == id ? 'atual' : ''}" ${q.aba == id ? 'aria-current="page"' : ''} data-k="p-${id}" data-ir="${id}">${nome}</button>`).join('') + `<div class="fim">${ferramentas()}</div>`;
   document.getElementById('corpo').innerHTML = TELAS[q.aba]();
-  document.getElementById('rodape').innerHTML = `<span>Beta 0.1.0</span><span>Tempo de atividade <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? `<span>Memória disponível <b data-livre></b></span>` : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado ${p.situacao == 'atencao' ? 'limite' : ''}" ${p.situacao == 'problema' ? 'style="color:var(--ruim)"' : ''} data-k="aviso" data-a="aviso">${sinal(p.situacao)}${n(p.problemas.length, 'problema', 'problemas')}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}`;
+  document.getElementById('rodape').innerHTML = `<span>Beta 0.1.0</span><span>Tempo de atividade <b>${p.ligado.slice(9)}</b></span>${q.aba == 'processos' ? `<span>Memória disponível <b data-livre></b></span>` : '<span>CPU <b data-pct="0"></b></span><span>Memória <b data-pct="1"></b></span>'}${p.problemas.length ? `<button class="estado" data-k="aviso" data-a="aviso">${ativos().length ? sinal(p.situacao) + n(ativos().length, 'problema', 'problemas') : 'O Lince está acompanhando'}</button>` : `<span class="estado">${sinal('bom')}${FRASES.bom}</span>`}`;
   if (antes == onde) janela.querySelectorAll('.rola').forEach((e, i) => e.scrollTop = e.matches('.painel') && mostrar.lado != lado ? 0 : rolagem[i] || 0);
   antes = onde; mostrar.lado = lado; encaixar(); atualizar();
   if (foco) document.querySelector(`[data-k="${CSS.escape(foco)}"]`)?.focus({ preventScroll: true });
@@ -758,15 +796,21 @@ const ACOES = {
 };
 function dizer(texto, ms = 3500) { const e = document.getElementById('dizer'); e.textContent = texto; e.hidden = false; clearTimeout(dizer.t); dizer.t = setTimeout(() => e.hidden = true, ms); }
 /** Pergunta antes do que pode atrapalhar o PC. */
-function perguntar(texto, botao, sim) {
+function perguntar(texto, botao, sim, bom) {
   const e = document.getElementById('pergunta');
-  e.innerHTML = `<section class="cartao" role="alertdialog" aria-label="${botao}">${lince('atencao')}<div><p>${texto}</p><div class="faz"><button class="bot forte" data-k="p-nao">Cancelar</button><button class="bot" data-k="p-sim">${botao}</button></div></div></section>`;
+  e.innerHTML = `<section class="cartao" role="alertdialog" aria-label="${botao}">${lince('atencao')}<div><p>${texto}</p><div class="faz"><button class="bot ${bom ? '' : 'forte'}" data-k="p-nao">Cancelar</button><button class="bot ${bom ? 'forte' : ''}" data-k="p-sim">${botao}</button></div></div></section>`;
   e.hidden = false; e.onclick = x => { const k = x.target.dataset.k; if (!k) return; x.stopPropagation(); e.hidden = true; if (k == 'p-sim') { sim(); mostrar(); } }; e.querySelector('button').focus();
 }
 function agir(b) {
   const d = b.dataset;
   if (d.so) return dizer(`“${d.so}” só funciona no app pronto.`);
-  else if (d.fecha) { v.problema = null; v.sel = d.fecha; v.encerrar = true; v.painel = true; }
+  else if (d.passo) {
+    const [titulo, i] = d.passo.split('|'), faz = SOLUCOES[titulo][i][3];
+    if (faz.diz) return dizer(faz.diz, 5000);
+    if (faz.pergunta) return perguntar(faz.pergunta, SOLUCOES[titulo][i][2], () => { const meu = v; v.fazendo = d.passo; setTimeout(() => { if (v != meu) return; v.fazendo = null; v.feito[titulo] = faz.conserta; dizer(`${faz.conserta}. Agora o Lince acompanha por 7 dias.`, 6000); mostrar(); }, 1800); }, 1);
+    return agir({ dataset: faz.recado ? { recado: titulo } : faz });
+  }
+  else if (d.fecha) { q.aba = 'processos'; v.problema = null; v.sel = d.fecha; v.encerrar = true; v.painel = true; }
   else if (d.recado) { const p = pc(), x = p.problemas.find(y => y.titulo == d.recado); navigator.clipboard?.writeText(`PC ${p.nome}: ${x.titulo}. ${x.simples} ${x.porque}${x.passos ? ' O que fazer: ' + x.passos.join(' ') : ''}`).catch(() => {}); return dizer('Recado copiado. Agora cole no WhatsApp ou no e-mail do técnico.', 6000); }
   else if (d.liga) v.liga[d.liga] = !v.liga[d.liga];
   else if (d.sec) v.sec[q.aba] = d.sec;
