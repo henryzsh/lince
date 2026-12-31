@@ -12,7 +12,7 @@ env:
   ASSINAR: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZACAO != '' }}
 jobs:
   instalador:
-    runs-on: windows-2025
+    runs-on: windows-2022 # a windows-2025 não traz o NSIS
     timeout-minutes: 120 # duas aprovações de até 25 minutos, além da geração
     steps:
       - uses: actions/checkout@v7
