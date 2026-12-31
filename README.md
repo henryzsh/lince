@@ -56,13 +56,30 @@ O instalador sai em [Lançamentos](https://github.com/henryzsh/lince/releases), 
 O mesmo arquivo serve para todos os PCs e pede permissão de administrador. No fim, o Lince abre e fica perto do relógio.
 
 > [!NOTE]
-> O instalador ainda não tem assinatura digital. O Windows pode mostrar um aviso antes de abrir, e um PC com o Controle Inteligente de Aplicativos ligado pode bloquear o Lince.
+> O Lince ainda não tem assinatura digital, e por isso o Windows pode avisar ou bloquear. Veja [Se o Windows bloquear](#se-o-windows-bloquear).
 
 **Para atualizar**, clique em **Atualizar** quando o Lince avisar que há versão nova. Ele baixa, confere o arquivo, instala e abre de novo, e o Windows pede permissão de administrador. O papel do PC e os dados continuam. Em cada PC acompanhado, alguém precisa fazer isso nele.
 
 O aviso existe a partir da 0.1.2. Nas versões anteriores, saia do Lince (botão direito no ícone perto do relógio, **Sair**) e rode o instalador novo por cima.
 
 **Para remover**, use Aplicativos instalados, nas Configurações do Windows. O agente e as medições guardadas naquele PC também são apagados.
+
+### Se o Windows bloquear
+
+Isto só vale enquanto o Lince não tem assinatura digital. Baixe sempre pela página de [Lançamentos](https://github.com/henryzsh/lince/releases) deste projeto.
+
+**Se aparecer "O Windows protegeu o computador"**, clique em **Mais informações** e em **Executar assim mesmo**.
+
+**Se quem bloqueou foi o Controle Inteligente de Aplicativos**, o Windows [não deixa liberar um programa só](https://support.microsoft.com/pt-br/topic/285ea03d-fa88-4d56-882e-6698afdb7003). Para usar o Lince agora, é preciso desligar essa proteção:
+
+1. Abra **Segurança do Windows** pelo menu Iniciar.
+2. Entre em **Controle de aplicativos e do navegador** e depois nas configurações do **Controle Inteligente de Aplicativos**.
+3. Escolha **Desativado** e rode o instalador de novo.
+
+> [!WARNING]
+> Desligar vale para o PC inteiro, não só para o Lince: outros programas desconhecidos também deixam de ser bloqueados. O antivírus do Windows é separado e deve continuar ligado. Faça isso só em um PC seu ou com autorização de quem cuida dele. Na dúvida, espere a versão assinada.
+
+Para ligar de novo, use a mesma tela. Segundo a Microsoft, as atualizações recentes do Windows 11 permitem isso sem reinstalar; em um PC desatualizado, pode não dar. Com a proteção ligada de novo, o Lince sem assinatura pode voltar a ser bloqueado.
 
 ### Requisitos
 
