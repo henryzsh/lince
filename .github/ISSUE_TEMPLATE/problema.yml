@@ -1,0 +1,19 @@
+name: Contar um problema
+description: Algo não funcionou, ou o Lince disse uma coisa errada sobre o PC.
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: O que aconteceu?
+      description: O que você fez, o que esperava e o que apareceu. Se mandar imagem, esconda nomes de pessoas, de PCs e da empresa.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Versão do Lince
+      description: Aparece no canto de baixo da janela.
+      placeholder: "0.1.2"
+  - type: input
+    attributes:
+      label: Versão do Windows
+      placeholder: Windows 11 25H2

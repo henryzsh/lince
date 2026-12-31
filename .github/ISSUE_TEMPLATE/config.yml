@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Sugerir uma ideia
+    url: https://github.com/henryzsh/lince/discussions/categories/ideas
+    about: Para melhorias e coisas novas. Não precisa saber programar.
+  - name: Tirar uma dúvida
+    url: https://github.com/henryzsh/lince/discussions/categories/q-a
+    about: Para perguntar como instalar ou usar.

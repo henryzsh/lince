@@ -1,12 +1,20 @@
 # Como colaborar
 
-Obrigado pelo interesse. O projeto é todo em português simples: código, commits e textos de tela.
+Obrigado pelo interesse. O Lince é aberto, e toda sugestão é bem-vinda, com ou sem código. O projeto é todo em português simples: código, commits e textos de tela.
 
 ## Antes de começar
 
 - **Mudança pequena** (texto, regra, correção com teste): pode abrir o pull request direto.
-- **Tela nova, dado novo coletado ou mudança na rede:** abra antes uma [conversa](https://github.com/henryzsh/lince/issues), para não perder trabalho.
+- **Tela nova, dado novo coletado ou mudança na rede:** conte antes em [Ideias](https://github.com/henryzsh/lince/discussions/categories/ideas), para não perder trabalho.
 - O Lince não coleta sites, títulos de janelas, arquivos, teclas nem a tela. Isso não muda.
+
+## Enviar uma mudança
+
+1. Faça um fork do projeto e crie uma branch com um nome que diga o que a mudança faz.
+2. Mude, teste e abra o pull request para a `main`, contando o que muda para quem usa.
+3. O Henry revisa e decide se entra.
+
+O que você enviar fica sob a mesma licença do projeto, a [MIT](LICENSE).
 
 ## Rodar sem mexer no Lince instalado
 

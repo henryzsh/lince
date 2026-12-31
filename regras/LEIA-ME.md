@@ -1,6 +1,6 @@
 # Regras de diagnóstico
 
-Cada `[[regra]]` diz: **se** o PC mostra estes sinais, o problema é este. Dá para corrigir ou criar uma sem saber Rust. Depois de mudar, rode `cargo test -p lince-central`: o teste usa os exemplos da própria regra e diz o nome da que estiver errada.
+Cada `[[regra]]` diz: **se** o PC mostra estes sinais, o problema é este. Dá para corrigir uma sem saber Rust. Regra nova precisa também de uma linha em `peca_da_regra` (`app/src/telas/componentes.rs`), que diz a peça; se não souber, peça ajuda no pull request, e rode `cargo test --workspace`. Depois de mudar, rode `cargo test -p lince-central`: o teste usa os exemplos da própria regra e diz o nome da que estiver errada.
 
 ```toml
 [[regra]]
