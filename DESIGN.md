@@ -11,7 +11,7 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 
 ## Marca
 - Nome: Lince. Símbolo: a cabeça do bicho, sem fundo atrás. Arquivos em `docs/marca`; até 32 px, usar `lince-pequeno.svg`. Ícones do Windows: `app/icons/gerar.py`.
-- Verde dos olhos: só na marca, nunca nas telas.
+- Verde dos olhos: na marca e, nas telas, só no que está escolhido, ligado ou certo. No claro ele é mais escuro (`#47760f`), para dar leitura.
 - Cores: `cores()` em `app/src/telas/pecas.rs`, claras e escuras. Títulos em Bahnschrift, texto em Segoe UI.
 - O vermelho só marca problema. O laranja claro no fundo de um número marca quem mais usa. Memória, disco, processador e rede têm cor própria.
 - Ícones: Lucide, em `app/icons/lucide`.
@@ -42,6 +42,10 @@ Dois públicos na mesma tela: quem usa o PC e quem conserta.
 - 2026-12-31: explicação só no clique. O problema aparece em uma linha no painel e no rodapé (escolha do Claude).
 - 2026-12-31: Componentes mostra a saúde das peças, e Histórico junta as falhas (escolha do Claude).
 - 2026-12-31: tema claro no padrão do Argus (cinza bem claro, azul só no escolhido, letras sem negrito), pedido do dono. Substitui as cores e a Bahnschrift nesta tela; `cores()` muda quando for para o Rust. Primeiro fica no padrão, depois melhoramos os detalhes.
+- 2026-12-31: verde no lugar do azul, com o fundo branco mantido, para o dono ver como fica. Substitui "azul só no escolhido".
+- 2026-12-31: o lince e a explicação vêm antes dos números, em Processos, e os olhos dele mostram como está o PC. Pedido do dono: o app é para pessoas não técnicas.
+- 2026-12-31: depois do teste com dois agentes no papel de leigos: todo problema termina em uma ação, fechar um programa dá resposta, e o que pode atrapalhar o PC pergunta antes (escolha do Claude).
 
 ## Em aberto
+- Para quem não é técnico, esconder Desempenho, Serviços e Conexões? No teste, os dois não entenderam essas telas.
 - O que evitar no visual?
